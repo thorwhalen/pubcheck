@@ -96,7 +96,9 @@ def mask_noise(text: str, *, is_word: Callable[[str], bool] | None = None) -> st
         from pubcheck.detectors import dictionary_words, is_common
 
         is_word = is_common if dictionary_words() else (lambda w: False)
-    return _PASS_WORD.sub(lambda m: f"{m[1]}{m[2]}<word>" if is_word(m[3]) else m[0], text)
+    return _PASS_WORD.sub(
+        lambda m: f"{m[1]}{m[2]}<word>" if is_word(m[3]) else m[0], text
+    )
 
 
 # --- gather -----------------------------------------------------------------------------
@@ -109,7 +111,13 @@ def _days(since: date, until: date) -> Iterator[tuple[str, str]]:
         d += timedelta(days=1)
 
 
-def _cached(path: Path, fetch: Callable[[], object], *, retries: int = RETRIES, pause: float = 30.0):
+def _cached(
+    path: Path,
+    fetch: Callable[[], object],
+    *,
+    retries: int = RETRIES,
+    pause: float = 30.0,
+):
     if path.exists():
         return json.loads(path.read_text())
     for attempt in range(retries):
@@ -122,7 +130,13 @@ def _cached(path: Path, fetch: Callable[[], object], *, retries: int = RETRIES, 
 
 
 def find_targets(
-    owners: Iterable[str], since: date, until: date, *, cache: Path, gh: GhRunner = gh_json, pause: float = SEARCH_PAUSE
+    owners: Iterable[str],
+    since: date,
+    until: date,
+    *,
+    cache: Path,
+    gh: GhRunner = gh_json,
+    pause: float = SEARCH_PAUSE,
 ) -> dict[tuple[str, int], str]:
     """``{(repo, number): 'prs'|'issues'}`` created or updated in ``[since, until)``, day by day."""
     out: dict[tuple[str, int], str] = {}
@@ -133,27 +147,47 @@ def find_targets(
                     f = cache / f"search__{kind}__{owner}__{qual}__{a}.json"
 
                     def search(kind=kind, owner=owner, qual=qual, a=a, b=b):
-                        res = gh(("search", kind, "--owner", owner, f"--{qual}={a}..{b}",
-                                  "--limit", str(SEARCH_CAP), "--json", "number,repository"))
+                        res = gh(
+                            (
+                                "search",
+                                kind,
+                                "--owner",
+                                owner,
+                                f"--{qual}={a}..{b}",
+                                "--limit",
+                                str(SEARCH_CAP),
+                                "--json",
+                                "number,repository",
+                            )
+                        )
                         time.sleep(pause)
                         return res
 
                     res = _cached(f, search, pause=pause)
                     if res and len(res) >= SEARCH_CAP:
-                        print(f"warning: search cap hit for {owner} {kind} {qual} {a}", file=sys.stderr)
+                        print(
+                            f"warning: search cap hit for {owner} {kind} {qual} {a}",
+                            file=sys.stderr,
+                        )
                     for it in res or []:
                         out[(it["repository"]["nameWithOwner"], it["number"])] = kind
     return out
 
 
-def public_repos(repos: Iterable[str], *, cache: Path, gh: GhRunner = gh_json) -> set[str]:
+def public_repos(
+    repos: Iterable[str], *, cache: Path, gh: GhRunner = gh_json
+) -> set[str]:
     """The repos GitHub says are public; the answers are cached, an unknown one is left out."""
     f = cache / "visibility.json"
     known: dict = json.loads(f.read_text()) if f.exists() else {}
 
     def one(repo: str):
         d = gh(("api", f"repos/{repo}"))
-        return repo, (None if not isinstance(d, dict) else ("private" if d.get("private") else "public"))
+        return repo, (
+            None
+            if not isinstance(d, dict)
+            else ("private" if d.get("private") else "public")
+        )
 
     todo = [r for r in repos if known.get(r) is None]
     with ThreadPoolExecutor(8) as ex:
@@ -162,18 +196,41 @@ def public_repos(repos: Iterable[str], *, cache: Path, gh: GhRunner = gh_json) -
     return {r for r, v in known.items() if v == "public"}
 
 
-def fetch_item(repo: str, number: int, *, cache: Path, gh: GhRunner = gh_json) -> dict | None:
+def fetch_item(
+    repo: str, number: int, *, cache: Path, gh: GhRunner = gh_json
+) -> dict | None:
     """One issue or PR with its comments, reviews and commits, from the cache or GraphQL."""
     owner, name = repo.split("/")
 
     def go():
-        d = gh(("api", "graphql", "-f", f"query={_QUERY}", "-F", f"owner={owner}", "-F", f"name={name}", "-F", f"n={number}"))
-        return ((d or {}).get("data") or {}).get("repository", {}).get("issueOrPullRequest") if isinstance(d, dict) else None
+        d = gh(
+            (
+                "api",
+                "graphql",
+                "-f",
+                f"query={_QUERY}",
+                "-F",
+                f"owner={owner}",
+                "-F",
+                f"name={name}",
+                "-F",
+                f"n={number}",
+            )
+        )
+        return (
+            ((d or {}).get("data") or {}).get("repository", {}).get("issueOrPullRequest")
+            if isinstance(d, dict)
+            else None
+        )
 
-    return _cached(cache / f"{repo.replace('/', '__')}__{number}.json", go, retries=3, pause=10.0)
+    return _cached(
+        cache / f"{repo.replace('/', '__')}__{number}.json", go, retries=3, pause=10.0
+    )
 
 
-def units_of(repo: str, number: int, node: Mapping, *, since: str, until: str, author: str | None) -> Iterator[dict]:
+def units_of(
+    repo: str, number: int, node: Mapping, *, since: str, until: str, author: str | None
+) -> Iterator[dict]:
     """The author's texts of one item created in ``[since, until)`` (commit messages: any author)."""
     login = lambda x: (x.get("author") or {}).get("login")
     inside = lambda t: bool(t) and since <= t[:10] < until
@@ -181,10 +238,24 @@ def units_of(repo: str, number: int, node: Mapping, *, since: str, until: str, a
     kind = "pr" if node["__typename"] == "PullRequest" else "issue"
 
     def unit(k, url, ref, created, text):
-        return dict(repo=repo, kind=k, number=number, url=url, ref=ref, created=created, text=text or "")
+        return dict(
+            repo=repo,
+            kind=k,
+            number=number,
+            url=url,
+            ref=ref,
+            created=created,
+            text=text or "",
+        )
 
     if inside(node["createdAt"]) and mine(node):
-        yield unit(f"{kind}-body", node["url"], number, node["createdAt"], f"{node['title']}\n\n{node['body'] or ''}")
+        yield unit(
+            f"{kind}-body",
+            node["url"],
+            number,
+            node["createdAt"],
+            f"{node['title']}\n\n{node['body'] or ''}",
+        )
     for c in node["comments"]["nodes"]:
         if inside(c["createdAt"]) and mine(c):
             yield unit(f"{kind}-comment", c["url"], c["id"], c["createdAt"], c["body"])
@@ -195,50 +266,93 @@ def units_of(repo: str, number: int, node: Mapping, *, since: str, until: str, a
             yield unit("pr-review", r["url"], r["id"], r["createdAt"], r["body"])
         for c in r["comments"]["nodes"]:
             if inside(c["createdAt"]) and mine(c):
-                yield unit("pr-review-comment", c["url"], c["id"], c["createdAt"], c["body"])
+                yield unit(
+                    "pr-review-comment", c["url"], c["id"], c["createdAt"], c["body"]
+                )
     commits = [c["commit"] for c in node["commits"]["nodes"]]
     if node.get("mergeCommit"):
         commits.append({**node["mergeCommit"], "committedDate": node["createdAt"]})
     for c in commits:
         if inside(c.get("committedDate")):
-            yield unit("commit-msg", f"https://github.com/{repo}/commit/{c['oid']}", c["oid"], c["committedDate"], c["message"])
+            yield unit(
+                "commit-msg",
+                f"https://github.com/{repo}/commit/{c['oid']}",
+                c["oid"],
+                c["committedDate"],
+                c["message"],
+            )
 
 
 def gather(
-    owners: Iterable[str], since: date, until: date, *, cache: Path, author: str | None = None,
-    gh: GhRunner = gh_json, workers: int = 6, pause: float = SEARCH_PAUSE,
+    owners: Iterable[str],
+    since: date,
+    until: date,
+    *,
+    cache: Path,
+    author: str | None = None,
+    gh: GhRunner = gh_json,
+    workers: int = 6,
+    pause: float = SEARCH_PAUSE,
 ) -> Iterator[dict]:
     """Yield the units of every public item the owners' accounts touched in ``[since, until)``."""
     cache.mkdir(parents=True, exist_ok=True)
     targets = find_targets(owners, since, until, cache=cache, gh=gh, pause=pause)
     public = public_repos({r for r, _ in targets}, cache=cache, gh=gh)
     keys = sorted(k for k in targets if k[0] in public)
-    print(f"{len(targets)} items, {len(keys)} in {len({r for r, _ in keys})} public repos", file=sys.stderr)
+    print(
+        f"{len(targets)} items, {len(keys)} in {len({r for r, _ in keys})} public repos",
+        file=sys.stderr,
+    )
     with ThreadPoolExecutor(workers) as ex:
-        for (repo, n), node in zip(keys, ex.map(lambda k: fetch_item(*k, cache=cache, gh=gh), keys)):
+        for (repo, n), node in zip(
+            keys, ex.map(lambda k: fetch_item(*k, cache=cache, gh=gh), keys)
+        ):
             if node is None:
                 print(f"missing {repo}#{n}", file=sys.stderr)
                 continue
-            yield from units_of(repo, n, node, since=since.isoformat(), until=until.isoformat(), author=author)
+            yield from units_of(
+                repo,
+                n,
+                node,
+                since=since.isoformat(),
+                until=until.isoformat(),
+                author=author,
+            )
 
 
 # --- scan -------------------------------------------------------------------------------
 
 
 def scan(
-    units: Iterable[Mapping], *, check: Callable | None = None, extra_patterns: Mapping[str, str] | None = None,
-    budget: float = 20.0, mask: Callable[[str], str] = mask_noise,
+    units: Iterable[Mapping],
+    *,
+    check: Callable | None = None,
+    extra_patterns: Mapping[str, str] | None = None,
+    budget: float = 20.0,
+    mask: Callable[[str], str] = mask_noise,
 ) -> Iterator[dict]:
     """Yield one hit per flagged unit: categories, rule names, URL and a hash, never the text."""
     if check is None:
         from pubcheck.core import check
-    extra = {k: re.compile(v) for k, v in (EXTRA_PATTERNS if extra_patterns is None else extra_patterns).items()}
+    extra = {
+        k: re.compile(v)
+        for k, v in (EXTRA_PATTERNS if extra_patterns is None else extra_patterns).items()
+    }
     for u in units:
         text = u.get("text") or ""
-        v = check(mask(text), repo=u["repo"], public=True, unattended=False,
-                  surface="git commit" if u["kind"] == "commit-msg" else "text", log=False, budget=budget)
+        v = check(
+            mask(text),
+            repo=u["repo"],
+            public=True,
+            unattended=False,
+            surface="git commit" if u["kind"] == "commit-msg" else "text",
+            log=False,
+            budget=budget,
+        )
         cats = [c for c, _ in v.findings if c != "credential"]
-        creds = sorted({name for c, name in v.findings if c == "credential"})  # rule names only
+        creds = sorted(
+            {name for c, name in v.findings if c == "credential"}
+        )  # rule names only
         cats += [cat for cat, p in extra.items() if p.search(text)]
         if cats or creds:
             yield {
@@ -251,12 +365,29 @@ def scan(
 
 
 def sweep(
-    owners: Iterable[str], since: date, until: date, out_dir: Path, *, author: str | None = None,
-    gh: GhRunner = gh_json, check: Callable | None = None, pause: float = SEARCH_PAUSE,
+    owners: Iterable[str],
+    since: date,
+    until: date,
+    out_dir: Path,
+    *,
+    author: str | None = None,
+    gh: GhRunner = gh_json,
+    check: Callable | None = None,
+    pause: float = SEARCH_PAUSE,
 ) -> dict[str, int]:
     """Gather then scan; writes ``units.jsonl`` and ``hits.jsonl`` in ``out_dir``; returns counts by category."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    units = list(gather(owners, since, until, cache=out_dir / "cache", author=author, gh=gh, pause=pause))
+    units = list(
+        gather(
+            owners,
+            since,
+            until,
+            cache=out_dir / "cache",
+            author=author,
+            gh=gh,
+            pause=pause,
+        )
+    )
     with (out_dir / "units.jsonl").open("w") as f:
         f.writelines(json.dumps(u) + "\n" for u in units)
     counts: Counter[str] = Counter()

@@ -101,13 +101,27 @@ def _parser() -> argparse.ArgumentParser:
     )
     c.add_argument("--session", help="a session id for the log")
     w = sub.add_parser(
-        "sweep", help="audit texts already published: gather an account's public texts, scan them"
+        "sweep",
+        help="audit texts already published: gather an account's public texts, scan them",
     )
-    w.add_argument("--owner", action="append", required=True, help="a GitHub owner to search (repeatable)")
+    w.add_argument(
+        "--owner",
+        action="append",
+        required=True,
+        help="a GitHub owner to search (repeatable)",
+    )
     w.add_argument("--since", required=True, help="first day of the window, YYYY-MM-DD")
-    w.add_argument("--until", help="day after the last day of the window (default: tomorrow)")
-    w.add_argument("--author", help="only texts written by this login (commit messages: any author)")
-    w.add_argument("--out", default="pubcheck-sweep", help="folder for units.jsonl, hits.jsonl and the cache")
+    w.add_argument(
+        "--until", help="day after the last day of the window (default: tomorrow)"
+    )
+    w.add_argument(
+        "--author", help="only texts written by this login (commit messages: any author)"
+    )
+    w.add_argument(
+        "--out",
+        default="pubcheck-sweep",
+        help="folder for units.jsonl, hits.jsonl and the cache",
+    )
     return p
 
 
@@ -169,8 +183,16 @@ def _sweep(args) -> int:
 
     from pubcheck.sweep import sweep
 
-    until = date.fromisoformat(args.until) if args.until else date.today() + timedelta(days=1)
-    counts = sweep(args.owner, date.fromisoformat(args.since), until, Path(args.out), author=args.author)
+    until = (
+        date.fromisoformat(args.until) if args.until else date.today() + timedelta(days=1)
+    )
+    counts = sweep(
+        args.owner,
+        date.fromisoformat(args.since),
+        until,
+        Path(args.out),
+        author=args.author,
+    )
     print(json.dumps(counts))
     return 1 if len(counts) > 1 else 0  # 1 when anything was flagged
 
