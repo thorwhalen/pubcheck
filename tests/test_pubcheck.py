@@ -3,6 +3,7 @@
 import getpass
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -947,3 +948,40 @@ def test_a_context_key_cannot_break_the_slow_log(env):
     )
     assert v.decision == "flag"
     assert [e for e in env.events() if e.get("event") == "slow_check"]
+
+
+# -- private-document references (#8) --
+
+
+def test_private_doc_ref():
+    for text in [
+        "see the owner digest for details",
+        "as noted in the private notes",
+        "tracked in the internal tracker",
+        "the owner's private ledger lists it",
+        "details are in our confidential report",
+    ]:
+        assert cats(text) == {"private-doc-ref"}, text
+    for text in [
+        "the digest of the input is hashed",
+        "notes on the release are in CHANGELOG.md",
+        'the phrase "the private notes" is an example',
+        "keep the report private by default",
+    ]:
+        assert "private-doc-ref" not in cats(text), text
+    assert d.private_doc_ref in d.SHARED_DETECTORS
+
+
+# -- the real scanner binary, when present (#8) --
+
+_REAL = shutil.which("betterleaks")
+
+
+@pytest.mark.skipif(_REAL is None, reason="betterleaks is not installed")
+def test_real_betterleaks_flags_and_clean_text():
+    ctx = {"settings": {"credential_scanner": _REAL}, "unattended": True}
+    secret = "ghp_" + "aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bD1fH3jK5"
+    hit = d.scanner_credential(f"token {secret}\n", ctx)
+    assert hit == [("credential", "betterleaks:github-pat")]
+    assert secret not in repr(hit)
+    assert d.scanner_credential("an ordinary sentence\n", ctx) == []

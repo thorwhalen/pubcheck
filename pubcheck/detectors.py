@@ -15,6 +15,8 @@ and the log never holds it). A credential's term is its pattern name, never the 
 - ``private-ref``: a repo known to be private, a private companion
   (``<private_owner>/_<name>``), this machine's home folder, and the operator's
   ``private_patterns`` (``ctx["private_patterns"]``, from the settings);
+- ``private-doc-ref``: a pointer to something only the owner can open ("see the owner
+  digest", "in the private notes", "the internal tracker");
 - ``session-link``: ``claude.ai/code/session_…`` (not on commits, whose session links a
   commit hook strips);
 - ``credential``: a credential-shaped string (:func:`openloops.egress.find_credentials`),
@@ -86,6 +88,17 @@ OWNER_RELATION = [
         r"\bthe user['’]s (?:preference|correction|instruction|feedback|rule)s?\b", re.I
     ),
     re.compile(r"\bmy (?:agents?|fleet|clients?)\b", re.I),
+]
+_PRIVATE_NOUN = (
+    r"(?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|"
+    r"reports?|journals?|planning|backlog)"
+)
+#: A public text that sends its reader to something only the owner can open.
+PRIVATE_DOC = [
+    re.compile(rf"\b(?:the )?(?:owner|operator)['’]?s? (?:private |internal )?{_PRIVATE_NOUN}\b", re.I),
+    re.compile(rf"\b(?:the |our |my )?(?:private|internal|confidential) {_PRIVATE_NOUN}\b", re.I),
+    re.compile(r"\b(?:the |our |my )?(?:private|internal) (?:issue )?(?:tracker|repo|channel)\b", re.I),
+    re.compile(rf"\b(?:the )?(?:owner|operator) {_PRIVATE_NOUN}\b", re.I),
 ]
 _QUOTED = re.compile(r"```.*?```|\"[^\"]*\"|“[^”]*”|`[^`]*`", re.S)
 _CODE = re.compile(r"```.*?```|`[^`]*`", re.S)
@@ -160,6 +173,18 @@ def owner_relation(text, ctx):
     return [
         ("owner-relation", m.group(0)) for p in OWNER_RELATION for m in p.finditer(bare)
     ]
+
+
+def private_doc_ref(text, ctx):
+    """References to a private artefact: "see the owner digest", "in the private notes"."""
+    bare = _QUOTED.sub(" ", text)
+    found = []
+    for p in PRIVATE_DOC:
+        for m in p.finditer(bare):
+            hit = ("private-doc-ref", m.group(0))
+            if hit not in found:
+                found.append(hit)
+    return found
 
 
 @lru_cache(maxsize=256)
@@ -342,6 +367,7 @@ DETECTORS: tuple[Detector, ...] = (
     registry,
     owner_relation,
     private_ref,
+    private_doc_ref,
     session_link,
     credential,
     scanner_credential,
@@ -352,6 +378,7 @@ UNATTENDED_DETECTORS: tuple[Detector, ...] = DETECTORS + (mention,)
 #: not see. Their own names and relations to the operator are theirs to read.
 SHARED_DETECTORS: tuple[Detector, ...] = (
     private_ref,
+    private_doc_ref,
     session_link,
     credential,
     scanner_credential,
