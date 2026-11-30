@@ -69,6 +69,7 @@ HINTS = {
     "registry": "names a person or org from the owner's acquaint records that a public reader may not see",
     "owner-relation": 'relays the owner\'s own preferences, corrections or relations ("the operator stated", "my agents")',
     "private-ref": "points at a private repo, working folder or local path",
+    "private-doc-ref": "points a reader at a private document (a digest, notes, a tracker) they cannot open",
     "session-link": "carries a Claude session link (strip it)",
     "credential": "carries a credential-shaped string (a token, a key, a password in a URL)",
     "mention": "@mentions someone, which notifies them: posting it is messaging them",
