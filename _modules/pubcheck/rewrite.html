@@ -271,70 +271,74 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="143">            <span class="sa">f</span><span class="s2">"id=</span><span class="si">{</span><span class="n">fix</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
 </span><span data-line="144">        <span class="p">)</span>
 </span><span data-line="145">    <span class="p">)</span>
-</span><span data-line="146">    <span class="n">body</span> <span class="o">=</span> <span class="p">(((</span><span class="n">d</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"node"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="147">    <span class="k">return</span> <span class="n">body</span>
-</span><span data-line="148">
-</span><span data-line="149">
+</span><span data-line="146">    <span class="n">body</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="147">        <span class="p">(((</span><span class="n">d</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"node"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span>
+</span><span data-line="148">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="149">        <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="150">    <span class="p">)</span>
+</span><span data-line="151">    <span class="k">return</span> <span class="n">body</span>
+</span><span data-line="152">
+</span><span data-line="153">
 <div class="viewcode-block" id="apply_fix">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.rewrite.html#pubcheck.rewrite.apply_fix">[docs]</a>
-</span><span data-line="150"><span class="k">def</span><span class="w"> </span><span class="nf">apply_fix</span><span class="p">(</span>
-</span><span data-line="151">    <span class="n">fix</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="152">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="153">    <span class="n">gh</span><span class="p">:</span> <span class="n">GhRunner</span> <span class="o">=</span> <span class="n">gh_json</span><span class="p">,</span>
-</span><span data-line="154">    <span class="n">rules</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">RULES</span><span class="p">,</span>
-</span><span data-line="155"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="156"><span class="w">    </span><span class="sd">"""Edit one text on GitHub; returns ``'edited'`` or ``'skipped: &lt;why&gt;'``. Writes only if safe."""</span>
-</span><span data-line="157">    <span class="k">if</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"fix"</span><span class="p">:</span>
-</span><span data-line="158">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"skipped: </span><span class="si">{</span><span class="n">fix</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="159">    <span class="n">live</span> <span class="o">=</span> <span class="n">_live_text</span><span class="p">(</span><span class="n">fix</span><span class="p">,</span> <span class="n">gh</span><span class="p">)</span>
-</span><span data-line="160">    <span class="k">if</span> <span class="n">live</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="161">        <span class="k">return</span> <span class="s2">"skipped: could not read the live text"</span>
-</span><span data-line="162">    <span class="k">if</span> <span class="n">_sha</span><span class="p">(</span><span class="n">live</span><span class="p">)</span> <span class="o">!=</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"old_sha256"</span><span class="p">]:</span>
-</span><span data-line="163">        <span class="k">return</span> <span class="s2">"skipped: the text changed since the scan"</span>
-</span><span data-line="164">    <span class="n">new</span> <span class="o">=</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"new_text"</span><span class="p">]</span>
-</span><span data-line="165">    <span class="k">if</span> <span class="n">rewrite_text</span><span class="p">(</span><span class="n">new</span><span class="p">,</span> <span class="n">rules</span><span class="p">)</span> <span class="o">!=</span> <span class="n">new</span><span class="p">:</span>
-</span><span data-line="166">        <span class="k">return</span> <span class="s2">"skipped: the rewrite is not stable under the rules"</span>
-</span><span data-line="167">    <span class="k">if</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"issue-body"</span><span class="p">,</span> <span class="s2">"pr-body"</span><span class="p">):</span>
-</span><span data-line="168">        <span class="n">title</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">body</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="169">        <span class="n">res</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
-</span><span data-line="170">            <span class="p">(</span>
-</span><span data-line="171">                <span class="s2">"api"</span><span class="p">,</span>
-</span><span data-line="172">                <span class="s2">"-X"</span><span class="p">,</span>
-</span><span data-line="173">                <span class="s2">"PATCH"</span><span class="p">,</span>
-</span><span data-line="174">                <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">fix</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">fix</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="175">                <span class="s2">"-f"</span><span class="p">,</span>
-</span><span data-line="176">                <span class="sa">f</span><span class="s2">"title=</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="177">                <span class="s2">"-f"</span><span class="p">,</span>
-</span><span data-line="178">                <span class="sa">f</span><span class="s2">"body=</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="179">            <span class="p">)</span>
-</span><span data-line="180">        <span class="p">)</span>
-</span><span data-line="181">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="182">        <span class="n">mutation</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_MUTATION</span><span class="p">[</span><span class="n">fix</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]]</span>
-</span><span data-line="183">        <span class="n">field</span> <span class="o">=</span> <span class="n">_FIELD</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">mutation</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">)</span>
-</span><span data-line="184">        <span class="n">res</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
-</span><span data-line="185">            <span class="p">(</span>
-</span><span data-line="186">                <span class="s2">"api"</span><span class="p">,</span>
-</span><span data-line="187">                <span class="s2">"graphql"</span><span class="p">,</span>
-</span><span data-line="188">                <span class="s2">"-f"</span><span class="p">,</span>
-</span><span data-line="189">                <span class="sa">f</span><span class="s2">"query=mutation($id:ID!,$b:String!)</span><span class="se">{{</span><span class="si">{</span><span class="n">mutation</span><span class="si">}</span><span class="s2">(input:</span><span class="se">{{</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2">:$id,body:$b</span><span class="se">}}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">clientMutationId</span><span class="se">}}}}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="190">                <span class="s2">"-F"</span><span class="p">,</span>
-</span><span data-line="191">                <span class="sa">f</span><span class="s2">"id=</span><span class="si">{</span><span class="n">fix</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="154"><span class="k">def</span><span class="w"> </span><span class="nf">apply_fix</span><span class="p">(</span>
+</span><span data-line="155">    <span class="n">fix</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="156">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="157">    <span class="n">gh</span><span class="p">:</span> <span class="n">GhRunner</span> <span class="o">=</span> <span class="n">gh_json</span><span class="p">,</span>
+</span><span data-line="158">    <span class="n">rules</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">RULES</span><span class="p">,</span>
+</span><span data-line="159"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="160"><span class="w">    </span><span class="sd">"""Edit one text on GitHub; returns ``'edited'`` or ``'skipped: &lt;why&gt;'``. Writes only if safe."""</span>
+</span><span data-line="161">    <span class="k">if</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"fix"</span><span class="p">:</span>
+</span><span data-line="162">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"skipped: </span><span class="si">{</span><span class="n">fix</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="163">    <span class="n">live</span> <span class="o">=</span> <span class="n">_live_text</span><span class="p">(</span><span class="n">fix</span><span class="p">,</span> <span class="n">gh</span><span class="p">)</span>
+</span><span data-line="164">    <span class="k">if</span> <span class="n">live</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="165">        <span class="k">return</span> <span class="s2">"skipped: could not read the live text"</span>
+</span><span data-line="166">    <span class="k">if</span> <span class="n">_sha</span><span class="p">(</span><span class="n">live</span><span class="p">)</span> <span class="o">!=</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"old_sha256"</span><span class="p">]:</span>
+</span><span data-line="167">        <span class="k">return</span> <span class="s2">"skipped: the text changed since the scan"</span>
+</span><span data-line="168">    <span class="n">new</span> <span class="o">=</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"new_text"</span><span class="p">]</span>
+</span><span data-line="169">    <span class="k">if</span> <span class="n">rewrite_text</span><span class="p">(</span><span class="n">new</span><span class="p">,</span> <span class="n">rules</span><span class="p">)</span> <span class="o">!=</span> <span class="n">new</span><span class="p">:</span>
+</span><span data-line="170">        <span class="k">return</span> <span class="s2">"skipped: the rewrite is not stable under the rules"</span>
+</span><span data-line="171">    <span class="k">if</span> <span class="n">fix</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"issue-body"</span><span class="p">,</span> <span class="s2">"pr-body"</span><span class="p">):</span>
+</span><span data-line="172">        <span class="n">title</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">body</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="173">        <span class="n">res</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
+</span><span data-line="174">            <span class="p">(</span>
+</span><span data-line="175">                <span class="s2">"api"</span><span class="p">,</span>
+</span><span data-line="176">                <span class="s2">"-X"</span><span class="p">,</span>
+</span><span data-line="177">                <span class="s2">"PATCH"</span><span class="p">,</span>
+</span><span data-line="178">                <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">fix</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">fix</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="179">                <span class="s2">"-f"</span><span class="p">,</span>
+</span><span data-line="180">                <span class="sa">f</span><span class="s2">"title=</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="181">                <span class="s2">"-f"</span><span class="p">,</span>
+</span><span data-line="182">                <span class="sa">f</span><span class="s2">"body=</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="183">            <span class="p">)</span>
+</span><span data-line="184">        <span class="p">)</span>
+</span><span data-line="185">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="186">        <span class="n">mutation</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_MUTATION</span><span class="p">[</span><span class="n">fix</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]]</span>
+</span><span data-line="187">        <span class="n">field</span> <span class="o">=</span> <span class="n">_FIELD</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">mutation</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">)</span>
+</span><span data-line="188">        <span class="n">res</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
+</span><span data-line="189">            <span class="p">(</span>
+</span><span data-line="190">                <span class="s2">"api"</span><span class="p">,</span>
+</span><span data-line="191">                <span class="s2">"graphql"</span><span class="p">,</span>
 </span><span data-line="192">                <span class="s2">"-f"</span><span class="p">,</span>
-</span><span data-line="193">                <span class="sa">f</span><span class="s2">"b=</span><span class="si">{</span><span class="n">new</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="194">            <span class="p">)</span>
-</span><span data-line="195">        <span class="p">)</span>
-</span><span data-line="196">    <span class="k">return</span> <span class="s2">"edited"</span> <span class="k">if</span> <span class="n">res</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"skipped: GitHub refused the edit"</span></div>
+</span><span data-line="193">                <span class="sa">f</span><span class="s2">"query=mutation($id:ID!,$b:String!)</span><span class="se">{{</span><span class="si">{</span><span class="n">mutation</span><span class="si">}</span><span class="s2">(input:</span><span class="se">{{</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2">:$id,body:$b</span><span class="se">}}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">clientMutationId</span><span class="se">}}}}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="194">                <span class="s2">"-F"</span><span class="p">,</span>
+</span><span data-line="195">                <span class="sa">f</span><span class="s2">"id=</span><span class="si">{</span><span class="n">fix</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="196">                <span class="s2">"-f"</span><span class="p">,</span>
+</span><span data-line="197">                <span class="sa">f</span><span class="s2">"b=</span><span class="si">{</span><span class="n">new</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="198">            <span class="p">)</span>
+</span><span data-line="199">        <span class="p">)</span>
+</span><span data-line="200">    <span class="k">return</span> <span class="s2">"edited"</span> <span class="k">if</span> <span class="n">res</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"skipped: GitHub refused the edit"</span></div>
 
-</span><span data-line="197">
-</span><span data-line="198">
+</span><span data-line="201">
+</span><span data-line="202">
 <div class="viewcode-block" id="apply_fixes">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.rewrite.html#pubcheck.rewrite.apply_fixes">[docs]</a>
-</span><span data-line="199"><span class="k">def</span><span class="w"> </span><span class="nf">apply_fixes</span><span class="p">(</span>
-</span><span data-line="200">    <span class="n">fixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">GhRunner</span> <span class="o">=</span> <span class="n">gh_json</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span>
-</span><span data-line="201"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Mapping</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
-</span><span data-line="202"><span class="w">    </span><span class="sd">"""Apply each plan; yields ``(fix, outcome)``."""</span>
-</span><span data-line="203">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fixes</span><span class="p">:</span>
-</span><span data-line="204">        <span class="k">yield</span> <span class="n">f</span><span class="p">,</span> <span class="n">apply_fix</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span></div>
+</span><span data-line="203"><span class="k">def</span><span class="w"> </span><span class="nf">apply_fixes</span><span class="p">(</span>
+</span><span data-line="204">    <span class="n">fixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">GhRunner</span> <span class="o">=</span> <span class="n">gh_json</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span>
+</span><span data-line="205"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Mapping</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+</span><span data-line="206"><span class="w">    </span><span class="sd">"""Apply each plan; yields ``(fix, outcome)``."""</span>
+</span><span data-line="207">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fixes</span><span class="p">:</span>
+</span><span data-line="208">        <span class="k">yield</span> <span class="n">f</span><span class="p">,</span> <span class="n">apply_fix</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -363,7 +367,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=1fd71caa"></script>
+      <script src="../../_static/documentation_options.js?v=bbaf98b3"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

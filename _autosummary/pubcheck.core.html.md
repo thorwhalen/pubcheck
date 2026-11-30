@@ -56,7 +56,7 @@ session links, the operator’s other private work and paths, @mentions when una
 | [`Verdict`](#pubcheck.core.Verdict)(decision[, repo, visibility, ...])   | What the check decided about one text, and why; `to_json()` never holds the text.   |
 |-----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 
-### pubcheck.core.HINTS *= {'credential': 'carries a credential-shaped string (a token, a key, a password in a URL)', 'mention': '@mentions someone, which notifies them: posting it is messaging them', 'owner-relation': 'relays the owner\\'s own preferences, corrections or relations ("the operator stated", "my agents")', 'private-ref': 'points at a private repo, working folder or local path', 'registry': "names a person or org from the owner's acquaint records that a public reader may not see", 'session-link': 'carries a Claude session link (strip it)'}*
+### pubcheck.core.HINTS *= {'credential': 'carries a credential-shaped string (a token, a key, a password in a URL)', 'mention': '@mentions someone, which notifies them: posting it is messaging them', 'owner-relation': 'relays the owner\\'s own preferences, corrections or relations ("the operator stated", "my agents")', 'private-doc-ref': 'points a reader at a private document (a digest, notes, a tracker) they cannot open', 'private-ref': 'points at a private repo, working folder or local path', 'registry': "names a person or org from the owner's acquaint records that a public reader may not see", 'session-link': 'carries a Claude session link (strip it)'}*
 
 One line per category, for the author who has to reword.
 

@@ -8,6 +8,7 @@ pubcheck.detectors
 
    .. autosummary::
    
+      PRIVATE_DOC
       SCANNER_ARGS
       SCANNER_ENV_DROPPED
       SCANNER_TIMEOUT
@@ -26,6 +27,7 @@ pubcheck.detectors
       is_scanner_finding
       mention
       owner_relation
+      private_doc_ref
       private_ref
       registry
       scanner_credential

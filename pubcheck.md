@@ -1,4 +1,4 @@
-> built 2026-11-30 22:08 UTC from 256c371 (main) · pubcheck 0.0.6. Details: build_info.json
+> built 2026-11-30 22:47 UTC from 857be4c (main) · pubcheck 0.0.7. Details: build_info.json
 
 # index.html.md
 
@@ -308,7 +308,7 @@ session links, the operator’s other private work and paths, @mentions when una
 | [`Verdict`](_autosummary/pubcheck.core.html.md#pubcheck.core.Verdict)(decision[, repo, visibility, ...])   | What the check decided about one text, and why; `to_json()` never holds the text.   |
 |-----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 
-### pubcheck.core.HINTS *= {'credential': 'carries a credential-shaped string (a token, a key, a password in a URL)', 'mention': '@mentions someone, which notifies them: posting it is messaging them', 'owner-relation': 'relays the owner\\'s own preferences, corrections or relations ("the operator stated", "my agents")', 'private-ref': 'points at a private repo, working folder or local path', 'registry': "names a person or org from the owner's acquaint records that a public reader may not see", 'session-link': 'carries a Claude session link (strip it)'}*
+### pubcheck.core.HINTS *= {'credential': 'carries a credential-shaped string (a token, a key, a password in a URL)', 'mention': '@mentions someone, which notifies them: posting it is messaging them', 'owner-relation': 'relays the owner\\'s own preferences, corrections or relations ("the operator stated", "my agents")', 'private-doc-ref': 'points a reader at a private document (a digest, notes, a tracker) they cannot open', 'private-ref': 'points at a private repo, working folder or local path', 'registry': "names a person or org from the owner's acquaint records that a public reader may not see", 'session-link': 'carries a Claude session link (strip it)'}*
 
 One line per category, for the author who has to reword.
 
@@ -455,6 +455,8 @@ and the log never holds it). A credential’s term is its pattern name, never th
 - `private-ref`: a repo known to be private, a private companion
   (`<private_owner>/_<name>`), this machine’s home folder, and the operator’s
   `private_patterns` (`ctx["private_patterns"]`, from the settings);
+- `private-doc-ref`: a pointer to something only the owner can open (“see the owner
+  digest”, “in the private notes”, “the internal tracker”);
 - `session-link`: `claude.ai/code/session_…` (not on commits, whose session links a
   commit hook strips);
 - `credential`: a credential-shaped string (`openloops.egress.find_credentials()`),
@@ -482,13 +484,14 @@ If the target is later made public, what was posted to it was checked only this 
 
 ### Module Attributes
 
-| [`SCANNER_ARGS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SCANNER_ARGS)         | The arguments of a gitleaks-compatible scanner's `stdin` command (betterleaks 1.x and gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find.   |
-|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`SCANNER_ENV_DROPPED`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SCANNER_ENV_DROPPED)  | Environment variables that would switch a scanner's live validation on; never passed.                                                                                           |
-| [`SCANNER_TIMEOUT`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                        |
-| [`DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.DETECTORS)            | the seam is this tuple.                                                                                                                                                         |
-| [`UNATTENDED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.UNATTENDED_DETECTORS) | nobody chose to notify that person.                                                                                                                                             |
-| [`SHARED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS)     | what such readers may not see.                                                                                                                                                  |
+| [`PRIVATE_DOC`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.PRIVATE_DOC)          | A public text that sends its reader to something only the owner can open.                                                                                                     |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`SCANNER_ARGS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SCANNER_ARGS)         | The arguments of a gitleaks-compatible scanner's `stdin` command (betterleaks 1.x and gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find. |
+| [`SCANNER_ENV_DROPPED`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SCANNER_ENV_DROPPED)  | Environment variables that would switch a scanner's live validation on; never passed.                                                                                         |
+| [`SCANNER_TIMEOUT`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                      |
+| [`DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.DETECTORS)            | the seam is this tuple.                                                                                                                                                       |
+| [`UNATTENDED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.UNATTENDED_DETECTORS) | nobody chose to notify that person.                                                                                                                                           |
+| [`SHARED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS)     | what such readers may not see.                                                                                                                                                |
 
 ### Functions
 
@@ -500,6 +503,7 @@ If the target is later made public, what was posted to it was checked only this 
 | [`is_scanner_finding`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.is_scanner_finding)(finding)           | True for a credential an external scanner found (its term is `<scanner>:<rule>`).    |
 | [`mention`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.mention)(text, ctx)                    | `@login` and `@org/team` outside code spans and blocks: each notifies someone.       |
 | [`owner_relation`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.owner_relation)(text, ctx)             | Phrases that relay the owner's own preferences, corrections or relations.            |
+| [`private_doc_ref`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.private_doc_ref)(text, ctx)            | References to a private artefact: "see the owner digest", "in the private notes".    |
 | [`private_ref`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.private_ref)(text, ctx)                | Private repos, companions, the operator's private patterns and this machine's paths. |
 | [`registry`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.registry)(text, ctx)                   | The registry's terms for this repo (`ctx["terms"]`) found in the text.               |
 | [`scanner_credential`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.scanner_credential)(text, ctx)         | What an external secret scanner finds, named `<scanner>:<rule id>`.                  |
@@ -510,12 +514,16 @@ If the target is later made public, what was posted to it was checked only this 
 | [`ScannerUnavailable`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.ScannerUnavailable)   | A configured scanner did not run; an unattended check must not pass without it.   |
 |-----------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 
-### pubcheck.detectors.DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
+### pubcheck.detectors.DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
 
 the seam is this tuple.
 
 * **Type:**
   The detectors for an attended writer (a Claude Code session)
+
+### pubcheck.detectors.PRIVATE_DOC *= [re.compile("\\\\b(?:the )?(?:owner|operator)['’]?s? (?:private |internal )?(?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b", re.IGNORECASE), re.compile('\\\\b(?:the |our |my )?(?:private|internal|confidential) (?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b', re.IGNORECASE), re.compile('\\\\b(?:the |our |my )?(?:private|internal) (?:issue )?(?:tracker|repo|channel)\\\\b', re.IGNORECASE), re.compile('\\\\b(?:the )?(?:owner|operator) (?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b', re.IGNORECASE)]*
+
+A public text that sends its reader to something only the owner can open.
 
 ### pubcheck.detectors.SCANNER_ARGS *= ('stdin', '--report-format', 'json', '--report-path', '-', '--no-banner', '--redact', '--exit-code', '0')*
 
@@ -531,7 +539,7 @@ Environment variables that would switch a scanner’s live validation on; never 
 
 Seconds the scanner may take, within what is left of the check’s budget.
 
-### pubcheck.detectors.SHARED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function private_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
+### pubcheck.detectors.SHARED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
 
 what such readers may
 not see. Their own names and relations to the operator are theirs to read.
@@ -545,7 +553,7 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 A configured scanner did not run; an unattended check must not pass without it.
 
-### pubcheck.detectors.UNATTENDED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function session_link>, <function credential>, <function scanner_credential>, <function mention>)*
+### pubcheck.detectors.UNATTENDED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>, <function mention>)*
 
 nobody chose to notify that person.
 
@@ -563,7 +571,7 @@ Lowercased words of the system dictionary; empty when the machine has none.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
 
-### pubcheck.detectors.findings(texts, ctx, \*, detectors=(<function registry>, <function owner_relation>, <function private_ref>, <function session_link>, <function credential>, <function scanner_credential>))
+### pubcheck.detectors.findings(texts, ctx, \*, detectors=(<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>))
 
 `[(category, term)]`, each once, found by `detectors` in any of `texts`.
 
@@ -601,6 +609,10 @@ False
 ### pubcheck.detectors.owner_relation(text, ctx)
 
 Phrases that relay the owner’s own preferences, corrections or relations.
+
+### pubcheck.detectors.private_doc_ref(text, ctx)
+
+References to a private artefact: “see the owner digest”, “in the private notes”.
 
 ### pubcheck.detectors.private_ref(text, ctx)
 
@@ -823,7 +835,7 @@ File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.findings(texts, ctx, \*, detectors=(<function registry>, <function owner_relation>, <function private_ref>, <function session_link>, <function credential>, <function scanner_credential>))
+### pubcheck.findings(texts, ctx, \*, detectors=(<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>))
 
 `[(category, term)]`, each once, found by `detectors` in any of `texts`.
 
@@ -1149,16 +1161,18 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-11-30 22:08 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/256c371bf0a16579de32632ba435d0f958e3e9bd"><code>256c371</code></a> on branch <code>main</code>, for **pubcheck 0.0.6** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:47 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/857be4c73abf0a0a68dc5616840234389247b118"><code>857be4c</code></a> on branch <code>main</code>, for **pubcheck 0.0.7** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install pubcheck` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/256c371bf0a16579de32632ba435d0f958e3e9bd"><code>256c371bf0a16579de32632ba435d0f958e3e9bd</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/857be4c73abf0a0a68dc5616840234389247b118"><code>857be4c73abf0a0a68dc5616840234389247b118</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1169,9 +1183,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46523833983">46523833983</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46530270770">46530270770</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>256c371bf0a16579de32632ba435d0f958e3e9bd</code> (in the history of the built commit) |
+| Event commit | <code>857be4c73abf0a0a68dc5616840234389247b118</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1196,13 +1210,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.6/">0.0.6</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.8/">0.0.8</a>, newer than the documented version (0.0.7).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 256c371bf0a16579de32632ba435d0f958e3e9bd
+git checkout 857be4c73abf0a0a68dc5616840234389247b118
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
