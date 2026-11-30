@@ -50,7 +50,9 @@ def env(tmp_path, monkeypatch):
     (tmp_path / "config.toml").write_text(CONFIG)
     monkeypatch.setenv("PUBCHECK_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
-    monkeypatch.setattr(s, "ACQUAINT_CANDIDATES", ())  # no acquaint: the vocabulary is the file's
+    monkeypatch.setattr(
+        s, "ACQUAINT_CANDIDATES", ()
+    )  # no acquaint: the vocabulary is the file's
     # the same small word list everywhere (a CI runner has none; unattended checks need one)
     (tmp_path / "words").write_text("candidate\nmiles\nword\n")
     monkeypatch.setenv(d.DICTIONARY_ENV, str(tmp_path / "words"))
@@ -59,8 +61,16 @@ def env(tmp_path, monkeypatch):
 
     def set_visibility(slug, private, *, age=0):
         remote = f"git@github.com:{slug}.git"
-        (vis / f"{s.cache_key(remote)}.json").write_text(json.dumps(
-            {"remote": remote, "slug": slug, "is_private": private, "checked_at": time.time() - age}))
+        (vis / f"{s.cache_key(remote)}.json").write_text(
+            json.dumps(
+                {
+                    "remote": remote,
+                    "slug": slug,
+                    "is_private": private,
+                    "checked_at": time.time() - age,
+                }
+            )
+        )
 
     set_visibility(PUBLIC, False)
     set_visibility(PRIVATE, True)
@@ -72,7 +82,9 @@ def env(tmp_path, monkeypatch):
         @staticmethod
         def events():
             f = state / "events.jsonl"
-            return [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+            return (
+                [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+            )
 
     E.set_visibility = staticmethod(set_visibility)
     return E
@@ -86,12 +98,25 @@ def cats(text, *, detectors=d.DETECTORS, **ctx):
 
 
 def test_owner_relation():
-    for text in ["As the owner asked, we", "the user's correction was", "my agents found",
-                 "per the operator", "the owner stated it", "the operator\nstated it"]:
+    for text in [
+        "As the owner asked, we",
+        "the user's correction was",
+        "my agents found",
+        "per the operator",
+        "the owner stated it",
+        "the operator\nstated it",
+    ]:
         assert cats(text) == {"owner-relation"}, text
-    for text in ["the user types a query", "the user's email address field", "the operator module",
-                 "If the human said stop", "our clients reconnect on 503", "the owner's projects",
-                 'write "my agents checked" in their register', "`the owner stated`"]:
+    for text in [
+        "the user types a query",
+        "the user's email address field",
+        "the operator module",
+        "If the human said stop",
+        "our clients reconnect on 503",
+        "the owner's projects",
+        'write "my agents checked" in their register',
+        "`the owner stated`",
+    ]:
         assert cats(text) == set(), text
 
 
@@ -99,12 +124,23 @@ def test_private_refs_and_session_links():
     ctx = {"repo": "octo/dol", "private_slugs": ["octo/vault", "octo/dol"]}
     assert cats("see octo/vault#139", **ctx) == {"private-ref"}
     assert cats("this is octo/dol", **ctx) == set()
-    mine = {"private_owner": "octo", "private_patterns": [r"\b_agent_work\b", r"\bwork/proj\b"]}
-    for text in ["$PP/_agent_work/x/report.md", f"/Users/{getpass.getuser()}/proj",
-                 "octo/_app#3", "~/work/proj/t/x"]:
+    mine = {
+        "private_owner": "octo",
+        "private_patterns": [r"\b_agent_work\b", r"\bwork/proj\b"],
+    }
+    for text in [
+        "$PP/_agent_work/x/report.md",
+        f"/Users/{getpass.getuser()}/proj",
+        "octo/_app#3",
+        "~/work/proj/t/x",
+    ]:
         assert cats(text, **mine) == {"private-ref"}, text
     assert cats("octo/_app#3 and $PP/_agent_work") == set()  # not configured: not known
-    for text in ["File /home/zz-someone/work/acquaint/x.py", "/Users/zz-someone/work", "/root/.cache/pip"]:
+    for text in [
+        "File /home/zz-someone/work/acquaint/x.py",
+        "/Users/zz-someone/work",
+        "/root/.cache/pip",
+    ]:
         assert cats(text) == set(), text
     link = "https://claude.ai/code/session_01ABC"
     assert cats(link) == {"session-link"}
@@ -136,18 +172,32 @@ def test_mentions_only_unattended_and_outside_code():
     u = d.UNATTENDED_DETECTORS
     assert cats("thanks @octocat") == set()  # attended: the author chose to notify
     assert cats("thanks @octocat", detectors=u) == {"mention"}
-    assert findings(["cc @octo-org/core-team"], {}, detectors=u) == [("mention", "@octo-org/core-team")]
-    for text in ["mail me@example.org", "see `@octocat`", "```\n@decorator\n```", "pkg@1.2.3"]:
+    assert findings(["cc @octo-org/core-team"], {}, detectors=u) == [
+        ("mention", "@octo-org/core-team")
+    ]
+    for text in [
+        "mail me@example.org",
+        "see `@octocat`",
+        "```\n@decorator\n```",
+        "pkg@1.2.3",
+    ]:
         assert cats(text, detectors=u) == set(), text
-    for text in ["-@octocat", "x/@octocat", "end.@octocat", "(@octocat)"]:  # GitHub notifies these
+    for text in [
+        "-@octocat",
+        "x/@octocat",
+        "end.@octocat",
+        "(@octocat)",
+    ]:  # GitHub notifies these
         assert cats(text, detectors=u) == {"mention"}, text
 
 
 # ---- the check ----
 
 
-RELAYED = ("The parser now keeps trailing commas.\n\n"
-           "The operator stated this preference after the last release.")
+RELAYED = (
+    "The parser now keeps trailing commas.\n\n"
+    "The operator stated this preference after the last release."
+)
 
 
 def test_public_flags_private_passes(env):
@@ -171,7 +221,9 @@ def test_title_is_checked(env):
 
 def test_unattended_fails_closed_without_registry(env, monkeypatch):
     monkeypatch.setenv(s.VOCAB_FILE_ENV, str(env.root / "missing.json"))
-    assert check("Fixed it.", repo=PUBLIC).decision == "pass"  # attended: proceeds, logged
+    assert (
+        check("Fixed it.", repo=PUBLIC).decision == "pass"
+    )  # attended: proceeds, logged
     assert env.events()[-1]["decision"] == "registry-unavailable"
     v = check("Fixed it.", repo=PUBLIC, unattended=True)
     assert (v.decision, v.exit_code) == ("unavailable", 2)
@@ -184,26 +236,39 @@ def test_unattended_fails_closed_without_registry(env, monkeypatch):
 def test_empty_or_old_registry_is_unavailable(env, monkeypatch):
     (env.root / "empty.json").write_text("[]")
     monkeypatch.setenv(s.VOCAB_FILE_ENV, str(env.root / "empty.json"))
-    assert check("Fixed it.", repo=PUBLIC, public=True, unattended=True).decision == "unavailable"
+    assert (
+        check("Fixed it.", repo=PUBLIC, public=True, unattended=True).decision
+        == "unavailable"
+    )
     monkeypatch.delenv(s.VOCAB_FILE_ENV)
     cache = env.root / "cache" / "vocabulary.json"
     cache.parent.mkdir(parents=True)
     old = time.time() - s.VOCAB_MAX_AGE - 5
     cache.write_text(json.dumps({"checked_at": old, "vocabulary": VOCAB}))
-    assert check("Fixed it.", repo=PUBLIC, public=True, unattended=True).decision == "unavailable"
-    cache.write_text(json.dumps({"checked_at": time.time() - s.VOCAB_TTL - 5, "vocabulary": VOCAB}))
-    assert check("Ada Quill", repo=PUBLIC, public=True, unattended=True).decision == "flag"  # young enough
+    assert (
+        check("Fixed it.", repo=PUBLIC, public=True, unattended=True).decision
+        == "unavailable"
+    )
+    cache.write_text(
+        json.dumps({"checked_at": time.time() - s.VOCAB_TTL - 5, "vocabulary": VOCAB})
+    )
+    assert (
+        check("Ada Quill", repo=PUBLIC, public=True, unattended=True).decision == "flag"
+    )  # young enough
 
 
 def test_unattended_needs_the_operator_config_and_a_word_list(env, monkeypatch):
     import pubcheck.core as core
+
     monkeypatch.setenv("PUBCHECK_CONFIG", str(env.root / "none.toml"))
     v = check("Fixed.", repo=PUBLIC, public=True, unattended=True)
     assert v.decision == "unavailable" and "private_owner" in v.reason
     assert check("Fixed.", repo=PUBLIC, public=True).decision == "pass"  # attended: fine
     monkeypatch.setenv("PUBCHECK_CONFIG", str(env.root / "config.toml"))
     monkeypatch.setattr(core, "dictionary_words", lambda: frozenset())
-    assert "word list" in check("Fixed.", repo=PUBLIC, public=True, unattended=True).reason
+    assert (
+        "word list" in check("Fixed.", repo=PUBLIC, public=True, unattended=True).reason
+    )
 
 
 def test_an_empty_cached_vocabulary_is_not_trusted(env, monkeypatch):
@@ -215,7 +280,12 @@ def test_an_empty_cached_vocabulary_is_not_trusted(env, monkeypatch):
 
 
 def test_unattended_ignores_override_and_caps_length(env):
-    assert check("Ada Quill", repo=PUBLIC, public=True, unattended=True, override="x").decision == "flag"
+    assert (
+        check(
+            "Ada Quill", repo=PUBLIC, public=True, unattended=True, override="x"
+        ).decision
+        == "flag"
+    )
     v = check("a" * 80_000, repo=PUBLIC, public=True, unattended=True)
     assert v.decision == "unavailable" and "longer than" in v.reason
 
@@ -226,7 +296,10 @@ def test_an_error_is_unavailable_and_never_echoes_its_message(env):
 
     v = check("Ada Quill", repo=PUBLIC, detectors=(broken,))
     assert (v.decision, v.exit_code) == ("unavailable", 2) and "RuntimeError" in v.reason
-    assert "Ada" not in json.dumps(v.to_json()) + (env.root / "state" / "events.jsonl").read_text()
+    assert (
+        "Ada"
+        not in json.dumps(v.to_json()) + (env.root / "state" / "events.jsonl").read_text()
+    )
 
 
 def test_out_of_budget_still_decides(env):
@@ -238,7 +311,11 @@ def test_override_is_logged_with_reason(env):
     v = check("Ada Quill", repo=PUBLIC, override="a public author")
     assert v.decision == "override" and v.exit_code == 0
     (event,) = env.events()
-    assert (event["decision"], event["reason"], event["categories"]) == ("override", "a public author", ["registry"])
+    assert (event["decision"], event["reason"], event["categories"]) == (
+        "override",
+        "a public author",
+        ["registry"],
+    )
 
 
 def test_log_is_private_and_holds_no_text(env):
@@ -269,8 +346,13 @@ def test_unconfigured_destination_is_generic(env, monkeypatch):
 
 
 def cli(*args, stdin="", env_=None):
-    return subprocess.run([sys.executable, "-m", "pubcheck", "check", *args], input=stdin,
-                          capture_output=True, text=True, env=env_ or os.environ.copy())
+    return subprocess.run(
+        [sys.executable, "-m", "pubcheck", "check", *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        env=env_ or os.environ.copy(),
+    )
 
 
 def test_cli_contract(env):
@@ -314,11 +396,25 @@ def test_file_hold_files_in_a_private_repo_without_credentials(env):
     log = fake_gh(env)
     text = f"Ada Quill asked; token: {TOKEN}"
     v = check(text, repo=PUBLIC, unattended=True)
-    res = file_hold(v, target=f"github:{PUBLIC}", text=text, title=f"T {TOKEN}", config={"hold_repo": "octo/_desk"})
-    assert res == {"filed": True, "url": "https://github.com/octo/_desk/issues/99", "repo": "octo/_desk"}
+    res = file_hold(
+        v,
+        target=f"github:{PUBLIC}",
+        text=text,
+        title=f"T {TOKEN}",
+        config={"hold_repo": "octo/_desk"},
+    )
+    assert res == {
+        "filed": True,
+        "url": "https://github.com/octo/_desk/issues/99",
+        "repo": "octo/_desk",
+    }
     calls = log.read_text()
-    assert "issue create -R octo/_desk --title held: github:octo/app: T [credential redacted" in calls
+    assert (
+        "issue create -R octo/_desk --title held: github:octo/app: T [credential redacted"
+        in calls
+    )
     from pubcheck.hold import hold_key
+
     assert "--label escalate" in calls and "Ada Quill asked" in calls
     assert hold_key(v, f"github:{PUBLIC}") in calls and TOKEN not in calls
 
@@ -326,7 +422,10 @@ def test_file_hold_files_in_a_private_repo_without_credentials(env):
 def test_file_hold_needs_a_configured_repo(env):
     log = fake_gh(env)
     v = check("Ada Quill", repo=PUBLIC, unattended=True)
-    assert file_hold(v, target="x", text="Ada Quill") == {"filed": False, "reason": "no hold_repo is configured"}
+    assert file_hold(v, target="x", text="Ada Quill") == {
+        "filed": False,
+        "reason": "no hold_repo is configured",
+    }
     assert "issue create" not in log.read_text()
 
 
@@ -334,7 +433,9 @@ def test_file_hold_asks_github_not_the_cache(env):
     log = fake_gh(env, private="false")
     env.set_visibility("octo/_desk", True)  # a stale or planted cache entry says private
     v = check("Ada Quill", repo=PUBLIC, unattended=True)
-    assert not file_hold(v, target="x", text="Ada Quill", config={"hold_repo": "octo/_desk"})["filed"]
+    assert not file_hold(
+        v, target="x", text="Ada Quill", config={"hold_repo": "octo/_desk"}
+    )["filed"]
     assert "issue create" not in log.read_text()
 
 
@@ -349,10 +450,17 @@ def test_file_hold_refuses_a_public_hold_repo(env):
 def test_hold_body_names_categories():
     from pubcheck.core import Verdict
     from pubcheck.hold import hold_key
+
     v = Verdict("flag", findings=[("mention", "@x")], text_hash="abc")
     body = hold_body(v, target="t", text="hi", title=None)
-    assert "mention" in body and f"pubcheck-hold: {hold_key(v, 't')}" in body and "hi" in body
-    assert hold_key(v, "t") != hold_key(v, "u")  # the same text to another target is another item
+    assert (
+        "mention" in body
+        and f"pubcheck-hold: {hold_key(v, 't')}" in body
+        and "hi" in body
+    )
+    assert hold_key(v, "t") != hold_key(
+        v, "u"
+    )  # the same text to another target is another item
 
 
 def test_settings_from_env(env, monkeypatch):
@@ -367,20 +475,36 @@ def test_settings_from_env(env, monkeypatch):
 
 try:
     import correspond  # noqa: F401
+
     HAS_CORRESPOND = True
 except ImportError:
     HAS_CORRESPOND = False
-needs_correspond = pytest.mark.skipif(not HAS_CORRESPOND, reason="correspond is not installed")
+needs_correspond = pytest.mark.skipif(
+    not HAS_CORRESPOND, reason="correspond is not installed"
+)
 
 
-def send(text, *, scope="public", repo=PUBLIC, dry_run=True, title=None, notify=(), native=None, hold=None):
+def send(
+    text,
+    *,
+    scope="public",
+    repo=PUBLIC,
+    dry_run=True,
+    title=None,
+    notify=(),
+    native=None,
+    hold=None,
+    external=None,
+):
     from correspond.model import ConversationRef, Draft
 
     holds = []
-    check_ = make_before_send(hold=hold or (lambda v, **kw: holds.append(kw) or {"url": "https://desk/1"}))
+    check_ = make_before_send(
+        hold=hold or (lambda v, **kw: holds.append(kw) or {"url": "https://desk/1"})
+    )
     ref = ConversationRef.parse(f"github:{repo}")
     draft = Draft(text=text, title=title, notify=tuple(notify), native=native or {})
-    audience = type("A", (), {"scope": scope})()
+    audience = type("A", (), {"scope": scope, "external": external})()
     check_(ref, draft, audience, operation="send", dry_run=dry_run, message_id=None)
     return holds
 
@@ -406,8 +530,110 @@ def test_before_send(env):
     assert e.value.details["categories"] == "registry"
     with pytest.raises(NeedsApproval) as e:
         holds = []
-        send("Ada Quill asked", dry_run=False, hold=lambda v, **kw: holds.append(kw) or {"url": "https://desk/7"})
-    assert e.value.details["desk_item"] == "https://desk/7" and holds[0]["target"] == f"github:{PUBLIC}"
+        send(
+            "Ada Quill asked",
+            dry_run=False,
+            hold=lambda v, **kw: holds.append(kw) or {"url": "https://desk/7"},
+        )
+    assert (
+        e.value.details["desk_item"] == "https://desk/7"
+        and holds[0]["target"] == f"github:{PUBLIC}"
+    )
+
+
+@needs_correspond
+def test_before_send_shared_audience(env, monkeypatch):
+    """A private repo others read (an org, outside collaborators) is checked with the shared detectors."""
+    from correspond.errors import NeedsApproval
+
+    shared = "heron/app"  # an organisation's private repo: scope org
+    # what its readers may see: their own names, the operator's relation to them
+    assert (
+        send("Ada Quill asked; as the owner asked, done", scope="org", repo=shared) == []
+    )
+    # another private repo of the same owner may have other readers: held
+    env.set_visibility("heron/notes", True)
+    with pytest.raises(NeedsApproval):
+        send("see heron/notes for the data", scope="org", repo=shared)
+    with pytest.raises(NeedsApproval):  # a companion, whatever its case
+        send("see Octo/_private-issues", scope="org", repo=shared)
+    for text, category in [
+        ("thanks @octocat", "mention"),
+        ("token " + TOKEN, "credential"),
+        ("rationale in octo/_private-issues", "private-ref"),
+        (f"compare {PRIVATE}", "private-ref"),  # another owner's private repo
+        ("see https://claude.ai/code/session_01ABCdef", "session-link"),
+        ("notes under _agent_work/x", "private-ref"),
+    ]:
+        with pytest.raises(NeedsApproval) as e:
+            send(text, scope="org", repo=shared)
+        assert e.value.details["categories"] == category, text
+        assert "shared audience" in str(e.value)
+    # named readers: shared unless the operator alone provably reads it
+    with pytest.raises(NeedsApproval):  # nothing says who reads it: fail closed
+        send("thanks @octocat", scope="named", repo=PRIVATE)
+    with pytest.raises(NeedsApproval):
+        send("thanks @octocat", scope="named", repo=PRIVATE, external=True)
+    assert send("thanks @octocat", scope="named", repo=PRIVATE, external=False) == []
+    assert send("thanks @octocat", scope="operator", repo=PRIVATE) == []
+    # the name registry is not needed for a shared audience: its loss does not hold
+    monkeypatch.setenv(s.VOCAB_FILE_ENV, str(env.root / "missing.json"))
+    assert send("Fixed the parser.", scope="org", repo=shared) == []
+    with pytest.raises(NeedsApproval):  # a public post still fails closed
+        send("Fixed the parser.")
+
+
+@needs_correspond
+def test_a_users_own_private_repo_is_the_operator_alone(env):
+    """correspond's audience for a private repo only its owner reads passes; one it could not list does not."""
+    from correspond.channels.github import UNLISTED_COLLABORATORS
+    from correspond.model import ChannelIdentity, ConversationRef, Draft
+
+    me = ChannelIdentity(channel="github", native_id="1", handle="octo")
+    other = ChannelIdentity(channel="github", native_id="2", handle="ada")
+
+    def audience(readers, classes=()):
+        return type(
+            "A",
+            (),
+            {
+                "scope": "named",
+                "external": None,
+                "readers": readers,
+                "classes": list(classes),
+            },
+        )()
+
+    check_ = make_before_send(hold=lambda v, **kw: {"url": "x"})
+    ref, draft = ConversationRef.parse(f"github:{PRIVATE}"), Draft(text="thanks @octocat")
+    check_(ref, draft, audience([me]), dry_run=True)  # passes
+    from correspond.errors import NeedsApproval
+
+    for a in (
+        audience([me, other]),
+        audience([me], [UNLISTED_COLLABORATORS]),
+        audience([]),
+    ):
+        with pytest.raises(NeedsApproval):
+            check_(ref, draft, a, dry_run=True)
+
+
+def test_public_and_shared_together_is_an_error(env):
+    with pytest.raises(ValueError):
+        check("x", repo="o/r", public=True, shared=True, log=False)
+
+
+def test_shared_check_skips_names_but_not_secrets(env):
+    v = check(
+        "Ada Quill asked", repo="heron/app", shared=True, unattended=True, log=False
+    )
+    assert v.decision == "pass" and v.visibility == "shared"
+    v = check("ping @octocat", repo="heron/app", shared=True, unattended=True, log=False)
+    assert v.categories == ["mention"] and "read by others than you" in v.explain()
+    assert (
+        check("ping @octocat", repo="heron/app", shared=True, log=False).decision
+        == "pass"
+    )
 
 
 @needs_correspond
@@ -432,8 +658,12 @@ def test_before_send_through_correspond_check(env):
     if public is None:
         pytest.skip("this correspond has no Audience.unknown")
     with mock.patch("correspond.ops.audience", return_value=public):
-        lines, stopped = outbound.check(ref, Draft(text="Ada Quill asked"), dry_run=True,
-                                        before_send=make_before_send())
+        lines, stopped = outbound.check(
+            ref,
+            Draft(text="Ada Quill asked"),
+            dry_run=True,
+            before_send=make_before_send(),
+        )
     assert stopped is not None and stopped.error_kind == "needs_approval"
 
 
@@ -501,7 +731,9 @@ def test_the_scanner_runs_once_per_check_over_every_text(scan_env):
     log = scan_env("[]")
     d.findings(["title", "body", "label-a", "label-b"], _ctx())
     runs = log.read_text().splitlines()
-    assert len(runs) == 1 and json.loads(runs[0])["stdin"] == "title\nbody\nlabel-a\nlabel-b"
+    assert (
+        len(runs) == 1 and json.loads(runs[0])["stdin"] == "title\nbody\nlabel-a\nlabel-b"
+    )
 
 
 @pytest.mark.parametrize("stdout", ["[]", "null"])
@@ -526,7 +758,9 @@ def test_a_failed_scan_is_a_gap_attended_and_a_hold_unattended(
 
 
 def test_a_missing_or_malformed_scanner_setting_is_a_gap(scan_env):
-    assert d.scanner_credential("x", {"settings": {"credential_scanner": "nope-xyz"}}) == []
+    assert (
+        d.scanner_credential("x", {"settings": {"credential_scanner": "nope-xyz"}}) == []
+    )
     with pytest.raises(d.ScannerUnavailable):
         d.scanner_credential(
             "x", {"settings": {"credential_scanner": 42}, "unattended": True}
@@ -534,8 +768,13 @@ def test_a_missing_or_malformed_scanner_setting_is_a_gap(scan_env):
     with pytest.raises(d.ScannerUnavailable):
         d.scanner_credential(
             "x",
-            {"settings": {"credential_scanner": "fakescan",
-                          "credential_scanner_args": [1, 2]}, "unattended": True},
+            {
+                "settings": {
+                    "credential_scanner": "fakescan",
+                    "credential_scanner_args": [1, 2],
+                },
+                "unattended": True,
+            },
         )
 
 
@@ -556,7 +795,9 @@ def test_a_hold_never_copies_a_credential_only_the_scanner_found():
 
     secret = "https://hooks.example.invalid/services/T000/B000/" + "x" * 24
     v = Verdict(decision="flag", findings=[("credential", "fakescan:slack-webhook-url")])
-    body = hold_body(v, target="github:o/r", text=f"see {secret}", title=secret, more=[secret])
+    body = hold_body(
+        v, target="github:o/r", text=f"see {secret}", title=secret, more=[secret]
+    )
     assert secret not in body and WITHHELD in body
 
 
@@ -586,7 +827,9 @@ def _alive(pid):
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    stat = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout
+    stat = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
+    ).stdout
     return bool(stat.strip()) and not stat.strip().startswith("Z")
 
 
@@ -633,7 +876,10 @@ def test_a_strained_check_logs_what_its_lookups_cost(env):
     assert time.monotonic() - started < 4
     assert v.decision == "flag"  # unknown is public: decided, not killed
     slow = [e for e in env.events() if e.get("event") == "slow_check"]
-    assert len(slow) == 1 and ["gh", "timeout"] == [slow[0]["lookups"][0][0], slow[0]["lookups"][0][2]]
+    assert len(slow) == 1 and ["gh", "timeout"] == [
+        slow[0]["lookups"][0][0],
+        slow[0]["lookups"][0][2],
+    ]
     assert "Ada" not in json.dumps(slow)
 
 
@@ -646,9 +892,24 @@ def test_cli_answers_before_the_callers_deadline(env, tmp_path):
     slow_gh(env)
     started = time.time()
     r = subprocess.run(
-        [sys.executable, "-m", "pubcheck", "check", "--repo", "nobody/new", "--terms",
-         "--budget", "20", "--deadline", str(started + 3)],
-        input="A neutral note.", capture_output=True, text=True, timeout=30, env=os.environ,
+        [
+            sys.executable,
+            "-m",
+            "pubcheck",
+            "check",
+            "--repo",
+            "nobody/new",
+            "--terms",
+            "--budget",
+            "20",
+            "--deadline",
+            str(started + 3),
+        ],
+        input="A neutral note.",
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=os.environ,
     )
     assert time.time() - started < 3
     assert json.loads(r.stdout)["decision"] == "pass"
@@ -658,12 +919,18 @@ def test_cli_budget_counts_its_own_start(monkeypatch):
     from pubcheck.__main__ import effective_budget
 
     assert effective_budget(5, started=time.monotonic() - 3, reserve=1) <= 1
-    assert effective_budget(5, time.time() - 1, started=time.monotonic(), reserve=0) == 0.0
+    assert (
+        effective_budget(5, time.time() - 1, started=time.monotonic(), reserve=0) == 0.0
+    )
 
 
 def test_explain_says_private_for_a_private_pass(env):
     v = check("Ada Quill", repo=PRIVATE)
-    assert v.decision == "pass" and v.to_json(terms=True)["explain"] == f"{PRIVATE} is private: nothing is scanned."
+    assert (
+        v.decision == "pass"
+        and v.to_json(terms=True)["explain"]
+        == f"{PRIVATE} is private: nothing is scanned."
+    )
     assert check("A neutral note.", repo=PUBLIC).explain() == "Nothing found."
 
 
@@ -675,6 +942,8 @@ def test_explain_names_a_registry_gap(env, monkeypatch):
 
 def test_a_context_key_cannot_break_the_slow_log(env):
     slow_gh(env)  # present, so the lookup is skipped for time and the slow log is written
-    v = check("Ada Quill", repo="nobody/new", budget=0, context={"seconds": 1, "event": "x"})
+    v = check(
+        "Ada Quill", repo="nobody/new", budget=0, context={"seconds": 1, "event": "x"}
+    )
     assert v.decision == "flag"
     assert [e for e in env.events() if e.get("event") == "slow_check"]
