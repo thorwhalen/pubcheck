@@ -122,6 +122,16 @@ def _parser() -> argparse.ArgumentParser:
         default="pubcheck-sweep",
         help="folder for units.jsonl, hits.jsonl and the cache",
     )
+    w.add_argument(
+        "--fix",
+        action="store_true",
+        help="dry run: plan rewrites of flagged texts (home paths only) into fixes.jsonl with diffs",
+    )
+    w.add_argument(
+        "--apply",
+        action="store_true",
+        help="with --fix: really edit the texts on GitHub (default is the dry run)",
+    )
     return p
 
 
@@ -193,8 +203,27 @@ def _sweep(args) -> int:
         Path(args.out),
         author=args.author,
     )
+    if args.fix or args.apply:
+        counts["fixes"] = _fix(Path(args.out), apply=args.apply)
     print(json.dumps(counts))
     return 1 if len(counts) > 1 else 0  # 1 when anything was flagged
+
+
+def _fix(out, *, apply: bool) -> dict:
+    """Plan (and with ``apply``, make) the rewrites of ``out``'s hits; returns counts by outcome."""
+    from collections import Counter
+
+    from pubcheck.rewrite import apply_fixes, plan_fixes
+
+    read = lambda n: [json.loads(x) for x in (out / n).read_text().splitlines() if x]
+    plans = list(plan_fixes(read("units.jsonl"), read("hits.jsonl")))
+    outcomes = (
+        [o for _, o in apply_fixes(plans)]
+        if apply
+        else [p["status"] if p["status"] == "fix" else "skipped" for p in plans]
+    )
+    (out / "fixes.jsonl").write_text("".join(json.dumps(p) + "\n" for p in plans))
+    return dict(Counter(("planned" if o == "fix" else o) for o in outcomes))
 
 
 if __name__ == "__main__":
