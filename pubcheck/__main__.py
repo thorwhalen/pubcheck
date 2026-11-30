@@ -100,12 +100,22 @@ def _parser() -> argparse.ArgumentParser:
         help="Unix time at which the caller gives up; the check answers before it",
     )
     c.add_argument("--session", help="a session id for the log")
+    w = sub.add_parser(
+        "sweep", help="audit texts already published: gather an account's public texts, scan them"
+    )
+    w.add_argument("--owner", action="append", required=True, help="a GitHub owner to search (repeatable)")
+    w.add_argument("--since", required=True, help="first day of the window, YYYY-MM-DD")
+    w.add_argument("--until", help="day after the last day of the window (default: tomorrow)")
+    w.add_argument("--author", help="only texts written by this login (commit messages: any author)")
+    w.add_argument("--out", default="pubcheck-sweep", help="folder for units.jsonl, hits.jsonl and the cache")
     return p
 
 
 def main(argv=None) -> int:
     """Run the CLI; returns the exit code (0 pass, 1 flag, 2 unavailable)."""
     args = _parser().parse_args(argv)
+    if args.command == "sweep":
+        return _sweep(args)
     try:
         from pubcheck.core import check
 
@@ -150,6 +160,19 @@ def main(argv=None) -> int:
             )
         )
         return 2
+
+
+def _sweep(args) -> int:
+    """Run a sweep; prints the counts by category as one JSON line, hits are in ``--out``."""
+    from datetime import date, timedelta
+    from pathlib import Path
+
+    from pubcheck.sweep import sweep
+
+    until = date.fromisoformat(args.until) if args.until else date.today() + timedelta(days=1)
+    counts = sweep(args.owner, date.fromisoformat(args.since), until, Path(args.out), author=args.author)
+    print(json.dumps(counts))
+    return 1 if len(counts) > 1 else 0  # 1 when anything was flagged
 
 
 if __name__ == "__main__":
