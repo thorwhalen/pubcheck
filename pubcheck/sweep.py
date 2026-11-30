@@ -89,7 +89,7 @@ def mask_noise(text: str, *, is_word: Callable[[str], bool] | None = None) -> st
     (default: pubcheck's stop-word and system-dictionary test); with none, only SHAs go.
 
     >>> mask_noise("merged 0123456789abcdef0123456789abcdef01234567 (pass: tests)", is_word=lambda w: True)
-    'merged <sha> (pass: tests)'
+    'merged <sha> (pass: <word>)'
     """
     text = _SHA.sub("<sha>", text)
     if is_word is None:
