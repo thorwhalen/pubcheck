@@ -26,9 +26,10 @@ and the log never holds it). A credential's term is its pattern name, never the 
 
 A **shared** target (private, but read by others than the operator: outside collaborators,
 an organisation) gets :data:`SHARED_DETECTORS`: its readers may see their own names and the
-work they share, so ``registry`` and ``owner-relation`` do not run. ``private-ref`` skips
-repos of the target's own owner there (its readers are that owner's members), but still
-finds the operator's private companions, patterns and paths.
+work they share, so ``registry`` and ``owner-relation`` do not run. ``private-ref`` still
+runs in full: any other private repo, even one of the same owner, may have readers the
+target's do not (outside collaborators read one repository, not the organisation).
+If the target is later made public, what was posted to it was checked only this far.
 
 >>> findings(["As the owner asked, we fixed it"], {})
 [('owner-relation', 'the owner asked')]
@@ -170,17 +171,12 @@ def private_ref(text, ctx):
     """Private repos, companions, the operator's private patterns and this machine's paths."""
     patterns = [_compiled(p) for p in ctx.get("private_patterns", ())]
     if ctx.get("private_owner"):
-        patterns.append(_compiled(rf"\b{re.escape(ctx['private_owner'])}/_[\w.-]+"))
+        patterns.append(_compiled(rf"(?i)\b{re.escape(ctx['private_owner'])}/_[\w.-]+"))
     if ctx.get("surface") != "unparsed command":
         patterns += _local_paths()
     out = [("private-ref", m.group(0)) for p in patterns for m in p.finditer(text)]
     target = (ctx.get("repo") or "").lower()
-    shared_owner = (
-        target.split("/", 1)[0] + "/" if ctx.get("audience") == "shared" else None
-    )
     for slug in ctx.get("private_slugs", ()):
-        if shared_owner and slug.lower().startswith(shared_owner):
-            continue  # the same owner's repos: a shared audience's own
         if slug.lower() != target and re.search(
             rf"(?<![\w.-]){re.escape(slug)}(?![\w.-])", text, re.I
         ):

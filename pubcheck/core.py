@@ -132,17 +132,23 @@ class Verdict:
             if self.registry == "unavailable":
                 return "Nothing found (the name registry was unavailable, so names were not checked)."
             return "Nothing found."
-        where = self.repo or "an unknown (so presumed public) repo"
-        lines = [
-            f"{where} is read by others than you, and the text:"
-            if self.visibility == "shared"
-            else f"{where} is public, and the text:"
-        ]
+        shared = self.visibility == "shared"
+        if shared:
+            lines = [
+                f"{self.repo or 'this conversation'} is read by others than you, and the text:"
+            ]
+        else:
+            where = self.repo or "an unknown (so presumed public) repo"
+            lines = [f"{where} is public, and the text:"]
         for cat in self.categories:
             found = ", ".join(repr(t) for c, t in self.findings if c == cat)
             lines.append(f"- {HINTS.get(cat, cat)}: {found}")
         lines.append(
-            "Public repos carry only what any user of the package could read. Reword it "
+            "Its readers may see the shared work, not credentials, session links, your "
+            "other private work or paths, nor be notified unasked. Take those out, or post "
+            f"them in {self.destination or 'a private repo'}."
+            if shared
+            else "Public repos carry only what any user of the package could read. Reword it "
             "generically (the rule, the fix, the failing case), and put the incident and the "
             f"owner's own context in {self.destination or 'a private repo'}."
         )
@@ -164,12 +170,13 @@ def destination(
     return "a private repo"
 
 
-def _unattended_gaps(conf: Mapping) -> list[str]:
-    """What an unattended check needs and lacks: the operator's settings, a word list."""
+def _unattended_gaps(conf: Mapping, *, shared: bool = False) -> list[str]:
+    """What an unattended check needs and lacks: the operator's settings, a word list
+    (only the registry's names use it, so a shared check does not need one)."""
     gaps = []
     if not conf.get("private_owner"):
         gaps.append("no private_owner setting (the operator's config file is missing)")
-    if not dictionary_words():
+    if not shared and not dictionary_words():
         gaps.append("no system word list (install one, e.g. the wamerican package)")
     return gaps
 
@@ -207,6 +214,8 @@ def check(
     "private" (a repo made public today must not pass unscanned), and holds a text longer
     than ``MAX_TEXT`` as unavailable.
     """
+    if shared and public:
+        raise ValueError("a target is public or shared, not both: pass one")
     started = time.monotonic()
     conf = settings({"budget_seconds": budget})
     b = Budget(conf["budget_seconds"])
@@ -317,7 +326,7 @@ def _judge(
         verdict.visibility = (
             "shared" if shared else "public" if private is False else "unknown"
         )
-        missing = _unattended_gaps(conf) if unattended else []
+        missing = _unattended_gaps(conf, shared=shared) if unattended else []
         if missing:
             verdict.decision = "unavailable"
             verdict.reason = "not set up for an unattended writer: " + "; ".join(missing)
