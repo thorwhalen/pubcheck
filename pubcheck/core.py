@@ -346,9 +346,7 @@ def _judge(
             "budget": b,
         }
         if detectors is None and shared:
-            detectors = (
-                SHARED_UNATTENDED_DETECTORS if unattended else SHARED_DETECTORS
-            )
+            detectors = SHARED_UNATTENDED_DETECTORS if unattended else SHARED_DETECTORS
         elif detectors is None:
             detectors = UNATTENDED_DETECTORS if unattended else DETECTORS
         verdict.findings = findings(texts, ctx, detectors=detectors)
