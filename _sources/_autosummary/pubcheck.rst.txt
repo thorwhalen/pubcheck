@@ -29,5 +29,6 @@
    correspond
    detectors
    hold
+   rewrite
    sources
    sweep

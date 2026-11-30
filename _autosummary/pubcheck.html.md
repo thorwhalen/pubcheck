@@ -103,5 +103,6 @@ File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?
 | [`correspond`](pubcheck.correspond.html.md#module-pubcheck.correspond) | correspond's `before_send` check: the publication check for every write correspond makes.              |
 | [`detectors`](pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
 | [`hold`](pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
+| [`rewrite`](pubcheck.rewrite.html.md#module-pubcheck.rewrite)       | Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.          |
 | [`sources`](pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
 | [`sweep`](pubcheck.sweep.html.md#module-pubcheck.sweep)           | Audit what was already published: gather an account's public texts, scan them with pubcheck.           |

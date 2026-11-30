@@ -1,4 +1,4 @@
-> built 2026-11-30 12:37 UTC from c6b1850 (main) · pubcheck 0.0.5. Details: build_info.json
+> built 2026-11-30 22:08 UTC from 256c371 (main) · pubcheck 0.0.6. Details: build_info.json
 
 # index.html.md
 
@@ -838,8 +838,88 @@ File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?
 | [`correspond`](_autosummary/pubcheck.correspond.html.md#module-pubcheck.correspond) | correspond's `before_send` check: the publication check for every write correspond makes.              |
 | [`detectors`](_autosummary/pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
 | [`hold`](_autosummary/pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
+| [`rewrite`](_autosummary/pubcheck.rewrite.html.md#module-pubcheck.rewrite)       | Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.          |
 | [`sources`](_autosummary/pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
 | [`sweep`](_autosummary/pubcheck.sweep.html.md#module-pubcheck.sweep)           | Audit what was already published: gather an account's public texts, scan them with pubcheck.           |
+
+
+# _autosummary/pubcheck.rewrite.html.md
+
+# pubcheck.rewrite
+
+Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.
+
+The sweep ([`pubcheck.sweep`](_autosummary/pubcheck.sweep.html.md#module-pubcheck.sweep)) finds texts that would be flagged now. This module is its
+second step, built to be hard to misuse:
+
+* **Rules, not judgment.** Only a text whose categories are all covered by a rule is planned.
+  The default rules ([`RULES`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.RULES)) rewrite another person’s or machine’s home path to a
+  neutral form (`$PP/...` for a projects folder, `~` for a home). A credential, an owner
+  relation or anything else is reported as `skipped` with the reason: a real credential is
+  a rotation, never an edit, and prose needs a human.
+* **Dry run first.** [`plan_fixes()`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.plan_fixes) only computes `{old, new, diff}`. Nothing is
+  written to GitHub unless [`apply_fixes()`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.apply_fixes) is called, and the CLI needs `--apply`.
+* **Never overwrite what changed.** Before editing, [`apply_fix()`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.apply_fix) re-reads the live text
+  and refuses unless its hash is the one the sweep scanned; the new text must also be clean
+  under the same rules, or the edit is not made.
+* **Commit messages cannot be edited**, so they are skipped.
+
+Caveat to state to users: GitHub keeps the edit history of an issue or comment, so a rewrite
+hides a path from the page, it does not erase it. Removing it for good means deleting the
+text, which this module never does.
+
+### Module Attributes
+
+| [`RULES`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.RULES)   | Ordered `(pattern, replacement)` pairs, per category.   |
+|----------------------------------------------------------|---------------------------------------------------------|
+
+### Functions
+
+| [`apply_fix`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.apply_fix)(fix, \*[, gh, rules])      | Edit one text on GitHub; returns `'edited'` or `'skipped: <why>'`.                             |
+|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`apply_fixes`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.apply_fixes)(fixes, \*[, gh])         | Apply each plan; yields `(fix, outcome)`.                                                      |
+| [`plan_fixes`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.plan_fixes)(units, hits, \*[, rules]) | One plan per hit: `status` is `fix` (with `new_text` and `diff`) or `skipped` (with `reason`). |
+| [`rewrite_text`](_autosummary/pubcheck.rewrite.html.md#pubcheck.rewrite.rewrite_text)(text[, rules])          | Apply every rule, in order.                                                                    |
+
+### pubcheck.rewrite.RULES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]]* *= {'abs-path': (('(?<![\\\\w.$])/Users/[A-Za-z][\\\\w.-]\*/Dropbox/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/root/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/(?:Users|home)/[A-Za-z][\\\\w.-]\*', '~'), ('(?<![\\\\w.$])/root(?=/)', '~'))}*
+
+Ordered `(pattern, replacement)` pairs, per category. Specific before general.
+
+### pubcheck.rewrite.apply_fix(fix, \*, gh=<function gh_json>, rules={'abs-path': (('(?<![\\\\w.$])/Users/[A-Za-z][\\\\w.-]\*/Dropbox/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/root/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/(?: Users|home)/[A-Za-z][\\\\w.-]\*', '~'), ('(?<![\\\\w.$])/root(?=/)', '~'))})
+
+Edit one text on GitHub; returns `'edited'` or `'skipped: <why>'`. Writes only if safe.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.rewrite.apply_fixes(fixes, \*, gh=<function gh_json>, \*\*kw)
+
+Apply each plan; yields `(fix, outcome)`.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### pubcheck.rewrite.plan_fixes(units, hits, , rules={'abs-path': (('(?<![\\\\w.$])/Users/[A-Za-z][\\\\w.-]\*/Dropbox/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/root/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/(?:Users|home)/[A-Za-z][\\\\w.-]\*', '~'), ('(?<![\\\\w.$])/root(?=/)', '~'))})
+
+One plan per hit: `status` is `fix` (with `new_text` and `diff`) or `skipped` (with `reason`).
+
+A hit is fixable only if every category is covered by `rules`, the text still hashes to
+what the scan saw, and the rewrite changes it. Plans carry text: keep them local.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### pubcheck.rewrite.rewrite_text(text, rules={'abs-path': (('(?<![\\\\w.$])/Users/[A-Za-z][\\\\w.-]\*/Dropbox/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/root/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/(?:Users|home)/[A-Za-z][\\\\w.-]\*', '~'), ('(?<![\\\\w.$])/root(?=/)', '~'))})
+
+Apply every rule, in order.
+
+```pycon
+>>> rewrite_text("see /Users/zed/Dropbox/py/proj/t/pkg/a.py and /home/ann/x")
+'see $PP/t/pkg/a.py and ~/x'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/pubcheck.sources.html.md
@@ -1069,7 +1149,7 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-11-30 12:37 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/c6b1850a46fcb7f261d63ba593fda2630caed43b"><code>c6b1850</code></a> on branch <code>main</code>, for **pubcheck 0.0.5** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:08 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/256c371bf0a16579de32632ba435d0f958e3e9bd"><code>256c371</code></a> on branch <code>main</code>, for **pubcheck 0.0.6** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -1078,7 +1158,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/c6b1850a46fcb7f261d63ba593fda2630caed43b"><code>c6b1850a46fcb7f261d63ba593fda2630caed43b</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/256c371bf0a16579de32632ba435d0f958e3e9bd"><code>256c371bf0a16579de32632ba435d0f958e3e9bd</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1089,9 +1169,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46420241570">46420241570</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46523833983">46523833983</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c6b1850a46fcb7f261d63ba593fda2630caed43b</code> (in the history of the built commit) |
+| Event commit | <code>256c371bf0a16579de32632ba435d0f958e3e9bd</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1116,13 +1196,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.5/">0.0.5</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.6/">0.0.6</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout c6b1850a46fcb7f261d63ba593fda2630caed43b
+git checkout 256c371bf0a16579de32632ba435d0f958e3e9bd
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

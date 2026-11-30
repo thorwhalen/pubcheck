@@ -1,0 +1,21 @@
+pubcheck.rewrite
+================
+
+.. automodule:: pubcheck.rewrite
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      RULES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      apply_fix
+      apply_fixes
+      plan_fixes
+      rewrite_text
+   

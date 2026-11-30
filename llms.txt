@@ -13,9 +13,10 @@
 - [pubcheck.correspond](_autosummary/pubcheck.correspond.html.md): correspond’s &#96;before_send&#96; check: the publication check for every write correspond makes.
 - [pubcheck.detectors](_autosummary/pubcheck.detectors.html.md): The detectors: what in a text a public reader may not see.
 - [pubcheck.hold](_autosummary/pubcheck.hold.html.md): A held post becomes a desk item: an issue in a private repo, labelled for the desk.
+- [pubcheck.rewrite](_autosummary/pubcheck.rewrite.html.md): Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.
 - [pubcheck.sources](_autosummary/pubcheck.sources.html.md): What the check looks up: a repo’s visibility, the acquaint registry, private companions.
 - [pubcheck.sweep](_autosummary/pubcheck.sweep.html.md): Audit what was already published: gather an account’s public texts, scan them with pubcheck.
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-30 12:37 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-11-30 22:08 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 
