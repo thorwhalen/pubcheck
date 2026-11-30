@@ -95,9 +95,17 @@ _PRIVATE_NOUN = (
 )
 #: A public text that sends its reader to something only the owner can open.
 PRIVATE_DOC = [
-    re.compile(rf"\b(?:the )?(?:owner|operator)['’]?s? (?:private |internal )?{_PRIVATE_NOUN}\b", re.I),
-    re.compile(rf"\b(?:the |our |my )?(?:private|internal|confidential) {_PRIVATE_NOUN}\b", re.I),
-    re.compile(r"\b(?:the |our |my )?(?:private|internal) (?:issue )?(?:tracker|repo|channel)\b", re.I),
+    re.compile(
+        rf"\b(?:the )?(?:owner|operator)['’]?s? (?:private |internal )?{_PRIVATE_NOUN}\b",
+        re.I,
+    ),
+    re.compile(
+        rf"\b(?:the |our |my )?(?:private|internal|confidential) {_PRIVATE_NOUN}\b", re.I
+    ),
+    re.compile(
+        r"\b(?:the |our |my )?(?:private|internal) (?:issue )?(?:tracker|repo|channel)\b",
+        re.I,
+    ),
     re.compile(rf"\b(?:the )?(?:owner|operator) {_PRIVATE_NOUN}\b", re.I),
 ]
 _QUOTED = re.compile(r"```.*?```|\"[^\"]*\"|“[^”]*”|`[^`]*`", re.S)
