@@ -26,6 +26,13 @@ and the log never holds it). A credential’s term is its pattern name, never th
   sending it is messaging them. Only in [`UNATTENDED_DETECTORS`](#pubcheck.detectors.UNATTENDED_DETECTORS), since an attended
   author chose to notify.
 
+A **shared** target (private, but read by others than the operator: outside collaborators,
+an organisation) gets [`SHARED_DETECTORS`](#pubcheck.detectors.SHARED_DETECTORS): its readers may see their own names and the
+work they share, so `registry` and `owner-relation` do not run. `private-ref` still
+runs in full: any other private repo, even one of the same owner, may have readers the
+target’s do not (outside collaborators read one repository, not the organisation).
+If the target is later made public, what was posted to it was checked only this far.
+
 ```pycon
 >>> findings(["As the owner asked, we fixed it"], {})
 [('owner-relation', 'the owner asked')]
@@ -43,6 +50,7 @@ and the log never holds it). A credential’s term is its pattern name, never th
 | [`SCANNER_TIMEOUT`](#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                        |
 | [`DETECTORS`](#pubcheck.detectors.DETECTORS)            | the seam is this tuple.                                                                                                                                                         |
 | [`UNATTENDED_DETECTORS`](#pubcheck.detectors.UNATTENDED_DETECTORS) | nobody chose to notify that person.                                                                                                                                             |
+| [`SHARED_DETECTORS`](#pubcheck.detectors.SHARED_DETECTORS)     | what such readers may not see.                                                                                                                                                  |
 
 ### Functions
 
@@ -84,6 +92,14 @@ Environment variables that would switch a scanner’s live validation on; never 
 ### pubcheck.detectors.SCANNER_TIMEOUT *= 5.0*
 
 Seconds the scanner may take, within what is left of the check’s budget.
+
+### pubcheck.detectors.SHARED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function private_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
+
+what such readers may
+not see. Their own names and relations to the operator are theirs to read.
+
+* **Type:**
+  For a shared target (private, read by others than the operator)
 
 ### *exception* pubcheck.detectors.ScannerUnavailable
 

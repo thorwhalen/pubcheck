@@ -8,6 +8,7 @@ pubcheck.correspond
 
    .. autosummary::
    
+      UNLISTED
       before_send
    
    .. rubric:: Functions

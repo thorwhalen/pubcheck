@@ -1,4 +1,4 @@
-> built 2026-11-23 07:02 UTC from 3704c17 (main) · pubcheck 0.0.3. Details: build_info.json
+> built 2026-11-30 11:19 UTC from 4b6958b (main) · pubcheck 0.0.4. Details: build_info.json
 
 # index.html.md
 
@@ -257,6 +257,19 @@ CLI, correspond’s `before_send`, hatchway through the CLI). It answers a [`Ver
 
 An unknown visibility (offline, no `gh`, no such repo, no repo named) is public.
 
+A **shared** target is private but read by people other than the operator (a private
+repository with outside collaborators, an organisation’s repository): `shared=True`
+checks it with [`SHARED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS), which leave out what such
+readers are meant to see (their own names) and keep what they are not (credentials,
+session links, the operator’s other private work and paths, @mentions when unattended).
+
+```pycon
+>>> check("the owner asked; ping @octocat", repo="o/r", shared=True, unattended=False, log=False).decision
+'pass'
+>>> check("token ghp_" + "A1" * 18, repo="o/r", shared=True, unattended=False, log=False).categories
+['credential']
+```
+
 ```pycon
 >>> v = check("A neutral release note.", repo="o/r", public=True, log=False)
 >>> v.decision, v.exit_code
@@ -320,13 +333,15 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.core.check(text, , repo=None, title=None, more=(), unattended=False, public=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.core.check(text, , repo=None, title=None, more=(), unattended=False, public=None, shared=False, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
 `more` are other strings published with it (labels, a category, file names, the
 people a post notifies as `@login`). `public` skips the visibility lookup when the
-caller already knows (correspond’s audience). `repo_dir` names a checkout whose
+caller already knows (correspond’s audience). `shared` says the target is private
+but read by others than the operator (it implies a known, non-public visibility):
+[`SHARED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed. `repo_dir` names a checkout whose
 `origin` is the target when `repo` is not given. `detectors` defaults by
 `unattended`. `override` is ignored when `unattended`: nobody is there to give a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.
@@ -363,8 +378,14 @@ public), it runs [`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.che
 correspond write has nobody reading it before it goes out, so @mentions are held and an
 unavailable check holds too (fail closed). Assignees and the `notify` list notify people,
 so they hold as mentions; labels, a milestone, a discussion category and attachment names
-are checked with the text. Any other audience (a private repo, the operator’s own devices)
-passes unchanged.
+are checked with the text.
+
+A **shared** audience (a group, an organisation, or named readers that include someone
+other than the operator, such as a private repository with outside collaborators) is
+checked the same way with the shared detectors (`check(..., shared=True)`): credentials,
+session links, the operator’s other private work and paths, and @mentions. Only an
+audience of the operator alone (their own devices, a private repository nobody else
+reads) passes unchanged.
 
 A held write raises `correspond.errors.NeedsApproval` with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
@@ -375,14 +396,20 @@ Not covered: the contents of attached files (the check reads prose, not files).
 
 ### Module Attributes
 
-| [`before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])   | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.   |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`UNLISTED`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.UNLISTED)                                     | correspond's reader class for a GitHub repository whose collaborators it could not list (its own constant when correspond is importable, this copy otherwise).   |
+|-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...]) | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                          |
 
 ### Functions
 
 | [`before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])   | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.   |
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | [`make_before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.make_before_send)(\*[, config, hold, check])    | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).  |
+
+### pubcheck.correspond.UNLISTED *= 'collaborators and team members the gh account cannot list'*
+
+correspond’s reader class for a GitHub repository whose collaborators it could not
+list (its own constant when correspond is importable, this copy otherwise).
 
 ### pubcheck.correspond.before_send(ref, draft, audience, , operation='send', dry_run=False, message_id=None, \*\*context)
 
@@ -426,6 +453,13 @@ and the log never holds it). A credential’s term is its pattern name, never th
   sending it is messaging them. Only in [`UNATTENDED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.UNATTENDED_DETECTORS), since an attended
   author chose to notify.
 
+A **shared** target (private, but read by others than the operator: outside collaborators,
+an organisation) gets [`SHARED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS): its readers may see their own names and the
+work they share, so `registry` and `owner-relation` do not run. `private-ref` still
+runs in full: any other private repo, even one of the same owner, may have readers the
+target’s do not (outside collaborators read one repository, not the organisation).
+If the target is later made public, what was posted to it was checked only this far.
+
 ```pycon
 >>> findings(["As the owner asked, we fixed it"], {})
 [('owner-relation', 'the owner asked')]
@@ -443,6 +477,7 @@ and the log never holds it). A credential’s term is its pattern name, never th
 | [`SCANNER_TIMEOUT`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                        |
 | [`DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.DETECTORS)            | the seam is this tuple.                                                                                                                                                         |
 | [`UNATTENDED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.UNATTENDED_DETECTORS) | nobody chose to notify that person.                                                                                                                                             |
+| [`SHARED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS)     | what such readers may not see.                                                                                                                                                  |
 
 ### Functions
 
@@ -484,6 +519,14 @@ Environment variables that would switch a scanner’s live validation on; never 
 ### pubcheck.detectors.SCANNER_TIMEOUT *= 5.0*
 
 Seconds the scanner may take, within what is left of the check’s budget.
+
+### pubcheck.detectors.SHARED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function private_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
+
+what such readers may
+not see. Their own names and relations to the operator are theirs to read.
+
+* **Type:**
+  For a shared target (private, read by others than the operator)
 
 ### *exception* pubcheck.detectors.ScannerUnavailable
 
@@ -742,13 +785,15 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.check(text, , repo=None, title=None, more=(), unattended=False, public=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.check(text, , repo=None, title=None, more=(), unattended=False, public=None, shared=False, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
 `more` are other strings published with it (labels, a category, file names, the
 people a post notifies as `@login`). `public` skips the visibility lookup when the
-caller already knows (correspond’s audience). `repo_dir` names a checkout whose
+caller already knows (correspond’s audience). `shared` says the target is private
+but read by others than the operator (it implies a known, non-public visibility):
+[`SHARED_DETECTORS`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed. `repo_dir` names a checkout whose
 `origin` is the target when `repo` is not given. `detectors` defaults by
 `unattended`. `override` is ignored when `unattended`: nobody is there to give a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.
@@ -879,7 +924,7 @@ Record a verdict in the shared cache’s format.
 
 # About this build
 
-This documentation was built on **2026-11-23 07:02 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/3704c173ffd7620f916690ba0c890c9c15df3a8c"><code>3704c17</code></a> on branch <code>main</code>, for **pubcheck 0.0.3** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 11:19 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/4b6958b3e94ad55d44b3521ea8ceb7c8e9050237"><code>4b6958b</code></a> on branch <code>main</code>, for **pubcheck 0.0.4** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -888,7 +933,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/3704c173ffd7620f916690ba0c890c9c15df3a8c"><code>3704c173ffd7620f916690ba0c890c9c15df3a8c</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/4b6958b3e94ad55d44b3521ea8ceb7c8e9050237"><code>4b6958b3e94ad55d44b3521ea8ceb7c8e9050237</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -899,15 +944,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/45128133508">45128133508</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46408049115">46408049115</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3704c173ffd7620f916690ba0c890c9c15df3a8c</code> (in the history of the built commit) |
+| Event commit | <code>4b6958b3e94ad55d44b3521ea8ceb7c8e9050237</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.24  |
+| epythet  | 0.2.25  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -926,14 +971,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.3/">0.0.3</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.4/">0.0.4</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 3704c173ffd7620f916690ba0c890c9c15df3a8c
-pip install "epythet==0.2.24"
+git checkout 4b6958b3e94ad55d44b3521ea8ceb7c8e9050237
+pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

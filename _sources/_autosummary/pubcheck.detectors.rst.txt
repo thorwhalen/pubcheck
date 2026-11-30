@@ -13,6 +13,7 @@ pubcheck.detectors
       SCANNER_TIMEOUT
       DETECTORS
       UNATTENDED_DETECTORS
+      SHARED_DETECTORS
    
    .. rubric:: Functions
 

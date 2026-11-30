@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-23T07:02:58Z",
+  "built_at": "2026-11-30T11:19:35Z",
   "package": {
     "name": "pubcheck",
-    "version": "0.0.3",
+    "version": "0.0.4",
     "display_name": "pubcheck",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "3704c173ffd7620f916690ba0c890c9c15df3a8c",
-    "short_commit": "3704c17",
+    "commit": "4b6958b3e94ad55d44b3521ea8ceb7c8e9050237",
+    "short_commit": "4b6958b",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/pubcheck",
-    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/3704c173ffd7620f916690ba0c890c9c15df3a8c",
+    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/4b6958b3e94ad55d44b3521ea8ceb7c8e9050237",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/pubcheck",
-    "sha": "3704c173ffd7620f916690ba0c890c9c15df3a8c",
+    "sha": "4b6958b3e94ad55d44b3521ea8ceb7c8e9050237",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "45128133508",
-    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/45128133508",
+    "run_id": "46408049115",
+    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/46408049115",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.24",
+    "epythet": "0.2.25",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 7,
-    "objects_documented": 69
+    "objects_documented": 71
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.3",
+    "latest": "0.0.4",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout 3704c173ffd7620f916690ba0c890c9c15df3a8c\npip install \"epythet==0.2.24\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout 4b6958b3e94ad55d44b3521ea8ceb7c8e9050237\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

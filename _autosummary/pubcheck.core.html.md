@@ -16,6 +16,19 @@ CLI, correspond’s `before_send`, hatchway through the CLI). It answers a [`Ver
 
 An unknown visibility (offline, no `gh`, no such repo, no repo named) is public.
 
+A **shared** target is private but read by people other than the operator (a private
+repository with outside collaborators, an organisation’s repository): `shared=True`
+checks it with [`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS), which leave out what such
+readers are meant to see (their own names) and keep what they are not (credentials,
+session links, the operator’s other private work and paths, @mentions when unattended).
+
+```pycon
+>>> check("the owner asked; ping @octocat", repo="o/r", shared=True, unattended=False, log=False).decision
+'pass'
+>>> check("token ghp_" + "A1" * 18, repo="o/r", shared=True, unattended=False, log=False).categories
+['credential']
+```
+
 ```pycon
 >>> v = check("A neutral release note.", repo="o/r", public=True, log=False)
 >>> v.decision, v.exit_code
@@ -79,13 +92,15 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.core.check(text, , repo=None, title=None, more=(), unattended=False, public=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.core.check(text, , repo=None, title=None, more=(), unattended=False, public=None, shared=False, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
 `more` are other strings published with it (labels, a category, file names, the
 people a post notifies as `@login`). `public` skips the visibility lookup when the
-caller already knows (correspond’s audience). `repo_dir` names a checkout whose
+caller already knows (correspond’s audience). `shared` says the target is private
+but read by others than the operator (it implies a known, non-public visibility):
+[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed. `repo_dir` names a checkout whose
 `origin` is the target when `repo` is not given. `detectors` defaults by
 `unattended`. `override` is ignored when `unattended`: nobody is there to give a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.

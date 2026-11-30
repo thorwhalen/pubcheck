@@ -88,6 +88,7 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#pubcheck.correspond.UNLISTED"><code class="docutils literal notranslate"><span class="pre">UNLISTED</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.before_send"><code class="docutils literal notranslate"><span class="pre">before_send()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.make_before_send"><code class="docutils literal notranslate"><span class="pre">make_before_send()</span></code></a></li>
 </ul>
@@ -140,8 +141,13 @@ public), it runs <a class="reference internal" href="pubcheck.html#pubcheck.chec
 correspond write has nobody reading it before it goes out, so &#64;mentions are held and an
 unavailable check holds too (fail closed). Assignees and the <code class="docutils literal notranslate"><span class="pre">notify</span></code> list notify people,
 so they hold as mentions; labels, a milestone, a discussion category and attachment names
-are checked with the text. Any other audience (a private repo, the operator’s own devices)
-passes unchanged.</p>
+are checked with the text.</p>
+<p>A <strong>shared</strong> audience (a group, an organisation, or named readers that include someone
+other than the operator, such as a private repository with outside collaborators) is
+checked the same way with the shared detectors (<code class="docutils literal notranslate"><span class="pre">check(...,</span> <span class="pre">shared=True)</span></code>): credentials,
+session links, the operator’s other private work and paths, and &#64;mentions. Only an
+audience of the operator alone (their own devices, a private repository nobody else
+reads) passes unchanged.</p>
 <p>A held write raises <code class="docutils literal notranslate"><span class="pre">correspond.errors.NeedsApproval</span></code> with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
 item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_hold" title="pubcheck.hold.file_hold"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.hold.file_hold()</span></code></a>), whose URL is in the details as <code class="docutils literal notranslate"><span class="pre">desk_item</span></code>.
@@ -151,7 +157,10 @@ item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.before_send" title="pubcheck.correspond.before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">before_send</span></code></a>(ref, draft, audience, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.UNLISTED" title="pubcheck.correspond.UNLISTED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNLISTED</span></code></a></p></td>
+<td><p>correspond's reader class for a GitHub repository whose collaborators it could not list (its own constant when correspond is importable, this copy otherwise).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.before_send" title="pubcheck.correspond.before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">before_send</span></code></a>(ref, draft, audience, *[, ...])</p></td>
 <td><p>The check correspond's config names: <code class="docutils literal notranslate"><span class="pre">before_send</span> <span class="pre">=</span> <span class="pre">&quot;pubcheck.correspond:before_send&quot;</span></code>.</p></td>
 </tr>
 </tbody>
@@ -170,6 +179,13 @@ item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.correspond.UNLISTED">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">UNLISTED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'collaborators</span> <span class="pre">and</span> <span class="pre">team</span> <span class="pre">members</span> <span class="pre">the</span> <span class="pre">gh</span> <span class="pre">account</span> <span class="pre">cannot</span> <span class="pre">list'</span></span><a class="headerlink" href="#pubcheck.correspond.UNLISTED" title="Link to this definition">#</a></dt>
+<dd><p>correspond’s reader class for a GitHub repository whose collaborators it could not
+list (its own constant when correspond is importable, this copy otherwise).</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.correspond.before_send">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">before_send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">operation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'send'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">context</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pubcheck.correspond.before_send" title="Link to this definition">#</a></dt>
@@ -229,7 +245,7 @@ item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=47de8214"></script>
+      <script src="../_static/documentation_options.js?v=8c5712d9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -13,8 +13,14 @@ public), it runs [`pubcheck.check()`](pubcheck.html.md#pubcheck.check) on the dr
 correspond write has nobody reading it before it goes out, so @mentions are held and an
 unavailable check holds too (fail closed). Assignees and the `notify` list notify people,
 so they hold as mentions; labels, a milestone, a discussion category and attachment names
-are checked with the text. Any other audience (a private repo, the operator’s own devices)
-passes unchanged.
+are checked with the text.
+
+A **shared** audience (a group, an organisation, or named readers that include someone
+other than the operator, such as a private repository with outside collaborators) is
+checked the same way with the shared detectors (`check(..., shared=True)`): credentials,
+session links, the operator’s other private work and paths, and @mentions. Only an
+audience of the operator alone (their own devices, a private repository nobody else
+reads) passes unchanged.
 
 A held write raises `correspond.errors.NeedsApproval` with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
@@ -25,14 +31,20 @@ Not covered: the contents of attached files (the check reads prose, not files).
 
 ### Module Attributes
 
-| [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])   | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.   |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`UNLISTED`](#pubcheck.correspond.UNLISTED)                                     | correspond's reader class for a GitHub repository whose collaborators it could not list (its own constant when correspond is importable, this copy otherwise).   |
+|-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...]) | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                          |
 
 ### Functions
 
 | [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])   | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.   |
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | [`make_before_send`](#pubcheck.correspond.make_before_send)(\*[, config, hold, check])    | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).  |
+
+### pubcheck.correspond.UNLISTED *= 'collaborators and team members the gh account cannot list'*
+
+correspond’s reader class for a GitHub repository whose collaborators it could not
+list (its own constant when correspond is importable, this copy otherwise).
 
 ### pubcheck.correspond.before_send(ref, draft, audience, , operation='send', dry_run=False, message_id=None, \*\*context)
 

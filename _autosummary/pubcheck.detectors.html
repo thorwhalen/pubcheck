@@ -92,6 +92,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.detectors.SCANNER_ARGS"><code class="docutils literal notranslate"><span class="pre">SCANNER_ARGS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.SCANNER_ENV_DROPPED"><code class="docutils literal notranslate"><span class="pre">SCANNER_ENV_DROPPED</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.SCANNER_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">SCANNER_TIMEOUT</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.detectors.SHARED_DETECTORS"><code class="docutils literal notranslate"><span class="pre">SHARED_DETECTORS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.ScannerUnavailable"><code class="docutils literal notranslate"><span class="pre">ScannerUnavailable</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.UNATTENDED_DETECTORS"><code class="docutils literal notranslate"><span class="pre">UNATTENDED_DETECTORS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.credential"><code class="docutils literal notranslate"><span class="pre">credential()</span></code></a></li>
@@ -170,6 +171,12 @@ and, when the operator sets <code class="docutils literal notranslate"><span cla
 sending it is messaging them. Only in <a class="reference internal" href="#pubcheck.detectors.UNATTENDED_DETECTORS" title="pubcheck.detectors.UNATTENDED_DETECTORS"><code class="xref py py-data docutils literal notranslate"><span class="pre">UNATTENDED_DETECTORS</span></code></a>, since an attended
 author chose to notify.</p></li>
 </ul>
+<p>A <strong>shared</strong> target (private, but read by others than the operator: outside collaborators,
+an organisation) gets <a class="reference internal" href="#pubcheck.detectors.SHARED_DETECTORS" title="pubcheck.detectors.SHARED_DETECTORS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SHARED_DETECTORS</span></code></a>: its readers may see their own names and the
+work they share, so <code class="docutils literal notranslate"><span class="pre">registry</span></code> and <code class="docutils literal notranslate"><span class="pre">owner-relation</span></code> do not run. <code class="docutils literal notranslate"><span class="pre">private-ref</span></code> still
+runs in full: any other private repo, even one of the same owner, may have readers the
+target’s do not (outside collaborators read one repository, not the organisation).
+If the target is later made public, what was posted to it was checked only this far.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">findings</span><span class="p">([</span><span class="s2">"As the owner asked, we fixed it"</span><span class="p">],</span> <span class="p">{})</span>
 </span><span data-line="2"><span class="go">[('owner-relation', 'the owner asked')]</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">findings</span><span class="p">([</span><span class="s2">"ping @octocat about it"</span><span class="p">],</span> <span class="p">{},</span> <span class="n">detectors</span><span class="o">=</span><span class="n">UNATTENDED_DETECTORS</span><span class="p">)</span>
@@ -196,6 +203,9 @@ author chose to notify.</p></li>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.UNATTENDED_DETECTORS" title="pubcheck.detectors.UNATTENDED_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNATTENDED_DETECTORS</span></code></a></p></td>
 <td><p>nobody chose to notify that person.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.SHARED_DETECTORS" title="pubcheck.detectors.SHARED_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHARED_DETECTORS</span></code></a></p></td>
+<td><p>what such readers may not see.</p></td>
 </tr>
 </tbody>
 </table>
@@ -279,6 +289,18 @@ Never a validation flag: checking whether a credential is live sends it to its v
 <dt class="sig sig-object py" id="pubcheck.detectors.SCANNER_TIMEOUT">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.detectors.</span></span><span class="sig-name descname"><span class="pre">SCANNER_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5.0</span></span><a class="headerlink" href="#pubcheck.detectors.SCANNER_TIMEOUT" title="Link to this definition">#</a></dt>
 <dd><p>Seconds the scanner may take, within what is left of the check’s budget.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.detectors.SHARED_DETECTORS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.detectors.</span></span><span class="sig-name descname"><span class="pre">SHARED_DETECTORS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">private_ref&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">session_link&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">credential&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">scanner_credential&gt;)</span></span><a class="headerlink" href="#pubcheck.detectors.SHARED_DETECTORS" title="Link to this definition">#</a></dt>
+<dd><p>what such readers may
+not see. Their own names and relations to the operator are theirs to read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>For a shared target (private, read by others than the operator)</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py exception">
@@ -451,7 +473,7 @@ an <strong>unattended</strong> one raises <a class="reference internal" href="#p
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=47de8214"></script>
+      <script src="../_static/documentation_options.js?v=8c5712d9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

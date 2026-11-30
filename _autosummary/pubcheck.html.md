@@ -61,13 +61,15 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.check(text, , repo=None, title=None, more=(), unattended=False, public=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.check(text, , repo=None, title=None, more=(), unattended=False, public=None, shared=False, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
 `more` are other strings published with it (labels, a category, file names, the
 people a post notifies as `@login`). `public` skips the visibility lookup when the
-caller already knows (correspond’s audience). `repo_dir` names a checkout whose
+caller already knows (correspond’s audience). `shared` says the target is private
+but read by others than the operator (it implies a known, non-public visibility):
+[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed. `repo_dir` names a checkout whose
 `origin` is the target when `repo` is not given. `detectors` defaults by
 `unattended`. `override` is ignored when `unattended`: nobody is there to give a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.

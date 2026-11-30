@@ -129,149 +129,206 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="9"><span class="sd">correspond write has nobody reading it before it goes out, so @mentions are held and an</span>
 </span><span data-line="10"><span class="sd">unavailable check holds too (fail closed). Assignees and the ``notify`` list notify people,</span>
 </span><span data-line="11"><span class="sd">so they hold as mentions; labels, a milestone, a discussion category and attachment names</span>
-</span><span data-line="12"><span class="sd">are checked with the text. Any other audience (a private repo, the operator's own devices)</span>
-</span><span data-line="13"><span class="sd">passes unchanged.</span>
-</span><span data-line="14">
-</span><span data-line="15"><span class="sd">A held write raises ``correspond.errors.NeedsApproval`` with the categories (never the</span>
-</span><span data-line="16"><span class="sd">text) in its details. On a real send, not a dry run, the held post also becomes a desk</span>
-</span><span data-line="17"><span class="sd">item (:func:`pubcheck.hold.file_hold`), whose URL is in the details as ``desk_item``.</span>
-</span><span data-line="18"><span class="sd">:func:`make_before_send` builds a check with other settings or another ``hold``.</span>
-</span><span data-line="19">
-</span><span data-line="20"><span class="sd">Not covered: the contents of attached files (the check reads prose, not files).</span>
-</span><span data-line="21"><span class="sd">"""</span>
-</span><span data-line="22">
-</span><span data-line="23"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span data-line="24">
-</span><span data-line="25"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span data-line="26"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
-</span><span data-line="27">
-</span><span data-line="28"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">check</span> <span class="k">as</span> <span class="n">_check</span>
-</span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.hold</span><span class="w"> </span><span class="kn">import</span> <span class="n">file_hold</span>
+</span><span data-line="12"><span class="sd">are checked with the text.</span>
+</span><span data-line="13">
+</span><span data-line="14"><span class="sd">A **shared** audience (a group, an organisation, or named readers that include someone</span>
+</span><span data-line="15"><span class="sd">other than the operator, such as a private repository with outside collaborators) is</span>
+</span><span data-line="16"><span class="sd">checked the same way with the shared detectors (``check(..., shared=True)``): credentials,</span>
+</span><span data-line="17"><span class="sd">session links, the operator's other private work and paths, and @mentions. Only an</span>
+</span><span data-line="18"><span class="sd">audience of the operator alone (their own devices, a private repository nobody else</span>
+</span><span data-line="19"><span class="sd">reads) passes unchanged.</span>
+</span><span data-line="20">
+</span><span data-line="21"><span class="sd">A held write raises ``correspond.errors.NeedsApproval`` with the categories (never the</span>
+</span><span data-line="22"><span class="sd">text) in its details. On a real send, not a dry run, the held post also becomes a desk</span>
+</span><span data-line="23"><span class="sd">item (:func:`pubcheck.hold.file_hold`), whose URL is in the details as ``desk_item``.</span>
+</span><span data-line="24"><span class="sd">:func:`make_before_send` builds a check with other settings or another ``hold``.</span>
+</span><span data-line="25">
+</span><span data-line="26"><span class="sd">Not covered: the contents of attached files (the check reads prose, not files).</span>
+</span><span data-line="27"><span class="sd">"""</span>
+</span><span data-line="28">
+</span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="30">
-</span><span data-line="31"><span class="n">WRITER</span> <span class="o">=</span> <span class="s2">"correspond"</span>
-</span><span data-line="32"><span class="n">PUBLIC</span> <span class="o">=</span> <span class="s2">"public"</span>
+</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="32"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span data-line="33">
-</span><span data-line="34">
-</span><span data-line="35"><span class="k">def</span><span class="w"> </span><span class="nf">_is_public</span><span class="p">(</span><span class="n">audience</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="36"><span class="w">    </span><span class="sd">"""Public unless correspond computed a narrower scope; an audience it could not compute is public."""</span>
-</span><span data-line="37">    <span class="n">scope</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="38">    <span class="k">return</span> <span class="n">scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="n">scope</span><span class="p">))</span> <span class="o">==</span> <span class="n">PUBLIC</span>
-</span><span data-line="39">
-</span><span data-line="40">
-</span><span data-line="41"><span class="k">def</span><span class="w"> </span><span class="nf">_repo_of</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="42"><span class="w">    </span><span class="sd">"""``owner/repo`` of a ``github:`` conversation, else ``None``.</span>
+</span><span data-line="34"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">check</span> <span class="k">as</span> <span class="n">_check</span>
+</span><span data-line="35"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.hold</span><span class="w"> </span><span class="kn">import</span> <span class="n">file_hold</span>
+</span><span data-line="36">
+</span><span data-line="37"><span class="n">WRITER</span> <span class="o">=</span> <span class="s2">"correspond"</span>
+</span><span data-line="38"><span class="n">PUBLIC</span> <span class="o">=</span> <span class="s2">"public"</span>
+</span><span data-line="39"><span class="n">NAMED</span><span class="p">,</span> <span class="n">OPERATOR</span> <span class="o">=</span> <span class="s2">"named"</span><span class="p">,</span> <span class="s2">"operator"</span>
+</span><span data-line="40"><span class="c1">#: correspond's reader class for a GitHub repository whose collaborators it could not</span>
+</span><span data-line="41"><span class="c1">#: list (its own constant when correspond is importable, this copy otherwise).</span>
+</span><span data-line="42"><span class="n">UNLISTED</span> <span class="o">=</span> <span class="s2">"collaborators and team members the gh account cannot list"</span>
 </span><span data-line="43">
-</span><span data-line="44"><span class="sd">    &gt;&gt;&gt; class Ref: channel, id = "github", "octo/app#12"</span>
-</span><span data-line="45"><span class="sd">    &gt;&gt;&gt; _repo_of(Ref())</span>
-</span><span data-line="46"><span class="sd">    'octo/app'</span>
-</span><span data-line="47"><span class="sd">    """</span>
-</span><span data-line="48">    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"channel"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="o">!=</span> <span class="s2">"github"</span><span class="p">:</span>
-</span><span data-line="49">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="50">    <span class="n">slug</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="51">    <span class="k">return</span> <span class="n">slug</span> <span class="k">if</span> <span class="n">slug</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="44">
+</span><span data-line="45"><span class="k">def</span><span class="w"> </span><span class="nf">_unlisted</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="46">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="47">        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.github</span><span class="w"> </span><span class="kn">import</span> <span class="n">UNLISTED_COLLABORATORS</span>
+</span><span data-line="48">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="49">        <span class="k">return</span> <span class="n">UNLISTED</span>
+</span><span data-line="50">    <span class="k">return</span> <span class="n">UNLISTED_COLLABORATORS</span>
+</span><span data-line="51">
 </span><span data-line="52">
-</span><span data-line="53">
-</span><span data-line="54"><span class="k">def</span><span class="w"> </span><span class="nf">_strings</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="55"><span class="w">    </span><span class="sd">"""The text values in plain data (strings and numbers, through mappings and lists); objects are skipped."""</span>
-</span><span data-line="56">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="57">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_strings</span><span class="p">(</span><span class="n">v</span><span class="p">)]</span>
-</span><span data-line="58">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">)):</span>
-</span><span data-line="59">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_strings</span><span class="p">(</span><span class="n">v</span><span class="p">)]</span>
-</span><span data-line="60">    <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="61">        <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)]</span>
-</span><span data-line="62">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
-</span><span data-line="63">        <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="64">    <span class="p">)</span>
+</span><span data-line="53"><span class="k">def</span><span class="w"> </span><span class="nf">_is_public</span><span class="p">(</span><span class="n">audience</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="54"><span class="w">    </span><span class="sd">"""Public unless correspond computed a narrower scope; an audience it could not compute is public."""</span>
+</span><span data-line="55">    <span class="n">scope</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="56">    <span class="k">return</span> <span class="n">scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="n">scope</span><span class="p">))</span> <span class="o">==</span> <span class="n">PUBLIC</span>
+</span><span data-line="57">
+</span><span data-line="58">
+</span><span data-line="59"><span class="k">def</span><span class="w"> </span><span class="nf">_is_shared</span><span class="p">(</span><span class="n">audience</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="60"><span class="w">    </span><span class="sd">"""Read by others than the operator, but not public. Only ``operator`` is the operator</span>
+</span><span data-line="61"><span class="sd">    alone for sure; ``named`` is too when correspond says nobody else reads it</span>
+</span><span data-line="62"><span class="sd">    (``external is False``), or when it is a GitHub repository whose readers were all</span>
+</span><span data-line="63"><span class="sd">    listed and are one account (its owner, the operator writing to their own repository).</span>
+</span><span data-line="64"><span class="sd">    Anything else, including named readers it could not list, is shared: fail closed.</span>
 </span><span data-line="65">
-</span><span data-line="66">
-</span><span data-line="67"><span class="k">def</span><span class="w"> </span><span class="nf">_published_with</span><span class="p">(</span><span class="n">draft</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="68"><span class="w">    </span><span class="sd">"""What a draft publishes besides its title and text, as strings to check.</span>
-</span><span data-line="69">
-</span><span data-line="70"><span class="sd">    The people it notifies (its ``notify`` list and any native ``assignees``) as</span>
-</span><span data-line="71"><span class="sd">    ``@login``, so the mention detector holds them; every other native value (labels, a</span>
-</span><span data-line="72"><span class="sd">    milestone, a discussion category); the attachments' names.</span>
-</span><span data-line="73"><span class="sd">    """</span>
-</span><span data-line="74">    <span class="n">native</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"native"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="75">    <span class="n">native</span> <span class="o">=</span> <span class="n">native</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">native</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="76">    <span class="n">people</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"notify"</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">+</span> <span class="n">_strings</span><span class="p">(</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"assignees"</span><span class="p">))</span>
-</span><span data-line="77">    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"@"</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">people</span><span class="p">]</span>
-</span><span data-line="78">    <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">native</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"assignees"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_strings</span><span class="p">(</span><span class="n">v</span><span class="p">)]</span>
-</span><span data-line="79">    <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"attachments"</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">():</span>
-</span><span data-line="80">        <span class="n">name</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="81">            <span class="nb">getattr</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="82">            <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="83">        <span class="p">)</span>
-</span><span data-line="84">        <span class="n">out</span> <span class="o">+=</span> <span class="n">_strings</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="85">    <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="86">
-</span><span data-line="87">
+</span><span data-line="66"><span class="sd">    &gt;&gt;&gt; A = lambda scope, external=None, readers=(), classes=(): type(</span>
+</span><span data-line="67"><span class="sd">    ...     "A", (), {"scope": scope, "external": external, "readers": readers, "classes": classes})()</span>
+</span><span data-line="68"><span class="sd">    &gt;&gt;&gt; [_is_shared(A(s)) for s in ("operator", "named", "group", "org")]</span>
+</span><span data-line="69"><span class="sd">    [False, True, True, True]</span>
+</span><span data-line="70"><span class="sd">    &gt;&gt;&gt; _is_shared(A("named", False)), _is_shared(A("named", True))</span>
+</span><span data-line="71"><span class="sd">    (False, True)</span>
+</span><span data-line="72"><span class="sd">    &gt;&gt;&gt; R = type("R", (), {"channel": "github", "native_id": "me"})</span>
+</span><span data-line="73"><span class="sd">    &gt;&gt;&gt; _is_shared(A("named", readers=[R()]))</span>
+</span><span data-line="74"><span class="sd">    False</span>
+</span><span data-line="75"><span class="sd">    &gt;&gt;&gt; _is_shared(A("named", readers=[R()], classes=[UNLISTED]))</span>
+</span><span data-line="76"><span class="sd">    True</span>
+</span><span data-line="77"><span class="sd">    """</span>
+</span><span data-line="78">    <span class="n">scope</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="79">    <span class="n">scope</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="n">scope</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="80">    <span class="k">if</span> <span class="n">scope</span> <span class="o">==</span> <span class="n">OPERATOR</span><span class="p">:</span>
+</span><span data-line="81">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="82">    <span class="k">if</span> <span class="n">scope</span> <span class="o">!=</span> <span class="n">NAMED</span><span class="p">:</span>
+</span><span data-line="83">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="84">    <span class="n">external</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="s2">"external"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="85">    <span class="k">if</span> <span class="n">external</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="86">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">external</span><span class="p">)</span>
+</span><span data-line="87">    <span class="n">readers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="s2">"readers"</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="88">    <span class="n">classes</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="s2">"classes"</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">()]</span>
+</span><span data-line="89">    <span class="n">listed</span> <span class="o">=</span> <span class="n">_unlisted</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">classes</span>
+</span><span data-line="90">    <span class="n">github</span> <span class="o">=</span> <span class="nb">all</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="s2">"channel"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="o">==</span> <span class="s2">"github"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">readers</span><span class="p">)</span>
+</span><span data-line="91">    <span class="n">accounts</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="s2">"native_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">readers</span><span class="p">}</span>
+</span><span data-line="92">    <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">readers</span> <span class="ow">and</span> <span class="n">github</span> <span class="ow">and</span> <span class="n">listed</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">accounts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
+</span><span data-line="93">
+</span><span data-line="94">
+</span><span data-line="95"><span class="k">def</span><span class="w"> </span><span class="nf">_repo_of</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="96"><span class="w">    </span><span class="sd">"""``owner/repo`` of a ``github:`` conversation, else ``None``.</span>
+</span><span data-line="97">
+</span><span data-line="98"><span class="sd">    &gt;&gt;&gt; class Ref: channel, id = "github", "octo/app#12"</span>
+</span><span data-line="99"><span class="sd">    &gt;&gt;&gt; _repo_of(Ref())</span>
+</span><span data-line="100"><span class="sd">    'octo/app'</span>
+</span><span data-line="101"><span class="sd">    """</span>
+</span><span data-line="102">    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"channel"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="o">!=</span> <span class="s2">"github"</span><span class="p">:</span>
+</span><span data-line="103">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="104">    <span class="n">slug</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="105">    <span class="k">return</span> <span class="n">slug</span> <span class="k">if</span> <span class="n">slug</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="106">
+</span><span data-line="107">
+</span><span data-line="108"><span class="k">def</span><span class="w"> </span><span class="nf">_strings</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="109"><span class="w">    </span><span class="sd">"""The text values in plain data (strings and numbers, through mappings and lists); objects are skipped."""</span>
+</span><span data-line="110">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="111">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_strings</span><span class="p">(</span><span class="n">v</span><span class="p">)]</span>
+</span><span data-line="112">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">)):</span>
+</span><span data-line="113">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_strings</span><span class="p">(</span><span class="n">v</span><span class="p">)]</span>
+</span><span data-line="114">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="115">        <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)]</span>
+</span><span data-line="116">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+</span><span data-line="117">        <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="118">    <span class="p">)</span>
+</span><span data-line="119">
+</span><span data-line="120">
+</span><span data-line="121"><span class="k">def</span><span class="w"> </span><span class="nf">_published_with</span><span class="p">(</span><span class="n">draft</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="122"><span class="w">    </span><span class="sd">"""What a draft publishes besides its title and text, as strings to check.</span>
+</span><span data-line="123">
+</span><span data-line="124"><span class="sd">    The people it notifies (its ``notify`` list and any native ``assignees``) as</span>
+</span><span data-line="125"><span class="sd">    ``@login``, so the mention detector holds them; every other native value (labels, a</span>
+</span><span data-line="126"><span class="sd">    milestone, a discussion category); the attachments' names.</span>
+</span><span data-line="127"><span class="sd">    """</span>
+</span><span data-line="128">    <span class="n">native</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"native"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="129">    <span class="n">native</span> <span class="o">=</span> <span class="n">native</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">native</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="130">    <span class="n">people</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"notify"</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">+</span> <span class="n">_strings</span><span class="p">(</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"assignees"</span><span class="p">))</span>
+</span><span data-line="131">    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"@"</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">people</span><span class="p">]</span>
+</span><span data-line="132">    <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">native</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"assignees"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_strings</span><span class="p">(</span><span class="n">v</span><span class="p">)]</span>
+</span><span data-line="133">    <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"attachments"</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">():</span>
+</span><span data-line="134">        <span class="n">name</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="135">            <span class="nb">getattr</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="136">            <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="137">        <span class="p">)</span>
+</span><span data-line="138">        <span class="n">out</span> <span class="o">+=</span> <span class="n">_strings</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="139">    <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="140">
+</span><span data-line="141">
 <div class="viewcode-block" id="make_before_send">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.correspond.html#pubcheck.correspond.make_before_send">[docs]</a>
-</span><span data-line="88"><span class="k">def</span><span class="w"> </span><span class="nf">make_before_send</span><span class="p">(</span>
-</span><span data-line="89">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="90">    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="91">    <span class="n">hold</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">file_hold</span><span class="p">,</span>
-</span><span data-line="92">    <span class="n">check</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">=</span> <span class="n">_check</span><span class="p">,</span>
-</span><span data-line="93"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
-</span><span data-line="94"><span class="w">    </span><span class="sd">"""A correspond ``before_send`` check; ``config`` overrides pubcheck's settings (``hold_repo``…)."""</span>
-</span><span data-line="95">
-</span><span data-line="96">    <span class="k">def</span><span class="w"> </span><span class="nf">before_send</span><span class="p">(</span>
-</span><span data-line="97">        <span class="n">ref</span><span class="p">,</span>
-</span><span data-line="98">        <span class="n">draft</span><span class="p">,</span>
-</span><span data-line="99">        <span class="n">audience</span><span class="p">,</span>
-</span><span data-line="100">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="101">        <span class="n">operation</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span>
-</span><span data-line="102">        <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="103">        <span class="n">message_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="104">        <span class="o">**</span><span class="n">context</span><span class="p">,</span>
-</span><span data-line="105">    <span class="p">):</span>
-</span><span data-line="106">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_public</span><span class="p">(</span><span class="n">audience</span><span class="p">):</span>
-</span><span data-line="107">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="108">        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">NeedsApproval</span>
-</span><span data-line="109">
-</span><span data-line="110">        <span class="n">text</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span data-line="111">        <span class="n">title</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="112">        <span class="n">more</span> <span class="o">=</span> <span class="n">_published_with</span><span class="p">(</span><span class="n">draft</span><span class="p">)</span>
-</span><span data-line="113">        <span class="n">target</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"encoded"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ref</span><span class="p">)</span>
-</span><span data-line="114">        <span class="n">verdict</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span>
-</span><span data-line="115">            <span class="n">text</span><span class="p">,</span>
-</span><span data-line="116">            <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
-</span><span data-line="117">            <span class="n">more</span><span class="o">=</span><span class="n">more</span><span class="p">,</span>
-</span><span data-line="118">            <span class="n">repo</span><span class="o">=</span><span class="n">_repo_of</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span>
-</span><span data-line="119">            <span class="n">public</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="120">            <span class="n">unattended</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="121">            <span class="n">surface</span><span class="o">=</span><span class="sa">f</span><span class="s2">"correspond </span><span class="si">{</span><span class="n">operation</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="122">            <span class="n">writer</span><span class="o">=</span><span class="n">WRITER</span><span class="p">,</span>
-</span><span data-line="123">            <span class="n">budget</span><span class="o">=</span><span class="p">(</span><span class="n">config</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"budget_seconds"</span><span class="p">),</span>
-</span><span data-line="124">        <span class="p">)</span>
-</span><span data-line="125">        <span class="k">if</span> <span class="ow">not</span> <span class="n">verdict</span><span class="o">.</span><span class="n">held</span><span class="p">:</span>
-</span><span data-line="126">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="127">        <span class="n">details</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="128">            <span class="s2">"check"</span><span class="p">:</span> <span class="s2">"pubcheck"</span><span class="p">,</span>
-</span><span data-line="129">            <span class="s2">"decision"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">decision</span><span class="p">,</span>
-</span><span data-line="130">            <span class="s2">"categories"</span><span class="p">:</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">categories</span><span class="p">),</span>
-</span><span data-line="131">            <span class="s2">"text_hash"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">text_hash</span><span class="p">,</span>
-</span><span data-line="132">        <span class="p">}</span>
-</span><span data-line="133">        <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span data-line="134">            <span class="n">details</span><span class="p">[</span><span class="s2">"desk_item"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"not filed (dry run)"</span>
-</span><span data-line="135">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="136">            <span class="n">filed</span> <span class="o">=</span> <span class="n">hold</span><span class="p">(</span>
-</span><span data-line="137">                <span class="n">verdict</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span> <span class="n">more</span><span class="o">=</span><span class="n">more</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
-</span><span data-line="138">            <span class="p">)</span>
-</span><span data-line="139">            <span class="n">details</span><span class="p">[</span><span class="s2">"desk_item"</span><span class="p">]</span> <span class="o">=</span> <span class="n">filed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"not filed: </span><span class="si">{</span><span class="n">filed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="140">        <span class="n">why</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="141">            <span class="sa">f</span><span class="s2">"held for review: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">categories</span><span class="p">)</span><span class="si">}</span><span class="s2"> in a post to a public audience"</span>
-</span><span data-line="142">            <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">decision</span> <span class="o">==</span> <span class="s2">"flag"</span>
-</span><span data-line="143">            <span class="k">else</span> <span class="sa">f</span><span class="s2">"held: the publication check is unavailable (</span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)"</span>
-</span><span data-line="144">        <span class="p">)</span>
-</span><span data-line="145">        <span class="k">raise</span> <span class="n">NeedsApproval</span><span class="p">(</span><span class="n">why</span><span class="p">,</span> <span class="o">**</span><span class="n">details</span><span class="p">)</span>
-</span><span data-line="146">
-</span><span data-line="147">    <span class="k">return</span> <span class="n">before_send</span></div>
-
-</span><span data-line="148">
+</span><span data-line="142"><span class="k">def</span><span class="w"> </span><span class="nf">make_before_send</span><span class="p">(</span>
+</span><span data-line="143">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="144">    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="145">    <span class="n">hold</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">file_hold</span><span class="p">,</span>
+</span><span data-line="146">    <span class="n">check</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">=</span> <span class="n">_check</span><span class="p">,</span>
+</span><span data-line="147"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
+</span><span data-line="148"><span class="w">    </span><span class="sd">"""A correspond ``before_send`` check; ``config`` overrides pubcheck's settings (``hold_repo``…)."""</span>
 </span><span data-line="149">
-</span><span data-line="150"><span class="c1">#: The check correspond's config names: ``before_send = "pubcheck.correspond:before_send"``.</span>
-</span><span data-line="151"><span class="n">before_send</span> <span class="o">=</span> <span class="n">make_before_send</span><span class="p">()</span>
+</span><span data-line="150">    <span class="k">def</span><span class="w"> </span><span class="nf">before_send</span><span class="p">(</span>
+</span><span data-line="151">        <span class="n">ref</span><span class="p">,</span>
+</span><span data-line="152">        <span class="n">draft</span><span class="p">,</span>
+</span><span data-line="153">        <span class="n">audience</span><span class="p">,</span>
+</span><span data-line="154">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="155">        <span class="n">operation</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span>
+</span><span data-line="156">        <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="157">        <span class="n">message_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="158">        <span class="o">**</span><span class="n">context</span><span class="p">,</span>
+</span><span data-line="159">    <span class="p">):</span>
+</span><span data-line="160">        <span class="n">shared</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">_is_public</span><span class="p">(</span><span class="n">audience</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_shared</span><span class="p">(</span><span class="n">audience</span><span class="p">)</span>
+</span><span data-line="161">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_public</span><span class="p">(</span><span class="n">audience</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">shared</span><span class="p">:</span>
+</span><span data-line="162">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="163">        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">NeedsApproval</span>
+</span><span data-line="164">
+</span><span data-line="165">        <span class="n">text</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span data-line="166">        <span class="n">title</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="167">        <span class="n">more</span> <span class="o">=</span> <span class="n">_published_with</span><span class="p">(</span><span class="n">draft</span><span class="p">)</span>
+</span><span data-line="168">        <span class="n">target</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"encoded"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ref</span><span class="p">)</span>
+</span><span data-line="169">        <span class="n">verdict</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span>
+</span><span data-line="170">            <span class="n">text</span><span class="p">,</span>
+</span><span data-line="171">            <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+</span><span data-line="172">            <span class="n">more</span><span class="o">=</span><span class="n">more</span><span class="p">,</span>
+</span><span data-line="173">            <span class="n">repo</span><span class="o">=</span><span class="n">_repo_of</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span>
+</span><span data-line="174">            <span class="n">public</span><span class="o">=</span><span class="ow">not</span> <span class="n">shared</span><span class="p">,</span>
+</span><span data-line="175">            <span class="n">shared</span><span class="o">=</span><span class="n">shared</span><span class="p">,</span>
+</span><span data-line="176">            <span class="n">unattended</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="177">            <span class="n">surface</span><span class="o">=</span><span class="sa">f</span><span class="s2">"correspond </span><span class="si">{</span><span class="n">operation</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="178">            <span class="n">writer</span><span class="o">=</span><span class="n">WRITER</span><span class="p">,</span>
+</span><span data-line="179">            <span class="n">budget</span><span class="o">=</span><span class="p">(</span><span class="n">config</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"budget_seconds"</span><span class="p">),</span>
+</span><span data-line="180">        <span class="p">)</span>
+</span><span data-line="181">        <span class="k">if</span> <span class="ow">not</span> <span class="n">verdict</span><span class="o">.</span><span class="n">held</span><span class="p">:</span>
+</span><span data-line="182">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="183">        <span class="n">details</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="184">            <span class="s2">"check"</span><span class="p">:</span> <span class="s2">"pubcheck"</span><span class="p">,</span>
+</span><span data-line="185">            <span class="s2">"decision"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">decision</span><span class="p">,</span>
+</span><span data-line="186">            <span class="s2">"categories"</span><span class="p">:</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">categories</span><span class="p">),</span>
+</span><span data-line="187">            <span class="s2">"text_hash"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">text_hash</span><span class="p">,</span>
+</span><span data-line="188">        <span class="p">}</span>
+</span><span data-line="189">        <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span data-line="190">            <span class="n">details</span><span class="p">[</span><span class="s2">"desk_item"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"not filed (dry run)"</span>
+</span><span data-line="191">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="192">            <span class="n">filed</span> <span class="o">=</span> <span class="n">hold</span><span class="p">(</span>
+</span><span data-line="193">                <span class="n">verdict</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span> <span class="n">more</span><span class="o">=</span><span class="n">more</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
+</span><span data-line="194">            <span class="p">)</span>
+</span><span data-line="195">            <span class="n">details</span><span class="p">[</span><span class="s2">"desk_item"</span><span class="p">]</span> <span class="o">=</span> <span class="n">filed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"not filed: </span><span class="si">{</span><span class="n">filed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="196">        <span class="n">audience_words</span> <span class="o">=</span> <span class="s2">"a shared audience"</span> <span class="k">if</span> <span class="n">shared</span> <span class="k">else</span> <span class="s2">"a public audience"</span>
+</span><span data-line="197">        <span class="n">why</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="198">            <span class="sa">f</span><span class="s2">"held for review: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">categories</span><span class="p">)</span><span class="si">}</span><span class="s2"> in a post to </span><span class="si">{</span><span class="n">audience_words</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="199">            <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">decision</span> <span class="o">==</span> <span class="s2">"flag"</span>
+</span><span data-line="200">            <span class="k">else</span> <span class="sa">f</span><span class="s2">"held: the publication check is unavailable (</span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)"</span>
+</span><span data-line="201">        <span class="p">)</span>
+</span><span data-line="202">        <span class="k">raise</span> <span class="n">NeedsApproval</span><span class="p">(</span><span class="n">why</span><span class="p">,</span> <span class="o">**</span><span class="n">details</span><span class="p">)</span>
+</span><span data-line="203">
+</span><span data-line="204">    <span class="k">return</span> <span class="n">before_send</span></div>
+
+</span><span data-line="205">
+</span><span data-line="206">
+</span><span data-line="207"><span class="c1">#: The check correspond's config names: ``before_send = "pubcheck.correspond:before_send"``.</span>
+</span><span data-line="208"><span class="n">before_send</span> <span class="o">=</span> <span class="n">make_before_send</span><span class="p">()</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -299,7 +356,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=47de8214"></script>
+      <script src="../../_static/documentation_options.js?v=8c5712d9"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
