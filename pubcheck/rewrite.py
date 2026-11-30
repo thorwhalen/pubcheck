@@ -143,7 +143,11 @@ def _live_text(fix: Mapping, gh: GhRunner) -> str | None:
             f"id={fix['ref']}",
         )
     )
-    body = (((d or {}).get("data") or {}).get("node") or {}).get("body") if isinstance(d, dict) else None
+    body = (
+        (((d or {}).get("data") or {}).get("node") or {}).get("body")
+        if isinstance(d, dict)
+        else None
+    )
     return body
 
 
