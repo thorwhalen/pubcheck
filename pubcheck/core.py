@@ -14,6 +14,17 @@ CLI, correspond's ``before_send``, hatchway through the CLI). It answers a :clas
 
 An unknown visibility (offline, no ``gh``, no such repo, no repo named) is public.
 
+A **shared** target is private but read by people other than the operator (a private
+repository with outside collaborators, an organisation's repository): ``shared=True``
+checks it with :data:`~pubcheck.detectors.SHARED_DETECTORS`, which leave out what such
+readers are meant to see (their own names) and keep what they are not (credentials,
+session links, the operator's other private work and paths, @mentions when unattended).
+
+>>> check("the owner asked; ping @octocat", repo="o/r", shared=True, unattended=False, log=False).decision
+'pass'
+>>> check("token ghp_" + "A1" * 18, repo="o/r", shared=True, unattended=False, log=False).categories
+['credential']
+
 >>> v = check("A neutral release note.", repo="o/r", public=True, log=False)
 >>> v.decision, v.exit_code
 ('pass', 0)
@@ -34,6 +45,8 @@ import time
 from pubcheck.base import MAX_TEXT, SLOW_CHECK, Budget, log_event, settings, text_hash
 from pubcheck.detectors import (
     DETECTORS,
+    SHARED_DETECTORS,
+    SHARED_UNATTENDED_DETECTORS,
     UNATTENDED_DETECTORS,
     Finding,
     dictionary_words,
@@ -68,7 +81,7 @@ class Verdict:
 
     decision: str
     repo: str = ""
-    visibility: str = "unknown"  # public | private | unknown
+    visibility: str = "unknown"  # public | shared | private | unknown
     findings: list[Finding] = field(default_factory=list)
     registry: str = "skipped"  # available | unavailable | skipped
     unattended: bool = False
@@ -119,8 +132,11 @@ class Verdict:
             if self.registry == "unavailable":
                 return "Nothing found (the name registry was unavailable, so names were not checked)."
             return "Nothing found."
+        where = self.repo or "an unknown (so presumed public) repo"
         lines = [
-            f"{self.repo or 'an unknown (so presumed public) repo'} is public, and the text:"
+            f"{where} is read by others than you, and the text:"
+            if self.visibility == "shared"
+            else f"{where} is public, and the text:"
         ]
         for cat in self.categories:
             found = ", ".join(repr(t) for c, t in self.findings if c == cat)
@@ -166,6 +182,7 @@ def check(
     more: Sequence[str] = (),
     unattended: bool = False,
     public: bool | None = None,
+    shared: bool = False,
     surface: str = "text",
     override: str | None = None,
     repo_dir: str | None = None,
@@ -179,7 +196,9 @@ def check(
 
     ``more`` are other strings published with it (labels, a category, file names, the
     people a post notifies as ``@login``). ``public`` skips the visibility lookup when the
-    caller already knows (correspond's audience). ``repo_dir`` names a checkout whose
+    caller already knows (correspond's audience). ``shared`` says the target is private
+    but read by others than the operator (it implies a known, non-public visibility):
+    :data:`~pubcheck.detectors.SHARED_DETECTORS` run, and the registry is not needed. ``repo_dir`` names a checkout whose
     ``origin`` is the target when ``repo`` is not given. ``detectors`` defaults by
     ``unattended``. ``override`` is ignored when ``unattended``: nobody is there to give a
     reason. ``context`` adds fields to the log event (a session id, a tool name), never text.
@@ -200,6 +219,7 @@ def check(
         more=more,
         unattended=unattended,
         public=public,
+        shared=shared,
         surface=surface,
         override=override,
         repo_dir=repo_dir,
@@ -244,6 +264,7 @@ def _judge(
     more,
     unattended,
     public,
+    shared,
     surface,
     override,
     repo_dir,
@@ -279,7 +300,9 @@ def _judge(
         if not repo and repo_dir:
             repo, remote = origin(repo_dir, budget=b)
             verdict.repo = repo or ""
-        if public is not None:
+        if shared:
+            private = False  # read by others: checked, with the shared detectors
+        elif public is not None:
             private = not public
         elif not repo:
             private = None
@@ -291,7 +314,9 @@ def _judge(
         if private is True:
             verdict.visibility = "private"
             return verdict
-        verdict.visibility = "public" if private is False else "unknown"
+        verdict.visibility = (
+            "shared" if shared else "public" if private is False else "unknown"
+        )
         missing = _unattended_gaps(conf) if unattended else []
         if missing:
             verdict.decision = "unavailable"
@@ -303,8 +328,11 @@ def _judge(
                 f"the text is longer than {MAX_TEXT} characters, which is not checked"
             )
             return logged("unavailable", reason=verdict.reason)
-        vocab, available = vocabulary(budget=b)
-        verdict.registry = "available" if available else "unavailable"
+        if shared:  # a shared audience's own names are not withheld from it
+            vocab, available = [], True
+        else:
+            vocab, available = vocabulary(budget=b)
+            verdict.registry = "available" if available else "unavailable"
         ctx = {
             "repo": repo or "",
             "surface": surface,
@@ -313,10 +341,15 @@ def _judge(
             "private_owner": conf["private_owner"],
             "private_patterns": conf["private_patterns"],
             "unattended": unattended,
+            "audience": "shared" if shared else "public",
             "settings": conf,
             "budget": b,
         }
-        if detectors is None:
+        if detectors is None and shared:
+            detectors = (
+                SHARED_UNATTENDED_DETECTORS if unattended else SHARED_DETECTORS
+            )
+        elif detectors is None:
             detectors = UNATTENDED_DETECTORS if unattended else DETECTORS
         verdict.findings = findings(texts, ctx, detectors=detectors)
     except Exception as error:  # a check that cannot judge holds the text

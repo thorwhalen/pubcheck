@@ -24,6 +24,12 @@ and the log never holds it). A credential's term is its pattern name, never the 
   sending it is messaging them. Only in :data:`UNATTENDED_DETECTORS`, since an attended
   author chose to notify.
 
+A **shared** target (private, but read by others than the operator: outside collaborators,
+an organisation) gets :data:`SHARED_DETECTORS`: its readers may see their own names and the
+work they share, so ``registry`` and ``owner-relation`` do not run. ``private-ref`` skips
+repos of the target's own owner there (its readers are that owner's members), but still
+finds the operator's private companions, patterns and paths.
+
 >>> findings(["As the owner asked, we fixed it"], {})
 [('owner-relation', 'the owner asked')]
 >>> findings(["ping @octocat about it"], {}, detectors=UNATTENDED_DETECTORS)
@@ -169,7 +175,12 @@ def private_ref(text, ctx):
         patterns += _local_paths()
     out = [("private-ref", m.group(0)) for p in patterns for m in p.finditer(text)]
     target = (ctx.get("repo") or "").lower()
+    shared_owner = (
+        target.split("/", 1)[0] + "/" if ctx.get("audience") == "shared" else None
+    )
     for slug in ctx.get("private_slugs", ()):
+        if shared_owner and slug.lower().startswith(shared_owner):
+            continue  # the same owner's repos: a shared audience's own
         if slug.lower() != target and re.search(
             rf"(?<![\w.-]){re.escape(slug)}(?![\w.-])", text, re.I
         ):
@@ -341,6 +352,15 @@ DETECTORS: tuple[Detector, ...] = (
 )
 #: An unattended writer also holds every @mention: nobody chose to notify that person.
 UNATTENDED_DETECTORS: tuple[Detector, ...] = DETECTORS + (mention,)
+#: For a shared target (private, read by others than the operator): what such readers may
+#: not see. Their own names and relations to the operator are theirs to read.
+SHARED_DETECTORS: tuple[Detector, ...] = (
+    private_ref,
+    session_link,
+    credential,
+    scanner_credential,
+)
+SHARED_UNATTENDED_DETECTORS: tuple[Detector, ...] = SHARED_DETECTORS + (mention,)
 
 
 def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list[Finding]:

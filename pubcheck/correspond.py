@@ -9,8 +9,14 @@ public), it runs :func:`pubcheck.check` on the draft's title and text, unattende
 correspond write has nobody reading it before it goes out, so @mentions are held and an
 unavailable check holds too (fail closed). Assignees and the ``notify`` list notify people,
 so they hold as mentions; labels, a milestone, a discussion category and attachment names
-are checked with the text. Any other audience (a private repo, the operator's own devices)
-passes unchanged.
+are checked with the text.
+
+A **shared** audience (a group, an organisation, or named readers that include someone
+other than the operator, such as a private repository with outside collaborators) is
+checked the same way with the shared detectors (``check(..., shared=True)``): credentials,
+session links, the operator's other private work and paths, and @mentions. Only an
+audience of the operator alone (their own devices, a private repository nobody else
+reads) passes unchanged.
 
 A held write raises ``correspond.errors.NeedsApproval`` with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
@@ -30,12 +36,32 @@ from pubcheck.hold import file_hold
 
 WRITER = "correspond"
 PUBLIC = "public"
+NAMED = "named"
+#: Scopes whose readers are never the operator alone.
+SHARED_SCOPES = frozenset({"group", "org"})
 
 
 def _is_public(audience: Any) -> bool:
     """Public unless correspond computed a narrower scope; an audience it could not compute is public."""
     scope = getattr(audience, "scope", None)
     return scope is None or str(getattr(scope, "value", scope)) == PUBLIC
+
+
+def _is_shared(audience: Any) -> bool:
+    """Read by others than the operator, but not public: a group, an organisation, or
+    named readers that correspond says include someone else (``external``).
+
+    >>> A = lambda scope, external=None: type("A", (), {"scope": scope, "external": external})()
+    >>> [_is_shared(A(s)) for s in ("operator", "named", "group", "org")]
+    [False, False, True, True]
+    >>> _is_shared(A("named", True))
+    True
+    """
+    scope = getattr(audience, "scope", None)
+    scope = str(getattr(scope, "value", scope) or "")
+    if scope in SHARED_SCOPES:
+        return True
+    return scope == NAMED and getattr(audience, "external", None) is True
 
 
 def _repo_of(ref: Any) -> str | None:
@@ -103,7 +129,8 @@ def make_before_send(
         message_id=None,
         **context,
     ):
-        if not _is_public(audience):
+        shared = not _is_public(audience) and _is_shared(audience)
+        if not _is_public(audience) and not shared:
             return None
         from correspond.errors import NeedsApproval
 
@@ -116,7 +143,8 @@ def make_before_send(
             title=title,
             more=more,
             repo=_repo_of(ref),
-            public=True,
+            public=not shared,
+            shared=shared,
             unattended=True,
             surface=f"correspond {operation}",
             writer=WRITER,
@@ -137,8 +165,9 @@ def make_before_send(
                 verdict, target=target, text=text, title=title, more=more, config=config
             )
             details["desk_item"] = filed.get("url") or f"not filed: {filed.get('reason')}"
+        audience_words = "a shared audience" if shared else "a public audience"
         why = (
-            f"held for review: {', '.join(verdict.categories)} in a post to a public audience"
+            f"held for review: {', '.join(verdict.categories)} in a post to {audience_words}"
             if verdict.decision == "flag"
             else f"held: the publication check is unavailable ({verdict.reason})"
         )

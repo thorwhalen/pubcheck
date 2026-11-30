@@ -373,14 +373,14 @@ except ImportError:
 needs_correspond = pytest.mark.skipif(not HAS_CORRESPOND, reason="correspond is not installed")
 
 
-def send(text, *, scope="public", repo=PUBLIC, dry_run=True, title=None, notify=(), native=None, hold=None):
+def send(text, *, scope="public", repo=PUBLIC, dry_run=True, title=None, notify=(), native=None, hold=None, external=None):
     from correspond.model import ConversationRef, Draft
 
     holds = []
     check_ = make_before_send(hold=hold or (lambda v, **kw: holds.append(kw) or {"url": "https://desk/1"}))
     ref = ConversationRef.parse(f"github:{repo}")
     draft = Draft(text=text, title=title, notify=tuple(notify), native=native or {})
-    audience = type("A", (), {"scope": scope})()
+    audience = type("A", (), {"scope": scope, "external": external})()
     check_(ref, draft, audience, operation="send", dry_run=dry_run, message_id=None)
     return holds
 
@@ -408,6 +408,49 @@ def test_before_send(env):
         holds = []
         send("Ada Quill asked", dry_run=False, hold=lambda v, **kw: holds.append(kw) or {"url": "https://desk/7"})
     assert e.value.details["desk_item"] == "https://desk/7" and holds[0]["target"] == f"github:{PUBLIC}"
+
+
+@needs_correspond
+def test_before_send_shared_audience(env, monkeypatch):
+    """A private repo others read (an org, outside collaborators) is checked with the shared detectors."""
+    from correspond.errors import NeedsApproval
+
+    shared = "heron/app"  # an organisation's private repo: scope org
+    # what its readers may see: their own names, the operator's relation to them
+    assert send("Ada Quill asked; as the owner asked, done", scope="org", repo=shared) == []
+    # the same owner's other private repos are its readers' own
+    env.set_visibility("heron/notes", True)
+    assert send("see heron/notes for the data", scope="org", repo=shared) == []
+    for text, category in [
+        ("thanks @octocat", "mention"),
+        ("token " + TOKEN, "credential"),
+        ("rationale in octo/_private-issues", "private-ref"),
+        (f"compare {PRIVATE}", "private-ref"),  # another owner's private repo
+        ("see https://claude.ai/code/session_01ABCdef", "session-link"),
+        ("notes under _agent_work/x", "private-ref"),
+    ]:
+        with pytest.raises(NeedsApproval) as e:
+            send(text, scope="org", repo=shared)
+        assert e.value.details["categories"] == category, text
+        assert "shared audience" in str(e.value)
+    # named readers: checked only when correspond says someone else reads it
+    assert send("thanks @octocat", scope="named", repo=PRIVATE) == []
+    with pytest.raises(NeedsApproval):
+        send("thanks @octocat", scope="named", repo=PRIVATE, external=True)
+    assert send("thanks @octocat", scope="operator", repo=PRIVATE) == []
+    # the name registry is not needed for a shared audience: its loss does not hold
+    monkeypatch.setenv(s.VOCAB_FILE_ENV, str(env.root / "missing.json"))
+    assert send("Fixed the parser.", scope="org", repo=shared) == []
+    with pytest.raises(NeedsApproval):  # a public post still fails closed
+        send("Fixed the parser.")
+
+
+def test_shared_check_skips_names_but_not_secrets(env):
+    v = check("Ada Quill asked", repo="heron/app", shared=True, unattended=True, log=False)
+    assert v.decision == "pass" and v.visibility == "shared"
+    v = check("ping @octocat", repo="heron/app", shared=True, unattended=True, log=False)
+    assert v.categories == ["mention"] and "read by others than you" in v.explain()
+    assert check("ping @octocat", repo="heron/app", shared=True, log=False).decision == "pass"
 
 
 @needs_correspond
