@@ -72,6 +72,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.detectors.html">pubcheck.detectors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.hold.html">pubcheck.hold</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.sources.html">pubcheck.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.sweep.html">pubcheck.sweep</a></li>
 </ul>
 </li>
 </ul>
@@ -90,6 +91,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#attended-and-unattended-writers">Attended and unattended writers</a></li>
 <li><a class="reference internal" href="#three-ways-in-one-check">Three ways in, one check</a></li>
+<li><a class="reference internal" href="#sweep-audit-what-is-already-published">Sweep: audit what is already published</a></li>
 <li><a class="reference internal" href="#held-posts-become-desk-items">Held posts become desk items</a></li>
 <li><a class="reference internal" href="#settings">Settings</a></li>
 <li><a class="reference internal" href="#caches-and-log">Caches and log</a></li>
@@ -156,6 +158,15 @@ data-aria-dark="Switch to auto color mode">
 <li><p><strong>correspond</strong>: at the top of <code class="docutils literal notranslate"><span class="pre">~/.config/correspond/config.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">before_send</span> <span class="pre">=</span> <span class="pre">&quot;pubcheck.correspond:before_send&quot;</span></code>. Every write to a public audience is checked unattended; a held one raises correspond’s <code class="docutils literal notranslate"><span class="pre">NeedsApproval</span></code> with the categories, and on a real send (not a dry run) becomes a desk item.</p></li>
 </ul>
 </section>
+<section id="sweep-audit-what-is-already-published">
+<h2>Sweep: audit what is already published<a class="headerlink" href="#sweep-audit-what-is-already-published" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> judges one text before it goes out. <code class="docutils literal notranslate"><span class="pre">sweep</span></code> asks of what already went out: which texts would be flagged now?</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">public-text-guard<span class="w"> </span>sweep<span class="w"> </span>--owner<span class="w"> </span>octo<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-11-21<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-11-25<span class="w"> </span>--author<span class="w"> </span>octocat<span class="w"> </span>--out<span class="w"> </span>sweep-out
+</span><span data-line="2"><span class="c1"># one JSON line of counts by category; units.jsonl and hits.jsonl in sweep-out/</span>
+</span></pre></div>
+</div>
+<p>It gathers every issue and PR the owners’ accounts created or updated in the window (<code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">search</span></code>, split by day and throttled, one GraphQL query per item for the body, comments, reviews, review comments and PR commit messages), keeps the author’s texts created in the window in public repos, and scans each with <code class="docutils literal notranslate"><span class="pre">check</span></code>. Every response is cached under <code class="docutils literal notranslate"><span class="pre">--out/cache</span></code>, so a run stopped by a rate limit resumes. <code class="docutils literal notranslate"><span class="pre">hits.jsonl</span></code> holds categories, credential rule names, the URL and a hash of the text, never the text or a matched term. It also flags any user’s home path (<code class="docutils literal notranslate"><span class="pre">/Users/&lt;anyone&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">/home/&lt;anyone&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">/root/...</span></code>), and hides commit SHAs and <code class="docutils literal notranslate"><span class="pre">pass:</span> <span class="pre">tests</span></code>-style prose from the credential shape. It needs the <code class="docutils literal notranslate"><span class="pre">gh</span></code> CLI, logged in. Rewording flagged texts in place is not part of it: a real credential is a rotation, never an edit. <code class="docutils literal notranslate"><span class="pre">--out</span></code> holds copies of public texts; keep it out of version control.</p>
+</section>
 <section id="held-posts-become-desk-items">
 <h2>Held posts become desk items<a class="headerlink" href="#held-posts-become-desk-items" title="Link to this heading">#</a></h2>
 <p>With <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code> set, a held post is filed as an issue in that private repo with the label the desk reads (<code class="docutils literal notranslate"><span class="pre">hold_label</span></code>, default <code class="docutils literal notranslate"><span class="pre">escalate</span></code>): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo’s visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code>, the post is still held; only the desk item is missing.</p>
@@ -218,7 +229,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-30 11:19 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/4b6958b3e94ad55d44b3521ea8ceb7c8e9050237">4b6958b</a> (main) · pubcheck 0.0.4 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-30 12:37 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/c6b1850a46fcb7f261d63ba593fda2630caed43b">c6b1850</a> (main) · pubcheck 0.0.5 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -253,7 +264,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=8c5712d9"></script>
+      <script src="_static/documentation_options.js?v=282f96c0"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

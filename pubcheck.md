@@ -1,4 +1,4 @@
-> built 2026-11-30 11:19 UTC from 4b6958b (main) · pubcheck 0.0.4. Details: build_info.json
+> built 2026-11-30 12:37 UTC from c6b1850 (main) · pubcheck 0.0.5. Details: build_info.json
 
 # index.html.md
 
@@ -39,6 +39,17 @@ An attended writer (an agent session someone is driving) proceeds without the re
 - **Python**: `pubcheck.check(text, repo=..., title=..., unattended=...)` returns a `Verdict`.
 - **CLI**: `public-text-guard check --repo OWNER/REPO [--unattended] [--title T] [--hold TARGET] [--terms]`, the text on stdin. `--terms` adds the matched terms, for a local author who has to reword; `--hold` files a held post as a desk item. `--deadline UNIX_TIME` is when the caller gives up (a hook that kills the command at a timeout passes it): the check counts its budget from its own start and answers a second before the earlier of the two, so a loaded machine gets a verdict instead of a killed process. A check that ran out of time, or took over 3 s, logs what each lookup cost (`slow_check`, program names and seconds only).
 - **correspond**: at the top of `~/.config/correspond/config.toml`, `before_send = "pubcheck.correspond:before_send"`. Every write to a public audience is checked unattended; a held one raises correspond’s `NeedsApproval` with the categories, and on a real send (not a dry run) becomes a desk item.
+
+## Sweep: audit what is already published
+
+`check` judges one text before it goes out. `sweep` asks of what already went out: which texts would be flagged now?
+
+```bash
+public-text-guard sweep --owner octo --since 2026-11-21 --until 2026-11-25 --author octocat --out sweep-out
+# one JSON line of counts by category; units.jsonl and hits.jsonl in sweep-out/
+```
+
+It gathers every issue and PR the owners’ accounts created or updated in the window (`gh search`, split by day and throttled, one GraphQL query per item for the body, comments, reviews, review comments and PR commit messages), keeps the author’s texts created in the window in public repos, and scans each with `check`. Every response is cached under `--out/cache`, so a run stopped by a rate limit resumes. `hits.jsonl` holds categories, credential rule names, the URL and a hash of the text, never the text or a matched term. It also flags any user’s home path (`/Users/<anyone>`, `/home/<anyone>`, `/root/...`), and hides commit SHAs and `pass: tests`-style prose from the credential shape. It needs the `gh` CLI, logged in. Rewording flagged texts in place is not part of it: a real credential is a rotation, never an edit. `--out` holds copies of public texts; keep it out of version control.
 
 ## Held posts become desk items
 
@@ -828,6 +839,7 @@ File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?
 | [`detectors`](_autosummary/pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
 | [`hold`](_autosummary/pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
 | [`sources`](_autosummary/pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
+| [`sweep`](_autosummary/pubcheck.sweep.html.md#module-pubcheck.sweep)           | Audit what was already published: gather an account's public texts, scan them with pubcheck.           |
 
 
 # _autosummary/pubcheck.sources.html.md
@@ -918,13 +930,146 @@ vocabulary (records not synced to this machine check no name at all).
 Record a verdict in the shared cache’s format.
 
 
+# _autosummary/pubcheck.sweep.html.md
+
+# pubcheck.sweep
+
+Audit what was already published: gather an account’s public texts, scan them with pubcheck.
+
+`pubcheck.check` judges one text before it is posted. A sweep answers the other question:
+*which of the texts already posted would be flagged now?* Two steps, each resumable:
+
+1. [`gather()`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.gather) finds every issue and PR the account created or updated in a window
+   (`gh search`, split by day because search caps at 1000 results, throttled), fetches
+   each one’s title, body, comments, reviews, review comments and PR commit messages in one
+   GraphQL query, and keeps the author’s own texts created inside the window in repos that
+   are public. Every response is cached, so a run stopped by a rate limit resumes.
+2. [`scan()`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.scan) runs each unit through [`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check) and records, per flagged unit,
+   only categories, the rule names behind them, the URL and a hash of the text, never the
+   text or a matched term.
+
+A unit is `{repo, kind, number, url, ref, created, text}`; `ref` is what a later edit
+needs (the issue or PR number for a body, the node id for a comment, the sha for a commit).
+Rewriting texts in place is deliberately not part of this module: it needs explicit rules
+and a diff review, and a real credential is a rotation, never an edit.
+
+The two gaps a sweep exposes in the single-text check are handled here, by seam: \*other
+machines’ paths\* ([`EXTRA_PATTERNS`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.EXTRA_PATTERNS), passed as `extra_patterns`) and \*credential
+false positives\* on commit SHAs and prose such as `pass: tests` ([`mask_noise()`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.mask_noise)).
+
+### Module Attributes
+
+| [`GhRunner`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.GhRunner)       | a callable `(args) -> parsed JSON or None`.                                    |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`EXTRA_PATTERNS`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.EXTRA_PATTERNS) | Patterns a text can carry from another machine of the same fleet, by category. |
+
+### Functions
+
+| [`fetch_item`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.fetch_item)(repo, number, \*, cache[, gh])       | One issue or PR with its comments, reviews and commits, from the cache or GraphQL.                |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| [`find_targets`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.find_targets)(owners, since, until, \*, cache)   | `{(repo, number): 'prs'|'issues'}` created or updated in `[since, until)`, day by day.            |
+| [`gather`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.gather)(owners, since, until, \*, cache[, ...])  | Yield the units of every public item the owners' accounts touched in `[since, until)`.            |
+| [`gh_json`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.gh_json)(args)                                   | Run `gh` and parse its JSON output; `None` on any failure (the caller retries).                   |
+| [`mask_noise`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.mask_noise)(text, \*[, is_word])                 | Hide what the generic credential shape mistakes for a secret, for the scan only.                  |
+| [`public_repos`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.public_repos)(repos, \*, cache[, gh])            | The repos GitHub says are public; the answers are cached, an unknown one is left out.             |
+| [`scan`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.scan)(units, \*[, check, extra_patterns, ...])   | Yield one hit per flagged unit: categories, rule names, URL and a hash, never the text.           |
+| [`sweep`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.sweep)(owners, since, until, out_dir, \*[, ...]) | Gather then scan; writes `units.jsonl` and `hits.jsonl` in `out_dir`; returns counts by category. |
+| [`units_of`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.units_of)(repo, number, node, \*, since, ...)    | The author's texts of one item created in `[since, until)` (commit messages: any author).         |
+
+### pubcheck.sweep.EXTRA_PATTERNS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'abs-path': '(?<![\\\\w.$])/(?:Users|home)/[A-Za-z][\\\\w.-]\*|(?<![\\\\w.$])/root/[\\\\w.-]+'}*
+
+Patterns a text can carry from another machine of the same fleet, by category. The
+single-text check knows only the local home folder; a sweep reads text written anywhere.
+
+### pubcheck.sweep.GhRunner
+
+a callable `(args) -> parsed JSON or None`.
+
+* **Type:**
+  `gh` is the one external dependency
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), …]], [`object`](https://docs.python.org/3/builtins/functions.html#object)]
+
+### pubcheck.sweep.fetch_item(repo, number, \*, cache, gh=<function gh_json>)
+
+One issue or PR with its comments, reviews and commits, from the cache or GraphQL.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### pubcheck.sweep.find_targets(owners, since, until, \*, cache, gh=<function gh_json>, pause=3.0)
+
+`{(repo, number): 'prs'|'issues'}` created or updated in `[since, until)`, day by day.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### pubcheck.sweep.gather(owners, since, until, \*, cache, author=None, gh=<function gh_json>, workers=6, pause=3.0)
+
+Yield the units of every public item the owners’ accounts touched in `[since, until)`.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### pubcheck.sweep.gh_json(args)
+
+Run `gh` and parse its JSON output; `None` on any failure (the caller retries).
+
+* **Return type:**
+  [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+### pubcheck.sweep.mask_noise(text, , is_word=None)
+
+Hide what the generic credential shape mistakes for a secret, for the scan only.
+
+A 40- or 64-hex commit SHA, and a `pass:` / `password=` whose value is a plain word
+(`pass: tests`) are replaced by a placeholder. `is_word` decides what a plain word is
+(default: pubcheck’s stop-word and system-dictionary test); with none, only SHAs go.
+
+```pycon
+>>> mask_noise("merged 0123456789abcdef0123456789abcdef01234567 (pass: tests)", is_word=lambda w: True)
+'merged <sha> (pass: <word>)'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.sweep.public_repos(repos, \*, cache, gh=<function gh_json>)
+
+The repos GitHub says are public; the answers are cached, an unknown one is left out.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### pubcheck.sweep.scan(units, \*, check=None, extra_patterns=None, budget=20.0, mask=<function mask_noise>)
+
+Yield one hit per flagged unit: categories, rule names, URL and a hash, never the text.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### pubcheck.sweep.sweep(owners, since, until, out_dir, \*, author=None, gh=<function gh_json>, check=None, pause=3.0)
+
+Gather then scan; writes `units.jsonl` and `hits.jsonl` in `out_dir`; returns counts by category.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### pubcheck.sweep.units_of(repo, number, node, , since, until, author)
+
+The author’s texts of one item created in `[since, until)` (commit messages: any author).
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+
 # about-this-build.html.md
 
 <!-- generated by epythet -->
 
 # About this build
 
-This documentation was built on **2026-11-30 11:19 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/4b6958b3e94ad55d44b3521ea8ceb7c8e9050237"><code>4b6958b</code></a> on branch <code>main</code>, for **pubcheck 0.0.4** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 12:37 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/c6b1850a46fcb7f261d63ba593fda2630caed43b"><code>c6b1850</code></a> on branch <code>main</code>, for **pubcheck 0.0.5** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -933,7 +1078,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/4b6958b3e94ad55d44b3521ea8ceb7c8e9050237"><code>4b6958b3e94ad55d44b3521ea8ceb7c8e9050237</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/c6b1850a46fcb7f261d63ba593fda2630caed43b"><code>c6b1850a46fcb7f261d63ba593fda2630caed43b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -944,9 +1089,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46408049115">46408049115</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46420241570">46420241570</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4b6958b3e94ad55d44b3521ea8ceb7c8e9050237</code> (in the history of the built commit) |
+| Event commit | <code>c6b1850a46fcb7f261d63ba593fda2630caed43b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -971,13 +1116,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.4/">0.0.4</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.5/">0.0.5</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 4b6958b3e94ad55d44b3521ea8ceb7c8e9050237
+git checkout c6b1850a46fcb7f261d63ba593fda2630caed43b
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,0 +1,27 @@
+pubcheck.sweep
+==============
+
+.. automodule:: pubcheck.sweep
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      GhRunner
+      EXTRA_PATTERNS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      fetch_item
+      find_targets
+      gather
+      gh_json
+      mask_noise
+      public_repos
+      scan
+      sweep
+      units_of
+   

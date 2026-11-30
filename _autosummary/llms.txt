@@ -12,6 +12,7 @@
 - [pubcheck.detectors](pubcheck.detectors.html.md): The detectors: what in a text a public reader may not see.
 - [pubcheck.hold](pubcheck.hold.html.md): A held post becomes a desk item: an issue in a private repo, labelled for the desk.
 - [pubcheck.sources](pubcheck.sources.html.md): What the check looks up: a repo’s visibility, the acquaint registry, private companions.
+- [pubcheck.sweep](pubcheck.sweep.html.md): Audit what was already published: gather an account’s public texts, scan them with pubcheck.
 
 ## Optional
 

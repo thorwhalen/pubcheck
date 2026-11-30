@@ -104,3 +104,4 @@ File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?
 | [`detectors`](pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
 | [`hold`](pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
 | [`sources`](pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
+| [`sweep`](pubcheck.sweep.html.md#module-pubcheck.sweep)           | Audit what was already published: gather an account's public texts, scan them with pubcheck.           |
