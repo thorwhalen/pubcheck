@@ -985,3 +985,20 @@ def test_real_betterleaks_flags_and_clean_text():
     assert hit == [("credential", "betterleaks:github-pat")]
     assert secret not in repr(hit)
     assert d.scanner_credential("an ordinary sentence\n", ctx) == []
+
+
+@needs_correspond
+def test_before_send_holds_every_post_to_a_review_target(env, monkeypatch):
+    """A client's repositories: every write is held for the owner, even a clean one."""
+    from correspond.errors import NeedsApproval
+
+    import os
+
+    config = Path(os.environ["PUBCHECK_CONFIG"])
+    config.write_text('review_targets = ["github:Some-Client/*"]\n' + config.read_text())
+    for scope in ("public", "org", "operator"):
+        with pytest.raises(NeedsApproval) as e:
+            send("Fixed the parser.", scope=scope, repo="some-client/app")
+        assert "owner-review" in e.value.details["categories"]
+        assert "reads first" in str(e.value)
+    assert send("Fixed the parser.") == []  # other targets: as before
