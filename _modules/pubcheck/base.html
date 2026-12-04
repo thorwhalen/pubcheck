@@ -194,205 +194,209 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="72">    <span class="s2">"private_issues"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="73">    <span class="s2">"private_patterns"</span><span class="p">:</span> <span class="p">(),</span>
 </span><span data-line="74">    <span class="s2">"credential_scanner"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="75"><span class="p">}</span>
-</span><span data-line="76"><span class="c1">#: The environment variable that overrides each setting (``private_patterns``: config only).</span>
-</span><span data-line="77"><span class="n">SETTINGS_ENV</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="78">    <span class="s2">"hold_repo"</span><span class="p">:</span> <span class="s2">"PUBCHECK_HOLD_REPO"</span><span class="p">,</span>
-</span><span data-line="79">    <span class="s2">"hold_label"</span><span class="p">:</span> <span class="s2">"PUBCHECK_HOLD_LABEL"</span><span class="p">,</span>
-</span><span data-line="80">    <span class="s2">"budget_seconds"</span><span class="p">:</span> <span class="s2">"PUBCHECK_BUDGET_SECONDS"</span><span class="p">,</span>
-</span><span data-line="81">    <span class="s2">"private_owner"</span><span class="p">:</span> <span class="s2">"PUBCHECK_PRIVATE_OWNER"</span><span class="p">,</span>
-</span><span data-line="82">    <span class="s2">"private_issues"</span><span class="p">:</span> <span class="s2">"PUBCHECK_PRIVATE_ISSUES"</span><span class="p">,</span>
-</span><span data-line="83">    <span class="s2">"credential_scanner"</span><span class="p">:</span> <span class="s2">"PUBCHECK_CREDENTIAL_SCANNER"</span><span class="p">,</span>
-</span><span data-line="84"><span class="p">}</span>
-</span><span data-line="85">
-</span><span data-line="86">
+</span><span data-line="75">    <span class="c1"># conversations whose every post the owner reads first, e.g. a client's repositories</span>
+</span><span data-line="76">    <span class="c1"># ("github:Some-Client/*"): a correspond write there is always held (config only)</span>
+</span><span data-line="77">    <span class="s2">"review_targets"</span><span class="p">:</span> <span class="p">(),</span>
+</span><span data-line="78"><span class="p">}</span>
+</span><span data-line="79"><span class="c1">#: The environment variable that overrides each setting (``private_patterns``: config only).</span>
+</span><span data-line="80"><span class="n">SETTINGS_ENV</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="81">    <span class="s2">"hold_repo"</span><span class="p">:</span> <span class="s2">"PUBCHECK_HOLD_REPO"</span><span class="p">,</span>
+</span><span data-line="82">    <span class="s2">"hold_label"</span><span class="p">:</span> <span class="s2">"PUBCHECK_HOLD_LABEL"</span><span class="p">,</span>
+</span><span data-line="83">    <span class="s2">"budget_seconds"</span><span class="p">:</span> <span class="s2">"PUBCHECK_BUDGET_SECONDS"</span><span class="p">,</span>
+</span><span data-line="84">    <span class="s2">"private_owner"</span><span class="p">:</span> <span class="s2">"PUBCHECK_PRIVATE_OWNER"</span><span class="p">,</span>
+</span><span data-line="85">    <span class="s2">"private_issues"</span><span class="p">:</span> <span class="s2">"PUBCHECK_PRIVATE_ISSUES"</span><span class="p">,</span>
+</span><span data-line="86">    <span class="s2">"credential_scanner"</span><span class="p">:</span> <span class="s2">"PUBCHECK_CREDENTIAL_SCANNER"</span><span class="p">,</span>
+</span><span data-line="87"><span class="p">}</span>
+</span><span data-line="88">
+</span><span data-line="89">
 <div class="viewcode-block" id="Budget">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.Budget">[docs]</a>
-</span><span data-line="87"><span class="k">class</span><span class="w"> </span><span class="nc">Budget</span><span class="p">:</span>
-</span><span data-line="88"><span class="w">    </span><span class="sd">"""One deadline shared by every lookup of a check, and a record of what each lookup cost.</span>
-</span><span data-line="89">
-</span><span data-line="90"><span class="sd">    ``lookups`` holds ``(label, seconds, outcome)`` per lookup, ``outcome`` one of ``ok``,</span>
-</span><span data-line="91"><span class="sd">    ``failed``, ``timeout`` or ``skipped`` (no time left); the label is the program's</span>
-</span><span data-line="92"><span class="sd">    name only, never an argument (one could carry a path or the text).</span>
-</span><span data-line="93"><span class="sd">    """</span>
-</span><span data-line="94">
-</span><span data-line="95">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">BUDGET_SECONDS</span><span class="p">):</span>
-</span><span data-line="96">        <span class="bp">self</span><span class="o">.</span><span class="n">deadline</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">seconds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">seconds</span>
-</span><span data-line="97">        <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="98">
+</span><span data-line="90"><span class="k">class</span><span class="w"> </span><span class="nc">Budget</span><span class="p">:</span>
+</span><span data-line="91"><span class="w">    </span><span class="sd">"""One deadline shared by every lookup of a check, and a record of what each lookup cost.</span>
+</span><span data-line="92">
+</span><span data-line="93"><span class="sd">    ``lookups`` holds ``(label, seconds, outcome)`` per lookup, ``outcome`` one of ``ok``,</span>
+</span><span data-line="94"><span class="sd">    ``failed``, ``timeout`` or ``skipped`` (no time left); the label is the program's</span>
+</span><span data-line="95"><span class="sd">    name only, never an argument (one could carry a path or the text).</span>
+</span><span data-line="96"><span class="sd">    """</span>
+</span><span data-line="97">
+</span><span data-line="98">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">BUDGET_SECONDS</span><span class="p">):</span>
+</span><span data-line="99">        <span class="bp">self</span><span class="o">.</span><span class="n">deadline</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">seconds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">seconds</span>
+</span><span data-line="100">        <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="101">
 <div class="viewcode-block" id="Budget.left">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.Budget.left">[docs]</a>
-</span><span data-line="99">    <span class="k">def</span><span class="w"> </span><span class="nf">left</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cap</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOKUP_TIMEOUT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="100"><span class="w">        </span><span class="sd">"""Seconds a lookup may take: ``cap``, or what is left of the budget when less."""</span>
-</span><span data-line="101">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">deadline</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="102">            <span class="k">return</span> <span class="n">cap</span>
-</span><span data-line="103">        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">cap</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">deadline</span> <span class="o">-</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">())</span></div>
+</span><span data-line="102">    <span class="k">def</span><span class="w"> </span><span class="nf">left</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cap</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOKUP_TIMEOUT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="103"><span class="w">        </span><span class="sd">"""Seconds a lookup may take: ``cap``, or what is left of the budget when less."""</span>
+</span><span data-line="104">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">deadline</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="105">            <span class="k">return</span> <span class="n">cap</span>
+</span><span data-line="106">        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">cap</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">deadline</span> <span class="o">-</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">())</span></div>
 
-</span><span data-line="104">
+</span><span data-line="107">
 <div class="viewcode-block" id="Budget.run">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.Budget.run">[docs]</a>
-</span><span data-line="105">    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span>
-</span><span data-line="106">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="107">        <span class="n">argv</span><span class="p">,</span>
-</span><span data-line="108">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="109">        <span class="n">cap</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOKUP_TIMEOUT</span><span class="p">,</span>
-</span><span data-line="110">        <span class="n">stdin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="111">        <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="112">        <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="113">    <span class="p">):</span>
-</span><span data-line="114"><span class="w">        </span><span class="sd">"""``subprocess.run`` within the budget; ``None`` when out of time or on failure.</span>
-</span><span data-line="115">
-</span><span data-line="116"><span class="sd">        The lookup runs in its own process group, and running out of time kills the whole</span>
-</span><span data-line="117"><span class="sd">        group: a program that started helpers of its own leaves none behind, still holding</span>
-</span><span data-line="118"><span class="sd">        the machine, once the check has given up on it. The trade-off: a caller that kills the check</span>
-</span><span data-line="119"><span class="sd">        itself (rather than giving it a ``--deadline``) does not reach a lookup in flight,</span>
-</span><span data-line="120"><span class="sd">        which runs on until its own end.</span>
-</span><span data-line="121"><span class="sd">        """</span>
-</span><span data-line="122">        <span class="n">label</span> <span class="o">=</span> <span class="n">_lookup_label</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
-</span><span data-line="123">        <span class="n">left</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">left</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span>
-</span><span data-line="124">        <span class="k">if</span> <span class="n">left</span> <span class="o">&lt;=</span> <span class="mf">0.05</span><span class="p">:</span>
-</span><span data-line="125">            <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">label</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">))</span>
-</span><span data-line="126">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="127">        <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
-</span><span data-line="128">
-</span><span data-line="129">        <span class="k">def</span><span class="w"> </span><span class="nf">note</span><span class="p">(</span><span class="n">outcome</span><span class="p">):</span>
-</span><span data-line="130">            <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">label</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">outcome</span><span class="p">))</span>
+</span><span data-line="108">    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span>
+</span><span data-line="109">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="110">        <span class="n">argv</span><span class="p">,</span>
+</span><span data-line="111">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="112">        <span class="n">cap</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOKUP_TIMEOUT</span><span class="p">,</span>
+</span><span data-line="113">        <span class="n">stdin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="114">        <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="115">        <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="116">    <span class="p">):</span>
+</span><span data-line="117"><span class="w">        </span><span class="sd">"""``subprocess.run`` within the budget; ``None`` when out of time or on failure.</span>
+</span><span data-line="118">
+</span><span data-line="119"><span class="sd">        The lookup runs in its own process group, and running out of time kills the whole</span>
+</span><span data-line="120"><span class="sd">        group: a program that started helpers of its own leaves none behind, still holding</span>
+</span><span data-line="121"><span class="sd">        the machine, once the check has given up on it. The trade-off: a caller that kills the check</span>
+</span><span data-line="122"><span class="sd">        itself (rather than giving it a ``--deadline``) does not reach a lookup in flight,</span>
+</span><span data-line="123"><span class="sd">        which runs on until its own end.</span>
+</span><span data-line="124"><span class="sd">        """</span>
+</span><span data-line="125">        <span class="n">label</span> <span class="o">=</span> <span class="n">_lookup_label</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+</span><span data-line="126">        <span class="n">left</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">left</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span>
+</span><span data-line="127">        <span class="k">if</span> <span class="n">left</span> <span class="o">&lt;=</span> <span class="mf">0.05</span><span class="p">:</span>
+</span><span data-line="128">            <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">label</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">))</span>
+</span><span data-line="129">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="130">        <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
 </span><span data-line="131">
-</span><span data-line="132">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="133">            <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span>
-</span><span data-line="134">                <span class="n">argv</span><span class="p">,</span>
-</span><span data-line="135">                <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span> <span class="k">if</span> <span class="n">stdin</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
-</span><span data-line="136">                <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
-</span><span data-line="137">                <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
-</span><span data-line="138">                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="139">                <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
-</span><span data-line="140">                <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
-</span><span data-line="141">                <span class="n">start_new_session</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="142">            <span class="p">)</span>
-</span><span data-line="143">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="144">            <span class="n">note</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">)</span>
-</span><span data-line="145">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="146">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="147">            <span class="n">out</span><span class="p">,</span> <span class="n">err</span> <span class="o">=</span> <span class="n">proc</span><span class="o">.</span><span class="n">communicate</span><span class="p">(</span><span class="n">stdin</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">left</span><span class="p">)</span>
-</span><span data-line="148">        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
-</span><span data-line="149">            <span class="n">_kill_group</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span>
-</span><span data-line="150">            <span class="n">note</span><span class="p">(</span><span class="s2">"timeout"</span><span class="p">)</span>
-</span><span data-line="151">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="152">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="153">            <span class="n">_kill_group</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span>
-</span><span data-line="154">            <span class="n">note</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">)</span>
-</span><span data-line="155">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="156">        <span class="n">note</span><span class="p">(</span><span class="s2">"ok"</span><span class="p">)</span>
-</span><span data-line="157">        <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span></div>
+</span><span data-line="132">        <span class="k">def</span><span class="w"> </span><span class="nf">note</span><span class="p">(</span><span class="n">outcome</span><span class="p">):</span>
+</span><span data-line="133">            <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">label</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">outcome</span><span class="p">))</span>
+</span><span data-line="134">
+</span><span data-line="135">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="136">            <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span>
+</span><span data-line="137">                <span class="n">argv</span><span class="p">,</span>
+</span><span data-line="138">                <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span> <span class="k">if</span> <span class="n">stdin</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
+</span><span data-line="139">                <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
+</span><span data-line="140">                <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
+</span><span data-line="141">                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="142">                <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+</span><span data-line="143">                <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
+</span><span data-line="144">                <span class="n">start_new_session</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="145">            <span class="p">)</span>
+</span><span data-line="146">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="147">            <span class="n">note</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">)</span>
+</span><span data-line="148">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="149">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="150">            <span class="n">out</span><span class="p">,</span> <span class="n">err</span> <span class="o">=</span> <span class="n">proc</span><span class="o">.</span><span class="n">communicate</span><span class="p">(</span><span class="n">stdin</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">left</span><span class="p">)</span>
+</span><span data-line="151">        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+</span><span data-line="152">            <span class="n">_kill_group</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span>
+</span><span data-line="153">            <span class="n">note</span><span class="p">(</span><span class="s2">"timeout"</span><span class="p">)</span>
+</span><span data-line="154">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="155">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="156">            <span class="n">_kill_group</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span>
+</span><span data-line="157">            <span class="n">note</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">)</span>
+</span><span data-line="158">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="159">        <span class="n">note</span><span class="p">(</span><span class="s2">"ok"</span><span class="p">)</span>
+</span><span data-line="160">        <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span></div>
 
-</span><span data-line="158">
+</span><span data-line="161">
 <div class="viewcode-block" id="Budget.report">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.Budget.report">[docs]</a>
-</span><span data-line="159">    <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">]:</span>
-</span><span data-line="160"><span class="w">        </span><span class="sd">"""The lookups as JSON-ready rows ``[label, seconds, outcome]``."""</span>
-</span><span data-line="161">        <span class="k">return</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="p">]</span></div>
+</span><span data-line="162">    <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">]:</span>
+</span><span data-line="163"><span class="w">        </span><span class="sd">"""The lookups as JSON-ready rows ``[label, seconds, outcome]``."""</span>
+</span><span data-line="164">        <span class="k">return</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="p">]</span></div>
 
-</span><span data-line="162">
-</span><span data-line="163">    <span class="nd">@property</span>
-</span><span data-line="164">    <span class="k">def</span><span class="w"> </span><span class="nf">strained</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="165"><span class="w">        </span><span class="sd">"""Whether a lookup ran out of time or was skipped for lack of it."""</span>
-</span><span data-line="166">        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">outcome</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"timeout"</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">outcome</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="p">)</span></div>
+</span><span data-line="165">
+</span><span data-line="166">    <span class="nd">@property</span>
+</span><span data-line="167">    <span class="k">def</span><span class="w"> </span><span class="nf">strained</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="168"><span class="w">        </span><span class="sd">"""Whether a lookup ran out of time or was skipped for lack of it."""</span>
+</span><span data-line="169">        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">outcome</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"timeout"</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">outcome</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">lookups</span><span class="p">)</span></div>
 
-</span><span data-line="167">
-</span><span data-line="168">
-</span><span data-line="169"><span class="k">def</span><span class="w"> </span><span class="nf">_lookup_label</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="170"><span class="w">    </span><span class="sd">"""``gh``, ``acquaint``, ``git``: the program's name only, as an argument may be a path."""</span>
-</span><span data-line="171">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"?"</span>
-</span><span data-line="172">
-</span><span data-line="173">
-</span><span data-line="174"><span class="k">def</span><span class="w"> </span><span class="nf">_kill_group</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="175"><span class="w">    </span><span class="sd">"""Kill ``proc`` and every process of its group, then reap it; never raises."""</span>
-</span><span data-line="176">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="177">        <span class="n">os</span><span class="o">.</span><span class="n">killpg</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGKILL</span><span class="p">)</span>
-</span><span data-line="178">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="179">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="180">            <span class="n">proc</span><span class="o">.</span><span class="n">kill</span><span class="p">()</span>
-</span><span data-line="181">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="182">            <span class="k">pass</span>
-</span><span data-line="183">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="184">        <span class="n">proc</span><span class="o">.</span><span class="n">communicate</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">REAP_SECONDS</span><span class="p">)</span>
-</span><span data-line="185">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="186">        <span class="k">pass</span>
-</span><span data-line="187">
-</span><span data-line="188">
+</span><span data-line="170">
+</span><span data-line="171">
+</span><span data-line="172"><span class="k">def</span><span class="w"> </span><span class="nf">_lookup_label</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="173"><span class="w">    </span><span class="sd">"""``gh``, ``acquaint``, ``git``: the program's name only, as an argument may be a path."""</span>
+</span><span data-line="174">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"?"</span>
+</span><span data-line="175">
+</span><span data-line="176">
+</span><span data-line="177"><span class="k">def</span><span class="w"> </span><span class="nf">_kill_group</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="178"><span class="w">    </span><span class="sd">"""Kill ``proc`` and every process of its group, then reap it; never raises."""</span>
+</span><span data-line="179">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="180">        <span class="n">os</span><span class="o">.</span><span class="n">killpg</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGKILL</span><span class="p">)</span>
+</span><span data-line="181">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="182">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="183">            <span class="n">proc</span><span class="o">.</span><span class="n">kill</span><span class="p">()</span>
+</span><span data-line="184">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="185">            <span class="k">pass</span>
+</span><span data-line="186">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="187">        <span class="n">proc</span><span class="o">.</span><span class="n">communicate</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">REAP_SECONDS</span><span class="p">)</span>
+</span><span data-line="188">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="189">        <span class="k">pass</span>
+</span><span data-line="190">
+</span><span data-line="191">
 <div class="viewcode-block" id="write_private">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.write_private">[docs]</a>
-</span><span data-line="189"><span class="k">def</span><span class="w"> </span><span class="nf">write_private</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">append</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="190"><span class="w">    </span><span class="sd">"""Write ``text`` to ``path`` with mode 0600, in a 0700 folder (atomically unless appending)."""</span>
-</span><span data-line="191">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="192">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="193">        <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="194">        <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="mo">0o700</span><span class="p">)</span>
-</span><span data-line="195">        <span class="k">if</span> <span class="n">append</span><span class="p">:</span>
-</span><span data-line="196">            <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_APPEND</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
-</span><span data-line="197">            <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span data-line="198">                <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="199">            <span class="k">return</span>
-</span><span data-line="200">        <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">+</span> <span class="s2">".tmp"</span><span class="p">)</span>
-</span><span data-line="201">        <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
-</span><span data-line="202">        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span data-line="203">            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="204">        <span class="n">tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="205">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="206">        <span class="k">pass</span></div>
+</span><span data-line="192"><span class="k">def</span><span class="w"> </span><span class="nf">write_private</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">append</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="193"><span class="w">    </span><span class="sd">"""Write ``text`` to ``path`` with mode 0600, in a 0700 folder (atomically unless appending)."""</span>
+</span><span data-line="194">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="195">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="196">        <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="197">        <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="mo">0o700</span><span class="p">)</span>
+</span><span data-line="198">        <span class="k">if</span> <span class="n">append</span><span class="p">:</span>
+</span><span data-line="199">            <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_APPEND</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+</span><span data-line="200">            <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span data-line="201">                <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="202">            <span class="k">return</span>
+</span><span data-line="203">        <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">+</span> <span class="s2">".tmp"</span><span class="p">)</span>
+</span><span data-line="204">        <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+</span><span data-line="205">        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span data-line="206">            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="207">        <span class="n">tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="208">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="209">        <span class="k">pass</span></div>
 
-</span><span data-line="207">
-</span><span data-line="208">
+</span><span data-line="210">
+</span><span data-line="211">
 <div class="viewcode-block" id="cache_dir">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.cache_dir">[docs]</a>
-</span><span data-line="209"><span class="k">def</span><span class="w"> </span><span class="nf">cache_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="210"><span class="w">    </span><span class="sd">"""Where the vocabulary and the companion answers are cached."""</span>
-</span><span data-line="211">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CACHE_DIR_ENV</span><span class="p">)</span> <span class="ow">or</span> <span class="n">CACHE_DIR</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span></div>
+</span><span data-line="212"><span class="k">def</span><span class="w"> </span><span class="nf">cache_dir</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="213"><span class="w">    </span><span class="sd">"""Where the vocabulary and the companion answers are cached."""</span>
+</span><span data-line="214">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CACHE_DIR_ENV</span><span class="p">)</span> <span class="ow">or</span> <span class="n">CACHE_DIR</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span></div>
 
-</span><span data-line="212">
-</span><span data-line="213">
+</span><span data-line="215">
+</span><span data-line="216">
 <div class="viewcode-block" id="settings">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.settings">[docs]</a>
-</span><span data-line="214"><span class="k">def</span><span class="w"> </span><span class="nf">settings</span><span class="p">(</span><span class="n">overrides</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="215"><span class="w">    </span><span class="sd">""":data:`DFLT_SETTINGS`, then the config file, then the environment, then ``overrides``.</span>
-</span><span data-line="216">
-</span><span data-line="217"><span class="sd">    &gt;&gt;&gt; settings({"hold_repo": "me/_desk"})["hold_repo"]</span>
-</span><span data-line="218"><span class="sd">    'me/_desk'</span>
-</span><span data-line="219"><span class="sd">    """</span>
-</span><span data-line="220">    <span class="n">out</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">DFLT_SETTINGS</span><span class="p">)</span>
-</span><span data-line="221">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CONFIG_ENV</span><span class="p">)</span> <span class="ow">or</span> <span class="n">CONFIG_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span data-line="222">    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span data-line="223">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="224">            <span class="n">data</span> <span class="o">=</span> <span class="n">tomllib</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
-</span><span data-line="225">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="226">            <span class="n">data</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="227">        <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>  <span class="c1"># unknown keys are kept: a detector may read its own settings</span>
-</span><span data-line="228">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">SETTINGS_ENV</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="229">        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">var</span><span class="p">):</span>
-</span><span data-line="230">            <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="n">var</span><span class="p">]</span>
-</span><span data-line="231">    <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">overrides</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">})</span>
-</span><span data-line="232">    <span class="n">out</span><span class="p">[</span><span class="s2">"budget_seconds"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"budget_seconds"</span><span class="p">])</span>
-</span><span data-line="233">    <span class="n">out</span><span class="p">[</span><span class="s2">"private_patterns"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"private_patterns"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span data-line="234">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="217"><span class="k">def</span><span class="w"> </span><span class="nf">settings</span><span class="p">(</span><span class="n">overrides</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="218"><span class="w">    </span><span class="sd">""":data:`DFLT_SETTINGS`, then the config file, then the environment, then ``overrides``.</span>
+</span><span data-line="219">
+</span><span data-line="220"><span class="sd">    &gt;&gt;&gt; settings({"hold_repo": "me/_desk"})["hold_repo"]</span>
+</span><span data-line="221"><span class="sd">    'me/_desk'</span>
+</span><span data-line="222"><span class="sd">    """</span>
+</span><span data-line="223">    <span class="n">out</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">DFLT_SETTINGS</span><span class="p">)</span>
+</span><span data-line="224">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CONFIG_ENV</span><span class="p">)</span> <span class="ow">or</span> <span class="n">CONFIG_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="225">    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span data-line="226">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="227">            <span class="n">data</span> <span class="o">=</span> <span class="n">tomllib</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span data-line="228">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="229">            <span class="n">data</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="230">        <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>  <span class="c1"># unknown keys are kept: a detector may read its own settings</span>
+</span><span data-line="231">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">SETTINGS_ENV</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="232">        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">var</span><span class="p">):</span>
+</span><span data-line="233">            <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="n">var</span><span class="p">]</span>
+</span><span data-line="234">    <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">overrides</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">})</span>
+</span><span data-line="235">    <span class="n">out</span><span class="p">[</span><span class="s2">"budget_seconds"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"budget_seconds"</span><span class="p">])</span>
+</span><span data-line="236">    <span class="n">out</span><span class="p">[</span><span class="s2">"private_patterns"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"private_patterns"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="237">    <span class="n">out</span><span class="p">[</span><span class="s2">"review_targets"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"review_targets"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="238">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="235">
-</span><span data-line="236">
+</span><span data-line="239">
+</span><span data-line="240">
 <div class="viewcode-block" id="text_hash">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.text_hash">[docs]</a>
-</span><span data-line="237"><span class="k">def</span><span class="w"> </span><span class="nf">text_hash</span><span class="p">(</span><span class="o">*</span><span class="n">texts</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="238"><span class="w">    </span><span class="sd">"""A short hash of the texts: pairs log events and desk items without copying the text."""</span>
-</span><span data-line="239">    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">t</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
-</span><span data-line="240">    <span class="k">return</span> <span class="n">digest</span><span class="p">[:</span><span class="mi">16</span><span class="p">]</span></div>
+</span><span data-line="241"><span class="k">def</span><span class="w"> </span><span class="nf">text_hash</span><span class="p">(</span><span class="o">*</span><span class="n">texts</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="242"><span class="w">    </span><span class="sd">"""A short hash of the texts: pairs log events and desk items without copying the text."""</span>
+</span><span data-line="243">    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">t</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span data-line="244">    <span class="k">return</span> <span class="n">digest</span><span class="p">[:</span><span class="mi">16</span><span class="p">]</span></div>
 
-</span><span data-line="241">
-</span><span data-line="242">
+</span><span data-line="245">
+</span><span data-line="246">
 <div class="viewcode-block" id="log_event">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.base.html#pubcheck.base.log_event">[docs]</a>
-</span><span data-line="243"><span class="k">def</span><span class="w"> </span><span class="nf">log_event</span><span class="p">(</span><span class="o">**</span><span class="n">fields</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="244"><span class="w">    </span><span class="sd">"""Append one event to the private log; never raises."""</span>
-</span><span data-line="245">    <span class="n">d</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">STATE_DIR_ENV</span><span class="p">)</span> <span class="ow">or</span> <span class="n">STATE_DIR</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span data-line="246">    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"v"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">T%H:%M:%S%z"</span><span class="p">),</span> <span class="o">**</span><span class="n">fields</span><span class="p">}</span>
-</span><span data-line="247">    <span class="n">write_private</span><span class="p">(</span><span class="n">d</span> <span class="o">/</span> <span class="s2">"events.jsonl"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">append</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+</span><span data-line="247"><span class="k">def</span><span class="w"> </span><span class="nf">log_event</span><span class="p">(</span><span class="o">**</span><span class="n">fields</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="248"><span class="w">    </span><span class="sd">"""Append one event to the private log; never raises."""</span>
+</span><span data-line="249">    <span class="n">d</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">STATE_DIR_ENV</span><span class="p">)</span> <span class="ow">or</span> <span class="n">STATE_DIR</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="250">    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"v"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">T%H:%M:%S%z"</span><span class="p">),</span> <span class="o">**</span><span class="n">fields</span><span class="p">}</span>
+</span><span data-line="251">    <span class="n">write_private</span><span class="p">(</span><span class="n">d</span> <span class="o">/</span> <span class="s2">"events.jsonl"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">append</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -421,7 +425,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=bbaf98b3"></script>
+      <script src="../../_static/documentation_options.js?v=53b53b71"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

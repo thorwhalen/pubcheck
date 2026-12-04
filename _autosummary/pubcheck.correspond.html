@@ -93,6 +93,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.correspond.UNLISTED"><code class="docutils literal notranslate"><span class="pre">UNLISTED</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.before_send"><code class="docutils literal notranslate"><span class="pre">before_send()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.make_before_send"><code class="docutils literal notranslate"><span class="pre">make_before_send()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.correspond.review_target"><code class="docutils literal notranslate"><span class="pre">review_target()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -154,6 +155,11 @@ reads) passes unchanged.</p>
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
 item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_hold" title="pubcheck.hold.file_hold"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.hold.file_hold()</span></code></a>), whose URL is in the details as <code class="docutils literal notranslate"><span class="pre">desk_item</span></code>.
 <a class="reference internal" href="#pubcheck.correspond.make_before_send" title="pubcheck.correspond.make_before_send"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_before_send()</span></code></a> builds a check with other settings or another <code class="docutils literal notranslate"><span class="pre">hold</span></code>.</p>
+<p><strong>Review targets.</strong> A conversation listed in the <code class="docutils literal notranslate"><span class="pre">review_targets</span></code> setting (fnmatch
+patterns, case-insensitive, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;github:Some-Client/*&quot;</span></code>: a client’s repositories,
+whose issues are a channel to the client) has every write held for the owner, whatever
+its audience and whatever the check found, so nothing an agent drafted reaches that
+reader before the owner did.</p>
 <p>Not covered: the contents of attached files (the check reads prose, not files).</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
@@ -178,6 +184,9 @@ item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.make_before_send" title="pubcheck.correspond.make_before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_before_send</span></code></a>(*[, config, hold, check])</p></td>
 <td><p>A correspond <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check; <code class="docutils literal notranslate"><span class="pre">config</span></code> overrides pubcheck's settings (<code class="docutils literal notranslate"><span class="pre">hold_repo</span></code>…).</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.review_target" title="pubcheck.correspond.review_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review_target</span></code></a>(target, patterns)</p></td>
+<td><p>The first of <code class="docutils literal notranslate"><span class="pre">patterns</span></code> that <code class="docutils literal notranslate"><span class="pre">target</span></code> (a correspond reference) matches, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -201,6 +210,23 @@ list (its own constant when correspond is importable, this copy otherwise).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.correspond.review_target">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">review_target</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">patterns</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/correspond.html#review_target"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.correspond.review_target" title="Link to this definition">#</a></dt>
+<dd><p>The first of <code class="docutils literal notranslate"><span class="pre">patterns</span></code> that <code class="docutils literal notranslate"><span class="pre">target</span></code> (a correspond reference) matches, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">review_target</span><span class="p">(</span><span class="s2">"github:Some-Client/app#12"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"github:some-client/*"</span><span class="p">])</span>
+</span><span data-line="2"><span class="go">'github:some-client/*'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">review_target</span><span class="p">(</span><span class="s2">"github:me/app#12"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"github:some-client/*"</span><span class="p">])</span>
+</span><span data-line="4"><span class="go">''</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -247,7 +273,7 @@ list (its own constant when correspond is importable, this copy otherwise).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bbaf98b3"></script>
+      <script src="../_static/documentation_options.js?v=53b53b71"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

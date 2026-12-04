@@ -27,6 +27,12 @@ text) in its details. On a real send, not a dry run, the held post also becomes 
 item ([`pubcheck.hold.file_hold()`](pubcheck.hold.html.md#pubcheck.hold.file_hold)), whose URL is in the details as `desk_item`.
 [`make_before_send()`](#pubcheck.correspond.make_before_send) builds a check with other settings or another `hold`.
 
+**Review targets.** A conversation listed in the `review_targets` setting (fnmatch
+patterns, case-insensitive, e.g. `"github:Some-Client/*"`: a client’s repositories,
+whose issues are a channel to the client) has every write held for the owner, whatever
+its audience and whatever the check found, so nothing an agent drafted reaches that
+reader before the owner did.
+
 Not covered: the contents of attached files (the check reads prose, not files).
 
 ### Module Attributes
@@ -40,6 +46,7 @@ Not covered: the contents of attached files (the check reads prose, not files).
 | [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])   | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.   |
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | [`make_before_send`](#pubcheck.correspond.make_before_send)(\*[, config, hold, check])    | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).  |
+| [`review_target`](#pubcheck.correspond.review_target)(target, patterns)                | The first of `patterns` that `target` (a correspond reference) matches, or `""`.          |
 
 ### pubcheck.correspond.UNLISTED *= 'collaborators and team members the gh account cannot list'*
 
@@ -56,3 +63,17 @@ A correspond `before_send` check; `config` overrides pubcheck’s settings (`hol
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### pubcheck.correspond.review_target(target, patterns)
+
+The first of `patterns` that `target` (a correspond reference) matches, or `""`.
+
+```pycon
+>>> review_target("github:Some-Client/app#12", ["github:some-client/*"])
+'github:some-client/*'
+>>> review_target("github:me/app#12", ["github:some-client/*"])
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

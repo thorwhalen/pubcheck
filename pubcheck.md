@@ -1,4 +1,4 @@
-> built 2026-11-30 22:47 UTC from 857be4c (main) · pubcheck 0.0.7. Details: build_info.json
+> built 2026-12-04 19:41 UTC from fae7dff (main) · pubcheck 0.0.8. Details: build_info.json
 
 # index.html.md
 
@@ -170,7 +170,7 @@ which runs on until its own end.
 
 Whether a lookup ran out of time or was skipped for lack of it.
 
-### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'private_issues': None, 'private_owner': None, 'private_patterns': ()}*
+### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'private_issues': None, 'private_owner': None, 'private_patterns': (), 'review_targets': ()}*
 
 The settings and their defaults. Everything that names the operator’s own repos or
 folders is unset by default and lives in their config file, never in this code:
@@ -403,6 +403,12 @@ text) in its details. On a real send, not a dry run, the held post also becomes 
 item ([`pubcheck.hold.file_hold()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.file_hold)), whose URL is in the details as `desk_item`.
 [`make_before_send()`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.make_before_send) builds a check with other settings or another `hold`.
 
+**Review targets.** A conversation listed in the `review_targets` setting (fnmatch
+patterns, case-insensitive, e.g. `"github:Some-Client/*"`: a client’s repositories,
+whose issues are a channel to the client) has every write held for the owner, whatever
+its audience and whatever the check found, so nothing an agent drafted reaches that
+reader before the owner did.
+
 Not covered: the contents of attached files (the check reads prose, not files).
 
 ### Module Attributes
@@ -416,6 +422,7 @@ Not covered: the contents of attached files (the check reads prose, not files).
 | [`before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])   | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.   |
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | [`make_before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.make_before_send)(\*[, config, hold, check])    | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).  |
+| [`review_target`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.review_target)(target, patterns)                | The first of `patterns` that `target` (a correspond reference) matches, or `""`.          |
 
 ### pubcheck.correspond.UNLISTED *= 'collaborators and team members the gh account cannot list'*
 
@@ -432,6 +439,20 @@ A correspond `before_send` check; `config` overrides pubcheck’s settings (`hol
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### pubcheck.correspond.review_target(target, patterns)
+
+The first of `patterns` that `target` (a correspond reference) matches, or `""`.
+
+```pycon
+>>> review_target("github:Some-Client/app#12", ["github:some-client/*"])
+'github:some-client/*'
+>>> review_target("github:me/app#12", ["github:some-client/*"])
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/pubcheck.detectors.html.md
@@ -1161,18 +1182,16 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-11-30 22:47 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/857be4c73abf0a0a68dc5616840234389247b118"><code>857be4c</code></a> on branch <code>main</code>, for **pubcheck 0.0.7** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 19:41 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/fae7dff54783ee002e9401d6a35d27bb1ee51938"><code>fae7dff</code></a> on branch <code>main</code>, for **pubcheck 0.0.8** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install pubcheck` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/857be4c73abf0a0a68dc5616840234389247b118"><code>857be4c73abf0a0a68dc5616840234389247b118</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/fae7dff54783ee002e9401d6a35d27bb1ee51938"><code>fae7dff54783ee002e9401d6a35d27bb1ee51938</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1183,15 +1202,15 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/46530270770">46530270770</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47410714417">47410714417</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>857be4c73abf0a0a68dc5616840234389247b118</code> (in the history of the built commit) |
+| Event commit | <code>fae7dff54783ee002e9401d6a35d27bb1ee51938</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -1210,14 +1229,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.8/">0.0.8</a>, newer than the documented version (0.0.7).
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.8/">0.0.8</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 857be4c73abf0a0a68dc5616840234389247b118
-pip install "epythet==0.2.25"
+git checkout fae7dff54783ee002e9401d6a35d27bb1ee51938
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
