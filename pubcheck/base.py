@@ -72,6 +72,9 @@ DFLT_SETTINGS = {
     "private_issues": None,
     "private_patterns": (),
     "credential_scanner": None,
+    # conversations whose every post the owner reads first, e.g. a client's repositories
+    # ("github:Some-Client/*"): a correspond write there is always held (config only)
+    "review_targets": (),
 }
 #: The environment variable that overrides each setting (``private_patterns``: config only).
 SETTINGS_ENV = {
@@ -231,6 +234,7 @@ def settings(overrides: Mapping | None = None) -> dict:
     out.update({k: v for k, v in (overrides or {}).items() if v is not None})
     out["budget_seconds"] = float(out["budget_seconds"])
     out["private_patterns"] = tuple(out["private_patterns"] or ())
+    out["review_targets"] = tuple(out.get("review_targets") or ())
     return out
 
 

@@ -23,14 +23,23 @@ text) in its details. On a real send, not a dry run, the held post also becomes 
 item (:func:`pubcheck.hold.file_hold`), whose URL is in the details as ``desk_item``.
 :func:`make_before_send` builds a check with other settings or another ``hold``.
 
+**Review targets.** A conversation listed in the ``review_targets`` setting (fnmatch
+patterns, case-insensitive, e.g. ``"github:Some-Client/*"``: a client's repositories,
+whose issues are a channel to the client) has every write held for the owner, whatever
+its audience and whatever the check found, so nothing an agent drafted reaches that
+reader before the owner did.
+
 Not covered: the contents of attached files (the check reads prose, not files).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import dataclasses
+import fnmatch
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from pubcheck.base import settings as _settings
 from pubcheck.core import check as _check
 from pubcheck.hold import file_hold
 
@@ -139,6 +148,18 @@ def _published_with(draft: Any) -> list[str]:
     return out
 
 
+def review_target(target: str, patterns: Sequence[str]) -> str:
+    """The first of ``patterns`` that ``target`` (a correspond reference) matches, or ``""``.
+
+    >>> review_target("github:Some-Client/app#12", ["github:some-client/*"])
+    'github:some-client/*'
+    >>> review_target("github:me/app#12", ["github:some-client/*"])
+    ''
+    """
+    low = str(target).lower()
+    return next((p for p in patterns if fnmatch.fnmatchcase(low, str(p).lower())), "")
+
+
 def make_before_send(
     *,
     config: Mapping | None = None,
@@ -157,7 +178,9 @@ def make_before_send(
         message_id=None,
         **context,
     ):
-        shared = not _is_public(audience) and _is_shared(audience)
+        target = str(getattr(ref, "encoded", None) or ref)
+        review = review_target(target, _settings(config)["review_targets"])
+        shared = not _is_public(audience) and (_is_shared(audience) or bool(review))
         if not _is_public(audience) and not shared:
             return None
         from correspond.errors import NeedsApproval
@@ -165,7 +188,6 @@ def make_before_send(
         text = getattr(draft, "text", None) or ""
         title = getattr(draft, "title", None)
         more = _published_with(draft)
-        target = str(getattr(ref, "encoded", None) or ref)
         verdict = check(
             text,
             title=title,
@@ -178,6 +200,12 @@ def make_before_send(
             writer=WRITER,
             budget=(config or {}).get("budget_seconds"),
         )
+        if review and not verdict.held:
+            verdict = dataclasses.replace(
+                verdict,
+                decision="flag",
+                findings=[*verdict.findings, ("owner-review", review)],
+            )
         if not verdict.held:
             return None
         details = {
@@ -194,6 +222,8 @@ def make_before_send(
             )
             details["desk_item"] = filed.get("url") or f"not filed: {filed.get('reason')}"
         audience_words = "a shared audience" if shared else "a public audience"
+        if review:
+            audience_words = f"a conversation the owner reads first ({review})"
         why = (
             f"held for review: {', '.join(verdict.categories)} in a post to {audience_words}"
             if verdict.decision == "flag"
