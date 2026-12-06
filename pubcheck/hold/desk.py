@@ -1,4 +1,4 @@
-"""A held post becomes a desk item: an issue in a private repo, labelled for the desk.
+"""The desk: filing a held post as an issue in the private hold repo, and closing it out.
 
 When an unattended writer's text is held (flagged, or the check unavailable), nothing is
 lost and nothing is refused silently: :func:`file_hold` opens one issue in the hold repo
@@ -9,175 +9,20 @@ and the categories, so the owner can publish it as is, edit it, or drop it.
 The hold repo receives the text, so it must be private: :func:`file_hold` asks GitHub
 (never a cache) just before filing, and files nothing when it is public or unknown, or
 when no ``hold_repo`` is configured. Credential-shaped strings are redacted from the copy
-(:func:`redact`). The same text held twice (a retry) is filed once: the body carries the
-text's hash, and an open issue with that hash is reused.
-
->>> redact("token: ghp_" + "A1" * 18)
-'token: [credential redacted: github_token]'
+(:func:`~pubcheck.hold.render.redact`). The same text held twice (a retry) is filed once:
+the body carries the text's hash, and an open issue with that hash is reused.
 """
 
 from __future__ import annotations
 
-import json
-import os
-import re
 import shutil
-import time
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 
-from pubcheck.base import (
-    STATE_DIR,
-    STATE_DIR_ENV,
-    Budget,
-    log_event,
-    settings,
-    text_hash,
-    write_private,
-)
-from pubcheck.detectors import is_scanner_finding
-from pubcheck.core import HINTS, Verdict
+from pubcheck.base import Budget, log_event, settings
+from pubcheck.core import Verdict
+from pubcheck.hold.render import MARKER, hold_body, hold_key, hold_title
+from pubcheck.hold.store import _forget, _ledger_read, _ledger_write, grant_approval
 from pubcheck.sources import gh_repo_view
-
-MARKER = "pubcheck-hold"
-#: How long an approval (:func:`approve`) stays valid, in seconds.
-APPROVAL_SECONDS = 7 * 24 * 3600
-#: What a desk item shows in place of the text when the hold repo is shared.
-LOCAL_ONLY = "[not copied: the hold repo is shared, so the text stays in the local store]"
-
-
-def _state(*parts: str) -> Path:
-    """A path in the private state folder (the log's folder)."""
-    return Path(os.environ.get(STATE_DIR_ENV) or STATE_DIR).expanduser().joinpath(*parts)
-
-
-def _ledger_read(key: str) -> dict:
-    """The local record of a hold (``target``, ``url``, ``repo``), or ``{}``."""
-    try:
-        return json.loads(_state("holds", f"{key}.json").read_text())
-    except (OSError, ValueError):
-        return {}
-
-
-def _ledger_write(key: str, **record) -> None:
-    write_private(_state("holds", f"{key}.json"), json.dumps(record))
-
-
-#: A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).
-PEM_BLOCK = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S
-)
-
-
-#: What a desk item shows instead of a text whose credential only the scanner found.
-WITHHELD = (
-    "[withheld: a secret scanner found a credential here; read the post at its source]"
-)
-
-
-def redact(text: str) -> str:
-    r"""``text`` with every credential-shaped string replaced by its pattern's name.
-
-    >>> redact("a -----BEGIN RSA PRIVATE KEY-----\nMIIE\nxyz\n-----END RSA PRIVATE KEY----- b")
-    'a [credential redacted: private_key_block] b'
-    """
-    from openloops.egress import CREDENTIAL_PATTERNS
-
-    text = PEM_BLOCK.sub("[credential redacted: private_key_block]", text)
-    for name, pattern in CREDENTIAL_PATTERNS:
-        text = pattern.sub(f"[credential redacted: {name}]", text)
-    return text
-
-
-def hold_title(target: str, title: str | None) -> str:
-    """``held: <target>: <title>``, short enough for a desk card.
-
-    >>> hold_title("github:o/r", "Fix the thing")
-    'held: github:o/r: Fix the thing'
-    """
-    head = f"held: {target}"
-    return f"{head}: {redact(title)}"[:200] if title else head
-
-
-def hold_key(verdict: Verdict, target: str) -> str:
-    """What makes two holds the same desk item: the same text to the same target."""
-    return text_hash(target, verdict.text_hash)
-
-
-def hold_body(
-    verdict: Verdict,
-    *,
-    target: str,
-    text: str,
-    title: str | None,
-    more: Sequence[str] = (),
-    local_only: bool = False,
-    accept: bool = False,
-) -> str:
-    """The desk item's body: why it was held, what would have been published, and the key.
-
-    ``local_only`` leaves the text, the title and what is published with it out (the hold
-    repo is shared): the body names only the target, the reasons and the key.
-    """
-    why = (
-        [f"- {c}: {HINTS.get(c, c)}" for c in verdict.categories]
-        if verdict.decision == "flag"
-        else [f"- the check was unavailable: {verdict.reason}"]
-    )
-    if local_only:
-        text, title, more = LOCAL_ONLY, (LOCAL_ONLY if title else title), ()
-    elif any(is_scanner_finding(f) for f in verdict.findings):
-        # a credential only the external scanner knows: redact() cannot find it, so the
-        # text is not copied at all
-        text, title, more = WITHHELD, (WITHHELD if title else title), ()
-    text, title = redact(text), redact(title) if title else title
-    also = (
-        # fenced, so an @login in it renders as text and notifies nobody
-        [
-            "**Also published with it:**",
-            "",
-            "````",
-            *(redact(m) for m in more),
-            "````",
-            "",
-        ]
-        if more
-        else []
-    )
-    return "\n".join(
-        [
-            f"A post to `{target}` ({verdict.visibility}) was held by the publication check, "
-            "and nothing was published.",
-            "",
-            "**Why:**",
-            *why,
-            "",
-            *(
-                [
-                    "**Accept** (`public-text-guard accept "
-                    f"{hold_key(verdict, target)}` in a terminal, then send the same post "
-                    "again), **edit** (reword, then send again) or **ignore** "
-                    f"(`public-text-guard ignore {hold_key(verdict, target)}`)."
-                ]
-                if accept
-                else [
-                    "**Accept** (publish as is, after reading it), **edit** (reword, then "
-                    "send again) or **ignore** (close this issue)."
-                ]
-            ),
-            "",
-            f"**Title:** {title or '(none)'}",
-            "",
-            *also,
-            "**Text:**",
-            "",
-            "````",
-            text,
-            "````",
-            "",
-            f"<!-- {MARKER}: {hold_key(verdict, target)} -->",
-        ]
-    )
 
 
 def _existing(repo: str, key: str, budget: Budget):
@@ -338,34 +183,9 @@ def approve(key: str, *, now: float | None = None) -> bool:
     """
     if not _ledger_read(key):
         return False
-    write_private(_state("approvals", key), str(now if now is not None else time.time()))
+    grant_approval(key, now=now)
     resolve_hold(key, "accepted")
     return True
-
-
-def _forget(key: str, *, approval: bool) -> None:
-    """Drop the held text from the local store (what stays: target and desk item), and
-    with ``approval`` a pending approval."""
-    record = _ledger_read(key)
-    if record:
-        keep = {k: v for k, v in record.items() if k in ("target", "url", "repo")}
-        _ledger_write(key, **keep)
-    if approval:
-        try:
-            _state("approvals", key).unlink()
-        except OSError:
-            pass
-
-
-def consume_approval(key: str, *, now: float | None = None) -> bool:
-    """Whether ``key`` was approved (and not expired); the approval is used up either way."""
-    path = _state("approvals", key)
-    try:
-        given = float(path.read_text())
-        path.unlink()
-    except (OSError, ValueError):
-        return False
-    return (now if now is not None else time.time()) - given <= APPROVAL_SECONDS
 
 
 def resolve_hold(key: str, outcome: str, *, budget: Budget | None = None) -> dict:
