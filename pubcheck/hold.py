@@ -18,16 +18,49 @@ text's hash, and an open issue with that hash is reused.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import shutil
+import time
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
-from pubcheck.base import Budget, settings, text_hash
+from pubcheck.base import (
+    STATE_DIR,
+    STATE_DIR_ENV,
+    Budget,
+    log_event,
+    settings,
+    text_hash,
+    write_private,
+)
 from pubcheck.detectors import is_scanner_finding
 from pubcheck.core import HINTS, Verdict
 from pubcheck.sources import gh_repo_view
 
 MARKER = "pubcheck-hold"
+#: How long an approval (:func:`approve`) stays valid, in seconds.
+APPROVAL_SECONDS = 7 * 24 * 3600
+#: What a desk item shows in place of the text when the hold repo is shared.
+LOCAL_ONLY = "[not copied: the hold repo is shared, so the text stays in the local store]"
+
+
+def _state(*parts: str) -> Path:
+    """A path in the private state folder (the log's folder)."""
+    return Path(os.environ.get(STATE_DIR_ENV) or STATE_DIR).expanduser().joinpath(*parts)
+
+
+def _ledger_read(key: str) -> dict:
+    """The local record of a hold (``target``, ``url``, ``repo``), or ``{}``."""
+    try:
+        return json.loads(_state("holds", f"{key}.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _ledger_write(key: str, **record) -> None:
+    write_private(_state("holds", f"{key}.json"), json.dumps(record))
 
 
 #: A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).
@@ -78,20 +111,35 @@ def hold_body(
     text: str,
     title: str | None,
     more: Sequence[str] = (),
+    local_only: bool = False,
 ) -> str:
-    """The desk item's body: why it was held, what would have been published, and the key."""
+    """The desk item's body: why it was held, what would have been published, and the key.
+
+    ``local_only`` leaves the text, the title and what is published with it out (the hold
+    repo is shared): the body names only the target, the reasons and the key.
+    """
     why = (
         [f"- {c}: {HINTS.get(c, c)}" for c in verdict.categories]
         if verdict.decision == "flag"
         else [f"- the check was unavailable: {verdict.reason}"]
     )
-    if any(is_scanner_finding(f) for f in verdict.findings):
+    if local_only:
+        text, title, more = LOCAL_ONLY, (LOCAL_ONLY if title else title), ()
+    elif any(is_scanner_finding(f) for f in verdict.findings):
         # a credential only the external scanner knows: redact() cannot find it, so the
         # text is not copied at all
         text, title, more = WITHHELD, (WITHHELD if title else title), ()
     text, title = redact(text), redact(title) if title else title
     also = (
-        [f"**Also published with it:** {', '.join(redact(m) for m in more)}", ""]
+        # fenced, so an @login in it renders as text and notifies nobody
+        [
+            "**Also published with it:**",
+            "",
+            "````",
+            *(redact(m) for m in more),
+            "````",
+            "",
+        ]
         if more
         else []
     )
@@ -103,8 +151,10 @@ def hold_body(
             "**Why:**",
             *why,
             "",
-            "**Accept** (publish as is, after reading it), **edit** (reword, then send again) "
-            "or **ignore** (close this issue).",
+            "**Accept** (`public-text-guard accept "
+            f"{hold_key(verdict, target)}`, then send the same post again), **edit** (reword, "
+            "then send again) or **ignore** (`public-text-guard ignore "
+            f"{hold_key(verdict, target)}`).",
             "",
             f"**Title:** {title or '(none)'}",
             "",
@@ -121,6 +171,15 @@ def hold_body(
 
 
 def _existing(repo: str, key: str, budget: Budget):
+    """The URL of the open desk item for ``key``: the local record first (the search index
+    lags a fresh issue), then a search."""
+    recorded = _ledger_read(key).get("url")
+    if recorded:
+        r = budget.run(
+            ["gh", "issue", "view", recorded, "--json", "state", "-q", ".state"], cap=8
+        )
+        if r is not None and r.returncode == 0 and r.stdout.strip() == "OPEN":
+            return recorded
     r = budget.run(
         [
             "gh",
@@ -143,6 +202,18 @@ def _existing(repo: str, key: str, budget: Budget):
     return url
 
 
+def _unshared(repo: str, budget: Budget) -> bool:
+    """Whether nobody but the owner can read ``repo``: no outside collaborators, no teams.
+
+    An answer that could not be had is "shared": fail closed.
+    """
+    for what in ("collaborators?affiliation=outside", "teams"):
+        r = budget.run(["gh", "api", f"repos/{repo}/{what}", "-q", "length"], cap=8)
+        if r is None or r.returncode != 0 or r.stdout.strip() != "0":
+            return False
+    return True
+
+
 def file_hold(
     verdict: Verdict,
     *,
@@ -152,8 +223,15 @@ def file_hold(
     more: Sequence[str] = (),
     config: Mapping | None = None,
     budget: Budget | None = None,
+    unshared: bool = False,
 ) -> dict:
-    """File (or find) the desk item for a held post; ``{"filed": bool, "url"?, "reason"?}``. Never raises."""
+    """File (or find) the desk item for a held post; ``{"filed": bool, "url"?, "reason"?}``. Never raises.
+
+    ``unshared`` is for a post whose text must not reach anyone but the owner (a client's
+    repository): the text is copied into the hold repo only when it has no outside
+    collaborators and no teams; otherwise the item names only the target, the reasons and
+    the key, and the text stays in the local store (``local_only`` in the answer).
+    """
     s = settings(config)
     repo, label = s["hold_repo"], s["hold_label"]
     budget = budget or Budget(s["budget_seconds"])
@@ -170,10 +248,28 @@ def file_hold(
                 "filed": False,
                 "reason": f"the hold repo {repo} is not known to be private, so the text is not copied there",
             }
-        url = _existing(repo, hold_key(verdict, target), budget)
+        key = hold_key(verdict, target)
+        local_only = unshared and not _unshared(repo, budget)
+        if local_only:
+            _ledger_write(
+                key,
+                target=target,
+                title=title,
+                text=text,
+                more=list(more),
+                local_text=True,
+            )
+        url = _existing(repo, key, budget)
         if url:
             return {"filed": True, "url": url, "repo": repo, "existing": True}
-        body = hold_body(verdict, target=target, text=text, title=title, more=more)
+        body = hold_body(
+            verdict,
+            target=target,
+            text=text,
+            title=title,
+            more=more,
+            local_only=local_only,
+        )
         argv = [
             "gh",
             "issue",
@@ -181,7 +277,7 @@ def file_hold(
             "-R",
             repo,
             "--title",
-            hold_title(target, title),
+            hold_title(target, None if local_only else title),
             "--body-file",
             "-",
         ]
@@ -195,6 +291,66 @@ def file_hold(
                 else "out of time"
             )
             return {"filed": False, "reason": f"gh issue create failed: {err}"}
-        return {"filed": True, "url": r.stdout.strip().splitlines()[-1], "repo": repo}
+        url = r.stdout.strip().splitlines()[-1]
+        _ledger_write(
+            key,
+            **{**_ledger_read(key), "target": target, "url": url, "repo": repo},
+        )
+        out = {"filed": True, "url": url, "repo": repo}
+        return {**out, "local_only": True} if local_only else out
     except Exception as error:
         return {"filed": False, "reason": f"filing failed ({type(error).__name__})"}
+
+
+def approve(key: str, *, now: float | None = None) -> bool:
+    """Approve, once, the post held under ``key``: the next send of the same text to the
+    same target passes. False when no hold has that key.
+
+    The key (:func:`hold_key`) binds the target and the exact text, so a reworded post
+    is not approved. The approval is consumed by :func:`consume_approval` and expires
+    after :data:`APPROVAL_SECONDS`.
+    """
+    if not _ledger_read(key):
+        return False
+    write_private(_state("approvals", key), str(now if now is not None else time.time()))
+    resolve_hold(key, "accepted")
+    return True
+
+
+def consume_approval(key: str, *, now: float | None = None) -> bool:
+    """Whether ``key`` was approved (and not expired); the approval is used up either way."""
+    path = _state("approvals", key)
+    try:
+        given = float(path.read_text())
+        path.unlink()
+    except (OSError, ValueError):
+        return False
+    return (now if now is not None else time.time()) - given <= APPROVAL_SECONDS
+
+
+def resolve_hold(key: str, outcome: str, *, budget: Budget | None = None) -> dict:
+    """Close out a desk item: its body is cut down to the target, the key and the
+    ``outcome`` (the held text is no longer needed there); an ignored one is closed too.
+
+    Never raises. Returns ``{"resolved": bool, "reason"?}``.
+    """
+    record = _ledger_read(key)
+    url = record.get("url")
+    if not url or not shutil.which("gh"):
+        return {"resolved": False, "reason": "no desk item is recorded for this key"}
+    budget = budget or Budget(settings()["budget_seconds"])
+    body = (
+        f"A post to `{record.get('target', '?')}` was held; outcome: **{outcome}**.\n\n"
+        f"<!-- {MARKER}: {key} -->\n"
+    )
+    try:
+        edit = budget.run(
+            ["gh", "issue", "edit", url, "--body-file", "-"], cap=15, stdin=body
+        )
+        if outcome == "ignored":
+            budget.run(["gh", "issue", "close", url], cap=15)
+        ok = edit is not None and edit.returncode == 0
+    except Exception as error:
+        return {"resolved": False, "reason": f"({type(error).__name__})"}
+    log_event(writer="pubcheck", event="hold_resolved", decision=outcome, text_hash=key)
+    return {"resolved": ok}

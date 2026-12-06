@@ -29,6 +29,16 @@ whose issues are a channel to the client) has every write held for the owner, wh
 its audience and whatever the check found, so nothing an agent drafted reaches that
 reader before the owner did.
 
+The setting fails closed: when the config file is missing, unreadable, invalid or
+redirected to a file that is not there, the review targets are unknown, so **every** write
+is held (unless the caller passed ``review_targets`` itself). The text of a review
+target's hold is copied into the hold repo only when that repo has no outside
+collaborators and no teams; otherwise the desk item names only the target and the key and
+the text stays in the local store. The hold is logged as an ``owner-review`` event. To
+publish a held post as it is, ``public-text-guard accept KEY`` (the key is on the desk
+item), then send the same post again: the approval is bound to the target and the exact
+text, used once, and a reworded post is held again.
+
 Not covered: the contents of attached files (the check reads prose, not files).
 """
 
@@ -39,9 +49,11 @@ import fnmatch
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from pubcheck.base import log_event, text_hash
 from pubcheck.base import settings as _settings
+from pubcheck.core import Verdict
 from pubcheck.core import check as _check
-from pubcheck.hold import file_hold
+from pubcheck.hold import consume_approval, file_hold, hold_key
 
 WRITER = "correspond"
 PUBLIC = "public"
@@ -179,27 +191,50 @@ def make_before_send(
         **context,
     ):
         target = str(getattr(ref, "encoded", None) or ref)
-        review = review_target(target, _settings(config)["review_targets"])
+        conf = _settings(config)
+        known = (config or {}).get("review_targets") is not None
+        unknown = conf["config_status"] != "ok" and not known
+        review = "" if unknown else review_target(target, conf["review_targets"])
         shared = not _is_public(audience) and (_is_shared(audience) or bool(review))
-        if not _is_public(audience) and not shared:
+        if not unknown and not _is_public(audience) and not shared:
             return None
         from correspond.errors import NeedsApproval
 
         text = getattr(draft, "text", None) or ""
         title = getattr(draft, "title", None)
         more = _published_with(draft)
-        verdict = check(
-            text,
-            title=title,
-            more=more,
-            repo=_repo_of(ref),
-            public=not shared,
-            shared=shared,
-            unattended=True,
-            surface=f"correspond {operation}",
-            writer=WRITER,
-            budget=(config or {}).get("budget_seconds"),
-        )
+        if unknown:
+            verdict = Verdict(
+                "unavailable",
+                repo=_repo_of(ref) or "",
+                unattended=True,
+                reason=f"the config file is {conf['config_status']}, so the review targets are unknown",
+                text_hash=text_hash(*(t for t in (title, text, *more) if t)),
+            )
+        else:
+            verdict = check(
+                text,
+                title=title,
+                more=more,
+                repo=_repo_of(ref),
+                public=not shared,
+                shared=shared,
+                unattended=True,
+                surface=f"correspond {operation}",
+                writer=WRITER,
+                budget=(config or {}).get("budget_seconds"),
+            )
+        if review or unknown:
+            key = hold_key(verdict, target)
+            if not dry_run and consume_approval(key):
+                log_event(
+                    writer=WRITER,
+                    surface=f"correspond {operation}",
+                    repo=verdict.repo,
+                    decision="owner-accept",
+                    text_hash=verdict.text_hash,
+                )
+                return None
         if review and not verdict.held:
             verdict = dataclasses.replace(
                 verdict,
@@ -208,6 +243,15 @@ def make_before_send(
             )
         if not verdict.held:
             return None
+        if review and not dry_run:
+            log_event(
+                writer=WRITER,
+                surface=f"correspond {operation}",
+                repo=verdict.repo,
+                decision="owner-review",
+                categories=verdict.categories,
+                text_hash=verdict.text_hash,
+            )
         details = {
             "check": "pubcheck",
             "decision": verdict.decision,
@@ -217,8 +261,15 @@ def make_before_send(
         if dry_run:
             details["desk_item"] = "not filed (dry run)"
         else:
+            extra = {"unshared": True} if review or unknown else {}
             filed = hold(
-                verdict, target=target, text=text, title=title, more=more, config=config
+                verdict,
+                target=target,
+                text=text,
+                title=title,
+                more=more,
+                config=config,
+                **extra,
             )
             details["desk_item"] = filed.get("url") or f"not filed: {filed.get('reason')}"
         audience_words = "a shared audience" if shared else "a public audience"

@@ -1002,3 +1002,142 @@ def test_before_send_holds_every_post_to_a_review_target(env, monkeypatch):
         assert "owner-review" in e.value.details["categories"]
         assert "reads first" in str(e.value)
     assert send("Fixed the parser.") == []  # other targets: as before
+
+
+# ---- review targets fail closed, unshared holds, accept ----
+
+
+def _fake_gh_unshared(env, *, outside="0", teams="0", private="true"):
+    """A ``gh`` that also answers the collaborator and team counts, and ``issue view/edit/close``."""
+    log = env.root / "gh.log"
+    script = env.bin / "gh"
+    script.write_text(f"""#!/bin/sh
+echo "$@" >> {log}
+case "$1 $2" in
+  "repo view") echo {private} ;;
+  "issue list") echo "" ;;
+  "issue view") echo OPEN ;;
+  "issue edit"|"issue close") cat >/dev/null ;;
+  "issue create") cat >> {log}; echo https://github.com/octo/_desk/issues/99 ;;
+esac
+case "$1" in
+  api) case "$2" in *collaborators*) echo {outside} ;; *teams*) echo {teams} ;; esac ;;
+esac
+""")
+    script.chmod(0o755)
+    return log
+
+
+def test_settings_say_why_the_config_was_not_read(env, monkeypatch):
+    assert settings()["config_status"] == "ok"
+    path = Path(os.environ["PUBCHECK_CONFIG"])
+    path.write_text("not = [valid")
+    assert settings()["config_status"] == "invalid"
+    monkeypatch.setenv("PUBCHECK_CONFIG", str(env.root / "nope.toml"))
+    assert settings()["config_status"] == "redirected-missing"
+    monkeypatch.delenv("PUBCHECK_CONFIG")
+    monkeypatch.setattr("pubcheck.base.CONFIG_FILE", str(env.root / "nope.toml"))
+    assert settings()["config_status"] == "absent"
+
+
+def test_file_hold_copies_text_only_to_an_unshared_hold_repo(env):
+    for outside, teams, copied in [
+        ("0", "0", True),
+        ("2", "0", False),
+        ("0", "1", False),
+    ]:
+        log = _fake_gh_unshared(env, outside=outside, teams=teams)
+        text = f"Ada Quill asked {outside}{teams}"
+        v = check(text, repo=PUBLIC, unattended=True)
+        res = file_hold(
+            v,
+            target="github:octo/app#1",
+            text=text,
+            config={"hold_repo": "octo/_desk"},
+            unshared=True,
+        )
+        calls = log.read_text()
+        assert res["filed"] and bool(res.get("local_only")) is not copied
+        assert (text in calls) is copied
+        assert "not copied" in calls or copied
+    log = _fake_gh_unshared(env, outside="")  # an answer that could not be had is shared
+    v = check("x y z", repo=PUBLIC, unattended=True)
+    assert file_hold(
+        v, target="t", text="x y z", config={"hold_repo": "octo/_desk"}, unshared=True
+    )["local_only"]
+
+
+def test_hold_body_fences_what_is_published_with_it():
+    v = check("Ada Quill", repo=PUBLIC, unattended=True)
+    body = hold_body(v, target="t", text="Ada Quill", title=None, more=["@some-login"])
+    assert "````\n@some-login\n````" in body
+
+
+def test_accept_is_bound_to_the_text_and_used_once(env):
+    from pubcheck.hold import approve, consume_approval, hold_key
+
+    _fake_gh_unshared(env)
+    v = check("Fixed the parser.", repo=PUBLIC, unattended=True)
+    key = hold_key(v, "github:octo/app#1")
+    assert not approve(key)  # nothing was held under it
+    file_hold(
+        v,
+        target="github:octo/app#1",
+        text="Fixed the parser.",
+        config={"hold_repo": "octo/_desk"},
+    )
+    assert approve(key) and consume_approval(key) and not consume_approval(key)
+    assert approve(key) and not consume_approval(key, now=time.time() + 8 * 86400)
+
+
+@needs_correspond
+def test_before_send_holds_everything_when_the_config_is_unreadable(env, monkeypatch):
+    from correspond.errors import NeedsApproval
+
+    monkeypatch.setenv("PUBCHECK_CONFIG", str(env.root / "gone.toml"))
+    for scope in ("public", "operator"):
+        with pytest.raises(NeedsApproval) as e:
+            send("Fixed the parser.", scope=scope)
+        assert "unavailable" in e.value.details["decision"]
+    Path(env.root / "gone.toml").write_text("review_targets = []\n" + CONFIG)
+    assert (
+        send("Fixed the parser.") == []
+    )  # an empty list is a setting; a missing file is not
+
+
+@needs_correspond
+def test_review_target_hold_is_logged_unshared_and_accepted_once(env):
+    from correspond.errors import NeedsApproval
+    from pubcheck.hold import approve, hold_key
+
+    config = Path(os.environ["PUBCHECK_CONFIG"])
+    config.write_text('review_targets = ["github:Some-Client/*"]\n' + config.read_text())
+    _fake_gh_unshared(env)
+    from correspond.model import ConversationRef, Draft
+
+    asked = []
+    check_ = make_before_send(
+        hold=lambda v, **kw: (
+            asked.append(kw)
+            or file_hold(
+                v,
+                config={"hold_repo": "octo/_desk"},
+                **{k: x for k, x in kw.items() if k != "config"},
+            )
+        )
+    )
+    ref = ConversationRef.parse("github:some-client/app#3")
+    draft = Draft(text="Fixed the parser.", title=None, notify=(), native={})
+    audience = type("A", (), {"scope": "public", "external": None})()
+    with pytest.raises(NeedsApproval):
+        check_(ref, draft, audience, operation="send", dry_run=False, message_id=None)
+    assert asked[0]["unshared"] is True
+    assert any(e.get("decision") == "owner-review" for e in env.events())
+    v = check("Fixed the parser.", repo="some-client/app", shared=True, unattended=True)
+    key = hold_key(v, "github:some-client/app#3")
+    assert approve(key)
+    check_(
+        ref, draft, audience, operation="send", dry_run=False, message_id=None
+    )  # passes
+    with pytest.raises(NeedsApproval):  # used once
+        check_(ref, draft, audience, operation="send", dry_run=False, message_id=None)

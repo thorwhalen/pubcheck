@@ -219,15 +219,27 @@ def settings(overrides: Mapping | None = None) -> dict:
 
     >>> settings({"hold_repo": "me/_desk"})["hold_repo"]
     'me/_desk'
+
+    ``config_status`` says whether the file was read (``"ok"``) or why not (``"absent"``,
+    ``"redirected-missing"`` when ``$PUBCHECK_CONFIG`` names a file that is not there,
+    ``"unreadable"``, ``"invalid"``): a setting that fails closed must not read a missing
+    file as an empty one.
     """
     out = dict(DFLT_SETTINGS)
-    path = Path(os.environ.get(CONFIG_ENV) or CONFIG_FILE).expanduser()
+    redirected = os.environ.get(CONFIG_ENV)
+    path = Path(redirected or CONFIG_FILE).expanduser()
+    status = "ok"
     if path.is_file():
         try:
             data = tomllib.loads(path.read_text())
-        except (OSError, ValueError):
-            data = {}
+        except OSError:
+            data, status = {}, "unreadable"
+        except ValueError:
+            data, status = {}, "invalid"
         out.update(data)  # unknown keys are kept: a detector may read its own settings
+    else:
+        status = "redirected-missing" if redirected else "absent"
+    out["config_status"] = status  # anything but "ok": what the file would say is unknown
     for key, var in SETTINGS_ENV.items():
         if os.environ.get(var):
             out[key] = os.environ[var]
