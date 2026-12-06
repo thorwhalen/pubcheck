@@ -174,3 +174,40 @@ def test_reserved_keywords_are_refused(repo):
     commit(repo, {"ok.txt": "fine\n"})
     with pytest.raises(TypeError):
         df.check_diff("main", repo_dir=repo, check=Fake(), public=True)
+
+
+def test_target_is_resolved_once_for_all_chunks(repo, monkeypatch):
+    """N chunks (and N files) make one visibility lookup and one origin read, not N."""
+    _git(repo, "remote", "add", "origin", "https://github.com/o/r.git")
+    lookups = []
+
+    def fake_view(slug, *, budget):
+        lookups.append(slug)
+        return False
+
+    monkeypatch.setattr(df, "gh_repo_view", fake_view)
+    commit(repo, {"a.txt": "\n".join(["line"] * 10) + "\n", "b.txt": "x\n"})
+    fake = Fake()
+    df.check_diff("main", repo_dir=repo, check=fake, chunk_size=20)
+    assert len(fake.calls) > 2
+    assert lookups == ["o/r"]
+    assert all(kw["repo"] == "o/r" and kw["public"] is True for _, kw in fake.calls)
+    assert all(kw["repo_dir"] is None for _, kw in fake.calls)
+
+
+def test_private_target_is_passed_as_not_public(repo, monkeypatch):
+    _git(repo, "remote", "add", "origin", "https://github.com/o/r.git")
+    monkeypatch.setattr(df, "gh_repo_view", lambda slug, *, budget: True)
+    commit(repo, {"a.txt": "x\n"})
+    fake = Fake()
+    df.check_diff("main", repo_dir=repo, check=fake)
+    assert fake.calls[0][1]["public"] is False
+
+
+def test_unknown_visibility_is_public(repo, monkeypatch):
+    _git(repo, "remote", "add", "origin", "https://github.com/o/r.git")
+    monkeypatch.setattr(df, "gh_repo_view", lambda slug, *, budget: None)
+    commit(repo, {"a.txt": "x\n"})
+    fake = Fake()
+    df.check_diff("main", repo_dir=repo, check=fake)
+    assert fake.calls[0][1]["public"] is True

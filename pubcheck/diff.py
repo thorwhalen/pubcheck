@@ -20,7 +20,8 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pubcheck.base import MAX_TEXT
+from pubcheck.base import MAX_TEXT, Budget, settings
+from pubcheck.sources import cached_visibility, gh_repo_view, lookup_visibility, origin
 
 #: The place name of the PR body among the checked texts.
 BODY = "(PR body)"
@@ -130,6 +131,29 @@ def chunks(lines: list[str], *, size: int = CHUNK) -> Iterator[str]:
         yield "\n".join(chunk)
 
 
+def resolve_target(repo, repo_dir, *, attended, check_kwargs):
+    """``(repo, repo_dir, public)`` for the checks of one change: the target is asked once.
+
+    Mirrors what :func:`pubcheck.check` does per call (origin of ``repo_dir`` when no
+    ``repo``; a fresh GitHub lookup when unattended, the shared cache when attended), so
+    that N chunks make one lookup, not N. A target that cannot be named stays as given
+    (``public`` None); an unknown visibility is public, as in :func:`pubcheck.check`.
+    """
+    if check_kwargs.get("shared"):  # a known, non-public audience: nothing to ask
+        return repo, None if repo else repo_dir, None
+    budget = Budget(settings({"budget_seconds": check_kwargs.get("budget")})["budget_seconds"])
+    remote = None
+    if not repo:
+        repo, remote = origin(repo_dir or os.getcwd(), budget=budget)
+    if not repo:
+        return None, repo_dir or os.getcwd(), None
+    if attended:
+        private = lookup_visibility(repo, cached_visibility(), budget=budget, remote=remote)
+    else:
+        private = gh_repo_view(repo, budget=budget)
+    return repo, None, not private if isinstance(private, bool) else True
+
+
 def check_texts(
     texts: Mapping[str, list[str]],
     *,
@@ -151,6 +175,11 @@ def check_texts(
         raise TypeError(f"set by check_texts, not passable: {sorted(bad)}")
     if check is None:
         from pubcheck import check
+    repo, repo_dir, public = resolve_target(
+        repo, repo_dir, attended=attended, check_kwargs=check_kwargs
+    )
+    if public is not None:
+        check_kwargs = {**check_kwargs, "public": public}
     out = []
     for where, lines in sorted(texts.items()):
         if lines == [BINARY]:
