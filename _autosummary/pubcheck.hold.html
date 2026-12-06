@@ -91,13 +91,18 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#pubcheck.hold.APPROVAL_SECONDS"><code class="docutils literal notranslate"><span class="pre">APPROVAL_SECONDS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.hold.LOCAL_ONLY"><code class="docutils literal notranslate"><span class="pre">LOCAL_ONLY</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.hold.PEM_BLOCK"><code class="docutils literal notranslate"><span class="pre">PEM_BLOCK</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.hold.WITHHELD"><code class="docutils literal notranslate"><span class="pre">WITHHELD</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.hold.approve"><code class="docutils literal notranslate"><span class="pre">approve()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.hold.consume_approval"><code class="docutils literal notranslate"><span class="pre">consume_approval()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.hold.file_hold"><code class="docutils literal notranslate"><span class="pre">file_hold()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.hold.hold_body"><code class="docutils literal notranslate"><span class="pre">hold_body()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.hold.hold_key"><code class="docutils literal notranslate"><span class="pre">hold_key()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.hold.hold_title"><code class="docutils literal notranslate"><span class="pre">hold_title()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.hold.redact"><code class="docutils literal notranslate"><span class="pre">redact()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.hold.resolve_hold"><code class="docutils literal notranslate"><span class="pre">resolve_hold()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -157,6 +162,12 @@ text’s hash, and an open issue with that hash is reused.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.hold.APPROVAL_SECONDS" title="pubcheck.hold.APPROVAL_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">APPROVAL_SECONDS</span></code></a></p></td>
+<td><p>How long an approval (<a class="reference internal" href="#pubcheck.hold.approve" title="pubcheck.hold.approve"><code class="xref py py-func docutils literal notranslate"><span class="pre">approve()</span></code></a>) stays valid, in seconds.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.hold.LOCAL_ONLY" title="pubcheck.hold.LOCAL_ONLY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOCAL_ONLY</span></code></a></p></td>
+<td><p>What a desk item shows in place of the text when the hold repo is shared.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.hold.PEM_BLOCK" title="pubcheck.hold.PEM_BLOCK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PEM_BLOCK</span></code></a></p></td>
 <td><p>A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).</p></td>
 </tr>
@@ -170,6 +181,12 @@ text’s hash, and an open issue with that hash is reused.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.hold.approve" title="pubcheck.hold.approve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">approve</span></code></a>(key, *[, now])</p></td>
+<td><p>Approve, once, the post held under <code class="docutils literal notranslate"><span class="pre">key</span></code>: the next send of the same text to the same target passes.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.hold.consume_approval" title="pubcheck.hold.consume_approval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">consume_approval</span></code></a>(key, *[, now])</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">key</span></code> was approved (and not expired); the approval is used up either way.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.hold.file_hold" title="pubcheck.hold.file_hold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_hold</span></code></a>(verdict, *, target, text[, title, ...])</p></td>
 <td><p>File (or find) the desk item for a held post; <code class="docutils literal notranslate"><span class="pre">{&quot;filed&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;url&quot;?,</span> <span class="pre">&quot;reason&quot;?}</span></code>.</p></td>
 </tr>
@@ -185,9 +202,24 @@ text’s hash, and an open issue with that hash is reused.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.hold.redact" title="pubcheck.hold.redact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redact</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> with every credential-shaped string replaced by its pattern's name.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.hold.resolve_hold" title="pubcheck.hold.resolve_hold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_hold</span></code></a>(key, outcome, *[, budget])</p></td>
+<td><p>Close out a desk item: its body is cut down to the target, the key and the <code class="docutils literal notranslate"><span class="pre">outcome</span></code> (the held text is no longer needed there); an ignored one is closed too.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.hold.APPROVAL_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">APPROVAL_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">604800</span></span><a class="headerlink" href="#pubcheck.hold.APPROVAL_SECONDS" title="Link to this definition">#</a></dt>
+<dd><p>How long an approval (<a class="reference internal" href="#pubcheck.hold.approve" title="pubcheck.hold.approve"><code class="xref py py-func docutils literal notranslate"><span class="pre">approve()</span></code></a>) stays valid, in seconds.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.hold.LOCAL_ONLY">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">LOCAL_ONLY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'[not</span> <span class="pre">copied:</span> <span class="pre">the</span> <span class="pre">hold</span> <span class="pre">repo</span> <span class="pre">is</span> <span class="pre">shared,</span> <span class="pre">so</span> <span class="pre">the</span> <span class="pre">text</span> <span class="pre">stays</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">local</span> <span class="pre">store]'</span></span><a class="headerlink" href="#pubcheck.hold.LOCAL_ONLY" title="Link to this definition">#</a></dt>
+<dd><p>What a desk item shows in place of the text when the hold repo is shared.</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.hold.PEM_BLOCK">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">PEM_BLOCK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('-----BEGIN</span> <span class="pre">[A-Z</span> <span class="pre">]*PRIVATE</span> <span class="pre">KEY-----.*?(?:-----END</span> <span class="pre">[A-Z</span> <span class="pre">]*PRIVATE</span> <span class="pre">KEY-----|\\Z)',</span> <span class="pre">re.DOTALL)</span></span><a class="headerlink" href="#pubcheck.hold.PEM_BLOCK" title="Link to this definition">#</a></dt>
@@ -201,9 +233,39 @@ text’s hash, and an open issue with that hash is reused.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.hold.approve">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">approve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#approve"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.hold.approve" title="Link to this definition">#</a></dt>
+<dd><p>Approve, once, the post held under <code class="docutils literal notranslate"><span class="pre">key</span></code>: the next send of the same text to the
+same target passes. False when no hold has that key.</p>
+<p>The key (<a class="reference internal" href="#pubcheck.hold.hold_key" title="pubcheck.hold.hold_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">hold_key()</span></code></a>) binds the target and the exact text, so a reworded post
+is not approved. The approval is consumed by <a class="reference internal" href="#pubcheck.hold.consume_approval" title="pubcheck.hold.consume_approval"><code class="xref py py-func docutils literal notranslate"><span class="pre">consume_approval()</span></code></a> and expires
+after <a class="reference internal" href="#pubcheck.hold.APPROVAL_SECONDS" title="pubcheck.hold.APPROVAL_SECONDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">APPROVAL_SECONDS</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.hold.consume_approval">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">consume_approval</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#consume_approval"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.hold.consume_approval" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">key</span></code> was approved (and not expired); the approval is used up either way.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.hold.file_hold">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">file_hold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#file_hold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.hold.file_hold" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">file_hold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unshared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#file_hold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.hold.file_hold" title="Link to this definition">#</a></dt>
 <dd><p>File (or find) the desk item for a held post; <code class="docutils literal notranslate"><span class="pre">{&quot;filed&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;url&quot;?,</span> <span class="pre">&quot;reason&quot;?}</span></code>. Never raises.</p>
+<p><code class="docutils literal notranslate"><span class="pre">unshared</span></code> is for a post whose text must not reach anyone but the owner (a client’s
+repository): the text is copied into the hold repo only when it has no outside
+collaborators and no teams; otherwise the item names only the target, the reasons and
+the key, and the text stays in the local store (<code class="docutils literal notranslate"><span class="pre">local_only</span></code> in the answer).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -213,8 +275,10 @@ text’s hash, and an open issue with that hash is reused.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.hold.hold_body">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">hold_body</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#hold_body"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.hold.hold_body" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">hold_body</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accept</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#hold_body"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.hold.hold_body" title="Link to this definition">#</a></dt>
 <dd><p>The desk item’s body: why it was held, what would have been published, and the key.</p>
+<p><code class="docutils literal notranslate"><span class="pre">local_only</span></code> leaves the text, the title and what is published with it out (the hold
+repo is shared): the body names only the target, the reasons and the key.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -263,6 +327,19 @@ text’s hash, and an open issue with that hash is reused.</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.hold.resolve_hold">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.hold.</span></span><span class="sig-name descname"><span class="pre">resolve_hold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outcome</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#resolve_hold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.hold.resolve_hold" title="Link to this definition">#</a></dt>
+<dd><p>Close out a desk item: its body is cut down to the target, the key and the
+<code class="docutils literal notranslate"><span class="pre">outcome</span></code> (the held text is no longer needed there); an ignored one is closed too.</p>
+<p>Never raises. Returns <code class="docutils literal notranslate"><span class="pre">{&quot;resolved&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;reason&quot;?}</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -305,7 +382,7 @@ text’s hash, and an open issue with that hash is reused.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f7cdbf68"></script>
+      <script src="../_static/documentation_options.js?v=a83ce22a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

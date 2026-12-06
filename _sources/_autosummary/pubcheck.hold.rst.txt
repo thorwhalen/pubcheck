@@ -8,6 +8,8 @@ pubcheck.hold
 
    .. autosummary::
    
+      APPROVAL_SECONDS
+      LOCAL_ONLY
       PEM_BLOCK
       WITHHELD
    
@@ -15,9 +17,12 @@ pubcheck.hold
 
    .. autosummary::
    
+      approve
+      consume_approval
       file_hold
       hold_body
       hold_key
       hold_title
       redact
+      resolve_hold
    

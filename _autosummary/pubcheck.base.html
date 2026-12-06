@@ -353,6 +353,11 @@ caller that kills it at its deadline gets an answer instead.</p>
 </span><span data-line="2"><span class="go">'me/_desk'</span>
 </span></pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">config_status</span></code> says whether the file was read (<code class="docutils literal notranslate"><span class="pre">&quot;ok&quot;</span></code>) or why not (<code class="docutils literal notranslate"><span class="pre">&quot;absent&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;redirected-missing&quot;</span></code> when <code class="docutils literal notranslate"><span class="pre">$PUBCHECK_CONFIG</span></code> names a file that is not there,
+<code class="docutils literal notranslate"><span class="pre">&quot;unreadable&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;invalid&quot;</span></code>): a setting that fails closed must not read a broken
+file as an empty one. <code class="docutils literal notranslate"><span class="pre">&quot;absent&quot;</span></code> (no file anywhere, a user who never configured
+pubcheck) is told apart from the others so a caller can choose.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -424,7 +429,7 @@ caller that kills it at its deadline gets an answer instead.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f7cdbf68"></script>
+      <script src="../_static/documentation_options.js?v=a83ce22a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

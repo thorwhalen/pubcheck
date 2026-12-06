@@ -144,6 +144,12 @@ Append one event to the private log; never raises.
 'me/_desk'
 ```
 
+`config_status` says whether the file was read (`"ok"`) or why not (`"absent"`,
+`"redirected-missing"` when `$PUBCHECK_CONFIG` names a file that is not there,
+`"unreadable"`, `"invalid"`): a setting that fails closed must not read a broken
+file as an empty one. `"absent"` (no file anywhere, a user who never configured
+pubcheck) is told apart from the others so a caller can choose.
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 

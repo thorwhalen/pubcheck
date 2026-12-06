@@ -94,9 +94,14 @@ is presumed public. `attended` and the rest are as in `check_texts()`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](pubcheck.diff.html.md#pubcheck.diff.DiffFinding)]
 
-### pubcheck.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None)
+### pubcheck.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None, unshared=False)
 
 File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. Never raises.
+
+`unshared` is for a post whose text must not reach anyone but the owner (a client’s
+repository): the text is copied into the hold repo only when it has no outside
+collaborators and no teams; otherwise the item names only the target, the reasons and
+the key, and the text stays in the local store (`local_only` in the answer).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

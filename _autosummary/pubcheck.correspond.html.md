@@ -33,6 +33,18 @@ whose issues are a channel to the client) has every write held for the owner, wh
 its audience and whatever the check found, so nothing an agent drafted reaches that
 reader before the owner did.
 
+The setting fails closed: when the config file is unreadable, invalid or
+redirected to a file that is not there, the review targets are unknown, so **every** write
+is held (no file at all, where nobody configured pubcheck, is an empty setting). The text of a review
+target’s hold is copied into the hold repo only when that repo has no outside
+collaborators and no teams; otherwise the desk item names only the target and the key and
+the text stays in the local store. The hold is logged as an `owner-review` event. To
+publish a held post as it is, `public-text-guard accept KEY` (the key is on the desk
+item) **in a terminal** (it refuses without a TTY, so the agent whose post was held cannot
+approve it), then send the same post again: the approval is bound to the target and the
+exact text, used once, and a reworded post is held again. A process of the owner’s own
+user with a pseudo-terminal could still run it; a signed approval would close that.
+
 Not covered: the contents of attached files (the check reads prose, not files).
 
 ### Module Attributes
