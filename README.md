@@ -45,6 +45,17 @@ public-text-guard sweep --owner octo --since 2026-11-21 --until 2026-11-25 --aut
 
 It gathers every issue and PR the owners' accounts created or updated in the window (`gh search`, split by day and throttled, one GraphQL query per item for the body, comments, reviews, review comments and PR commit messages), keeps the author's texts created in the window in public repos, and scans each with `check`. Every response is cached under `--out/cache`, so a run stopped by a rate limit resumes. `hits.jsonl` holds categories, credential rule names, the URL and a hash of the text, never the text or a matched term. It also flags any user's home path (`/Users/<anyone>`, `/home/<anyone>`, `/root/...`), and hides commit SHAs and `pass: tests`-style prose from the credential shape. It needs the `gh` CLI, logged in. Rewording flagged texts in place is not part of it: a real credential is a rotation, never an edit. `--out` holds copies of public texts; keep it out of version control.
 
+## Diff: check what a pull request adds
+
+A pull request is a set of files, and what it adds is what needs checking. `diff` takes the lines a change adds to each file (and, with `--body`, the PR body), checks each as one text for the target repository, and prints one `path: decision categories` line per text that does not pass, never the text itself.
+
+```bash
+public-text-guard diff origin/main --repo octo/app --body pr-body.md
+# bad.txt: flag credential        exit 1 on a flag, 2 when something could not be checked, 0 otherwise
+```
+
+It checks unattended (fails closed) unless `--attended` says somebody reads the result, which is right on a hosted runner: it has no name registry, so the generic detectors run and a local run covers names. `BASE...HEAD` needs history: in CI check out with `fetch-depth: 0`, and name `BASE` when the default branch is not `main`. In Python: `pubcheck.diff.check_diff(base, repo=..., body=..., attended=...)` returns the findings.
+
 ## Held posts become desk items
 
 With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo's visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing.
