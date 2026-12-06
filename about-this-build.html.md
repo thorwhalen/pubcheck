@@ -2,18 +2,16 @@
 
 # About this build
 
-This documentation was built on **2026-12-06 05:08 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/440c8055838274b7988de46a0c51125610f709e5"><code>440c805</code></a> on branch <code>main</code>, for **pubcheck 0.0.10** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 14:56 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/32eceef3d8dc419380d4cf41fec2d0a55d24c624"><code>32eceef</code></a> on branch <code>main</code>, for **pubcheck 0.0.11** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.10) is behind the latest release on PyPI (0.0.11): `pip install pubcheck` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/440c8055838274b7988de46a0c51125610f709e5"><code>440c8055838274b7988de46a0c51125610f709e5</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/32eceef3d8dc419380d4cf41fec2d0a55d24c624"><code>32eceef3d8dc419380d4cf41fec2d0a55d24c624</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -24,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47611470252">47611470252</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47663694536">47663694536</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>440c8055838274b7988de46a0c51125610f709e5</code> (in the history of the built commit) |
+| Event commit | <code>32eceef3d8dc419380d4cf41fec2d0a55d24c624</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.11/">0.0.11</a>, newer than the documented version (0.0.10).
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.11/">0.0.11</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 440c8055838274b7988de46a0c51125610f709e5
+git checkout 32eceef3d8dc419380d4cf41fec2d0a55d24c624
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

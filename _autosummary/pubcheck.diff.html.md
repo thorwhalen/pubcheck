@@ -22,13 +22,14 @@ naming where and which categories, never the text itself.
 
 ### Functions
 
-| [`added_lines`](#pubcheck.diff.added_lines)([base, repo_dir, head])           | The lines a diff from `base` adds, by file (everything but deletions; renames count as adds).   |
-|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
-| [`check_diff`](#pubcheck.diff.check_diff)([base, repo, repo_dir, body, ...]) | What a change adds, checked for publication to `repo`: the findings (empty: all pass).          |
-| [`check_texts`](#pubcheck.diff.check_texts)(texts, \*[, repo, repo_dir, ...]) | Check each text of `texts` (lines by place) and return the findings, in place order.            |
-| [`chunks`](#pubcheck.diff.chunks)(lines, \*[, size])                     | `lines` joined into texts of at most about `size` characters, never splitting a line.           |
-| [`exit_code`](#pubcheck.diff.exit_code)(findings)                           | The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be checked.         |
-| [`format_finding`](#pubcheck.diff.format_finding)(finding)                       | `path: decision categories`: the line a caller prints for one finding.                          |
+| [`added_lines`](#pubcheck.diff.added_lines)([base, repo_dir, head])               | The lines a diff from `base` adds, by file (everything but deletions; renames count as adds).   |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| [`check_diff`](#pubcheck.diff.check_diff)([base, repo, repo_dir, body, ...])     | What a change adds, checked for publication to `repo`: the findings (empty: all pass).          |
+| [`check_texts`](#pubcheck.diff.check_texts)(texts, \*[, repo, repo_dir, ...])     | Check each text of `texts` (lines by place) and return the findings, in place order.            |
+| [`chunks`](#pubcheck.diff.chunks)(lines, \*[, size])                         | `lines` joined into texts of at most about `size` characters, never splitting a line.           |
+| [`exit_code`](#pubcheck.diff.exit_code)(findings)                               | The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be checked.         |
+| [`format_finding`](#pubcheck.diff.format_finding)(finding)                           | `path: decision categories`: the line a caller prints for one finding.                          |
+| [`resolve_target`](#pubcheck.diff.resolve_target)(repo, repo_dir, \*, attended, ...) | `(repo, repo_dir, public)` for the checks of one change: the target is asked once.              |
 
 ### Classes
 
@@ -125,3 +126,12 @@ The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be c
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.diff.resolve_target(repo, repo_dir, , attended, check_kwargs)
+
+`(repo, repo_dir, public)` for the checks of one change: the target is asked once.
+
+Mirrors what [`pubcheck.check()`](pubcheck.html.md#pubcheck.check) does per call (origin of `repo_dir` when no
+`repo`; a fresh GitHub lookup when unattended, the shared cache when attended), so
+that N chunks make one lookup, not N. A target that cannot be named stays as given
+(`public` None); an unknown visibility is public, as in [`pubcheck.check()`](pubcheck.html.md#pubcheck.check).

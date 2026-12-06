@@ -103,6 +103,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.diff.chunks"><code class="docutils literal notranslate"><span class="pre">chunks()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.diff.exit_code"><code class="docutils literal notranslate"><span class="pre">exit_code()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.diff.format_finding"><code class="docutils literal notranslate"><span class="pre">format_finding()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.diff.resolve_target"><code class="docutils literal notranslate"><span class="pre">resolve_target()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -188,6 +189,9 @@ naming where and which categories, never the text itself.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.diff.format_finding" title="pubcheck.diff.format_finding"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_finding</span></code></a>(finding)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">path:</span> <span class="pre">decision</span> <span class="pre">categories</span></code>: the line a caller prints for one finding.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.diff.resolve_target" title="pubcheck.diff.resolve_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_target</span></code></a>(repo, repo_dir, *, attended, ...)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">repo_dir,</span> <span class="pre">public)</span></code> for the checks of one change: the target is asked once.</p></td>
 </tr>
 </tbody>
 </table>
@@ -319,6 +323,16 @@ runs unattended and fails closed. <code class="docutils literal notranslate"><sp
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.diff.resolve_target">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.diff.</span></span><span class="sig-name descname"><span class="pre">resolve_target</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_dir</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">attended</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check_kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/diff.html#resolve_target"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.diff.resolve_target" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">repo_dir,</span> <span class="pre">public)</span></code> for the checks of one change: the target is asked once.</p>
+<p>Mirrors what <a class="reference internal" href="pubcheck.html#pubcheck.check" title="pubcheck.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.check()</span></code></a> does per call (origin of <code class="docutils literal notranslate"><span class="pre">repo_dir</span></code> when no
+<code class="docutils literal notranslate"><span class="pre">repo</span></code>; a fresh GitHub lookup when unattended, the shared cache when attended), so
+that N chunks make one lookup, not N. A target that cannot be named stays as given
+(<code class="docutils literal notranslate"><span class="pre">public</span></code> None); an unknown visibility is public, as in <a class="reference internal" href="pubcheck.html#pubcheck.check" title="pubcheck.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.check()</span></code></a>.</p>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -361,7 +375,7 @@ runs unattended and fails closed. <code class="docutils literal notranslate"><sp
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a83ce22a"></script>
+      <script src="../_static/documentation_options.js?v=0c446633"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

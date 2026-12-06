@@ -1,4 +1,4 @@
-> built 2026-12-06 05:08 UTC from 440c805 (main) · pubcheck 0.0.10. Details: build_info.json
+> built 2026-12-06 14:56 UTC from 32eceef (main) · pubcheck 0.0.11. Details: build_info.json
 
 # index.html.md
 
@@ -727,13 +727,14 @@ naming where and which categories, never the text itself.
 
 ### Functions
 
-| [`added_lines`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.added_lines)([base, repo_dir, head])           | The lines a diff from `base` adds, by file (everything but deletions; renames count as adds).   |
-|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
-| [`check_diff`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_diff)([base, repo, repo_dir, body, ...]) | What a change adds, checked for publication to `repo`: the findings (empty: all pass).          |
-| [`check_texts`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_texts)(texts, \*[, repo, repo_dir, ...]) | Check each text of `texts` (lines by place) and return the findings, in place order.            |
-| [`chunks`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.chunks)(lines, \*[, size])                     | `lines` joined into texts of at most about `size` characters, never splitting a line.           |
-| [`exit_code`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.exit_code)(findings)                           | The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be checked.         |
-| [`format_finding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.format_finding)(finding)                       | `path: decision categories`: the line a caller prints for one finding.                          |
+| [`added_lines`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.added_lines)([base, repo_dir, head])               | The lines a diff from `base` adds, by file (everything but deletions; renames count as adds).   |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| [`check_diff`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_diff)([base, repo, repo_dir, body, ...])     | What a change adds, checked for publication to `repo`: the findings (empty: all pass).          |
+| [`check_texts`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_texts)(texts, \*[, repo, repo_dir, ...])     | Check each text of `texts` (lines by place) and return the findings, in place order.            |
+| [`chunks`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.chunks)(lines, \*[, size])                         | `lines` joined into texts of at most about `size` characters, never splitting a line.           |
+| [`exit_code`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.exit_code)(findings)                               | The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be checked.         |
+| [`format_finding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.format_finding)(finding)                           | `path: decision categories`: the line a caller prints for one finding.                          |
+| [`resolve_target`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.resolve_target)(repo, repo_dir, \*, attended, ...) | `(repo, repo_dir, public)` for the checks of one change: the target is asked once.              |
 
 ### Classes
 
@@ -830,6 +831,15 @@ The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be c
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.diff.resolve_target(repo, repo_dir, , attended, check_kwargs)
+
+`(repo, repo_dir, public)` for the checks of one change: the target is asked once.
+
+Mirrors what [`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check) does per call (origin of `repo_dir` when no
+`repo`; a fresh GitHub lookup when unattended, the shared cache when attended), so
+that N chunks make one lookup, not N. A target that cannot be named stays as given
+(`public` None); an unknown visibility is public, as in [`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check).
 
 
 # _autosummary/pubcheck.hold.html.md
@@ -1411,18 +1421,16 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-06 05:08 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/440c8055838274b7988de46a0c51125610f709e5"><code>440c805</code></a> on branch <code>main</code>, for **pubcheck 0.0.10** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 14:56 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/32eceef3d8dc419380d4cf41fec2d0a55d24c624"><code>32eceef</code></a> on branch <code>main</code>, for **pubcheck 0.0.11** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.10) is behind the latest release on PyPI (0.0.11): `pip install pubcheck` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/440c8055838274b7988de46a0c51125610f709e5"><code>440c8055838274b7988de46a0c51125610f709e5</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/32eceef3d8dc419380d4cf41fec2d0a55d24c624"><code>32eceef3d8dc419380d4cf41fec2d0a55d24c624</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1433,9 +1441,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47611470252">47611470252</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47663694536">47663694536</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>440c8055838274b7988de46a0c51125610f709e5</code> (in the history of the built commit) |
+| Event commit | <code>32eceef3d8dc419380d4cf41fec2d0a55d24c624</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1460,13 +1468,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.11/">0.0.11</a>, newer than the documented version (0.0.10).
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.11/">0.0.11</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 440c8055838274b7988de46a0c51125610f709e5
+git checkout 32eceef3d8dc419380d4cf41fec2d0a55d24c624
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

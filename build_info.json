@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T05:08:33Z",
+  "built_at": "2026-12-06T14:56:41Z",
   "package": {
     "name": "pubcheck",
-    "version": "0.0.10",
+    "version": "0.0.11",
     "display_name": "pubcheck",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "440c8055838274b7988de46a0c51125610f709e5",
-    "short_commit": "440c805",
+    "commit": "32eceef3d8dc419380d4cf41fec2d0a55d24c624",
+    "short_commit": "32eceef",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/pubcheck",
-    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/440c8055838274b7988de46a0c51125610f709e5",
+    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/32eceef3d8dc419380d4cf41fec2d0a55d24c624",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/pubcheck",
-    "sha": "440c8055838274b7988de46a0c51125610f709e5",
+    "sha": "32eceef3d8dc419380d4cf41fec2d0a55d24c624",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47611470252",
-    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/47611470252",
+    "run_id": "47663694536",
+    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/47663694536",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,18 @@
   },
   "site": {
     "modules_documented": 10,
-    "objects_documented": 106
+    "objects_documented": 107
   },
   "pypi": {
     "checked": true,
     "latest": "0.0.11",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout 440c8055838274b7988de46a0c51125610f709e5\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout 32eceef3d8dc419380d4cf41fec2d0a55d24c624\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.10) is behind the latest release on PyPI (0.0.11): `pip install pubcheck` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

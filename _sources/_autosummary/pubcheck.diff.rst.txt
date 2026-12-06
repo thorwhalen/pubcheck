@@ -21,6 +21,7 @@ pubcheck.diff
       chunks
       exit_code
       format_finding
+      resolve_target
    
    .. rubric:: Classes
 
