@@ -108,11 +108,20 @@ def _parser() -> argparse.ArgumentParser:
         help="check what a change adds (the added lines of each file, plus a PR body)",
     )
     d.add_argument(
-        "base", nargs="?", default="origin/main", help="compare BASE...HEAD (default origin/main)"
+        "base",
+        nargs="?",
+        default="origin/main",
+        help="compare BASE...HEAD (default origin/main)",
     )
-    d.add_argument("--repo", help="OWNER/REPO the change goes to (default: origin of --repo-dir)")
-    d.add_argument("--repo-dir", help="the checkout to diff (default: the current directory)")
-    d.add_argument("--body", metavar="FILE", help="a file holding the PR body, checked too")
+    d.add_argument(
+        "--repo", help="OWNER/REPO the change goes to (default: origin of --repo-dir)"
+    )
+    d.add_argument(
+        "--repo-dir", help="the checkout to diff (default: the current directory)"
+    )
+    d.add_argument(
+        "--body", metavar="FILE", help="a file holding the PR body, checked too"
+    )
     d.add_argument(
         "--attended",
         action="store_true",
