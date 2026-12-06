@@ -141,14 +141,18 @@ def resolve_target(repo, repo_dir, *, attended, check_kwargs):
     """
     if check_kwargs.get("shared"):  # a known, non-public audience: nothing to ask
         return repo, None if repo else repo_dir, None
-    budget = Budget(settings({"budget_seconds": check_kwargs.get("budget")})["budget_seconds"])
+    budget = Budget(
+        settings({"budget_seconds": check_kwargs.get("budget")})["budget_seconds"]
+    )
     remote = None
     if not repo:
         repo, remote = origin(repo_dir or os.getcwd(), budget=budget)
     if not repo:
         return None, repo_dir or os.getcwd(), None
     if attended:
-        private = lookup_visibility(repo, cached_visibility(), budget=budget, remote=remote)
+        private = lookup_visibility(
+            repo, cached_visibility(), budget=budget, remote=remote
+        )
     else:
         private = gh_repo_view(repo, budget=budget)
     return repo, None, not private if isinstance(private, bool) else True
