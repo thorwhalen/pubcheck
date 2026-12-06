@@ -219,22 +219,41 @@ def settings(overrides: Mapping | None = None) -> dict:
 
     >>> settings({"hold_repo": "me/_desk"})["hold_repo"]
     'me/_desk'
+
+    ``config_status`` says whether the file was read (``"ok"``) or why not (``"absent"``,
+    ``"redirected-missing"`` when ``$PUBCHECK_CONFIG`` names a file that is not there,
+    ``"unreadable"``, ``"invalid"``): a setting that fails closed must not read a broken
+    file as an empty one. ``"absent"`` (no file anywhere, a user who never configured
+    pubcheck) is told apart from the others so a caller can choose.
     """
     out = dict(DFLT_SETTINGS)
-    path = Path(os.environ.get(CONFIG_ENV) or CONFIG_FILE).expanduser()
+    redirected = os.environ.get(CONFIG_ENV)
+    path = Path(redirected or CONFIG_FILE).expanduser()
+    status = "ok"
     if path.is_file():
         try:
             data = tomllib.loads(path.read_text())
-        except (OSError, ValueError):
-            data = {}
+        except OSError:
+            data, status = {}, "unreadable"
+        except ValueError:
+            data, status = {}, "invalid"
         out.update(data)  # unknown keys are kept: a detector may read its own settings
+    else:
+        status = "redirected-missing" if redirected else "absent"
+    out["config_status"] = status  # anything but "ok": what the file would say is unknown
     for key, var in SETTINGS_ENV.items():
         if os.environ.get(var):
             out[key] = os.environ[var]
     out.update({k: v for k, v in (overrides or {}).items() if v is not None})
     out["budget_seconds"] = float(out["budget_seconds"])
     out["private_patterns"] = tuple(out["private_patterns"] or ())
-    out["review_targets"] = tuple(out.get("review_targets") or ())
+    targets = out.get("review_targets") or ()
+    if not isinstance(targets, (list, tuple)) or not all(
+        isinstance(t, str) for t in targets
+    ):
+        out["config_status"] = "invalid"  # e.g. a string, which would split into letters
+        targets = ()
+    out["review_targets"] = tuple(targets)
     return out
 
 

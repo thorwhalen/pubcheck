@@ -127,6 +127,15 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="somebody reads the result (e.g. a hosted runner with no name registry): do not fail closed",
     )
+    for verb, what in (
+        (
+            "accept",
+            "approve, once, the held post with this key: sending the same post again passes",
+        ),
+        ("ignore", "drop the held post with this key: its desk item is closed"),
+    ):
+        v = sub.add_parser(verb, help=what)
+        v.add_argument("key", help="the key on the desk item (hold key)")
     w = sub.add_parser(
         "sweep",
         help="audit texts already published: gather an account's public texts, scan them",
@@ -167,6 +176,8 @@ def main(argv=None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "sweep":
         return _sweep(args)
+    if args.command in ("accept", "ignore"):
+        return _verb(args)
     if args.command == "diff":
         return _diff(args)
     try:
@@ -237,6 +248,34 @@ def _diff(args) -> int:
         print(format_finding(finding))
     print(f"pubcheck diff: {len(found)} not passing", file=sys.stderr)
     return exit_code(found)
+
+
+def _verb(args) -> int:
+    """``accept KEY`` approves a held post once; ``ignore KEY`` closes its desk item.
+
+    Exit 0 done, 1 no hold has that key (or the desk item could not be updated).
+    """
+    import re
+
+    from pubcheck.hold import approve, resolve_hold
+
+    if not re.fullmatch(r"[0-9a-f]{16}", args.key):
+        print(
+            json.dumps(
+                {"decision": args.command, "done": False, "reason": "not a hold key"}
+            )
+        )
+        return 1
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        reason = "the owner runs this in a terminal: an unattended caller cannot approve its own post"
+        print(json.dumps({"decision": args.command, "done": False, "reason": reason}))
+        return 1
+    if args.command == "accept":
+        done = approve(args.key)
+    else:
+        done = resolve_hold(args.key, "ignored").get("resolved", False)
+    print(json.dumps({"decision": args.command, "done": bool(done)}))
+    return 0 if done else 1
 
 
 def _sweep(args) -> int:
