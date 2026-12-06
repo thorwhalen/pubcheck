@@ -108,11 +108,11 @@ def test_text_is_chunked_and_each_chunk_checked(repo):
     assert all(len(text) <= 20 for text, _ in fake.calls)
 
 
-def test_python_decorator_lines_are_not_mentions(repo):
+def test_python_decorator_names_are_not_mentions(repo):
     commit(repo, {"m.py": "@property\ndef f(): ...\n"})
     fake = Fake()
     df.check_diff("main", repo_dir=repo, check=fake)
-    assert "@property" not in fake.calls[0][0]
+    assert fake.calls[0][0] == "\ndef f(): ..."
 
 
 def test_attended_flag_reaches_check(repo):
@@ -141,3 +141,36 @@ def test_cli_passes_a_clean_change(repo, capsys):
 def test_cli_unreadable_diff_is_unavailable(repo, capsys):
     assert main(["diff", "no-such-ref", "--repo-dir", str(repo)]) == 2
     assert "unavailable" in capsys.readouterr().out
+
+
+def test_decorator_line_is_checked_after_its_name_is_dropped(repo, capsys):
+    commit(repo, {"m.py": f'@retry(token="{TOKEN}")\ndef f(): ...\n'})
+    assert main(["diff", "main", "--repo-dir", str(repo), "--attended"]) == 1
+    assert capsys.readouterr().out.strip() == "m.py: flag credential"
+
+
+def test_file_name_is_a_literal_not_a_pattern(repo):
+    commit(repo, {"a[1].txt": "one\n", "a1.txt": "two\n"})
+    assert df.added_lines("main", repo_dir=repo) == {
+        "a[1].txt": ["one"],
+        "a1.txt": ["two"],
+    }
+
+
+def test_a_file_that_adds_no_lines_still_has_its_name_checked(repo):
+    commit(repo, {"empty-name.md": ""})
+    fake = Fake()
+    df.check_diff("main", repo_dir=repo, check=fake)
+    assert [kw["more"] for _, kw in fake.calls] == [["empty-name.md"]]
+
+
+def test_categories_merge_across_chunks_into_one_line(repo):
+    commit(repo, {"big.txt": "BAD\nfine\nBAD\n"})
+    found = df.check_diff("main", repo_dir=repo, check=Fake(), chunk_size=4)
+    assert len(found) == 1 and found[0].where == "big.txt"
+
+
+def test_reserved_keywords_are_refused(repo):
+    commit(repo, {"ok.txt": "fine\n"})
+    with pytest.raises(TypeError):
+        df.check_diff("main", repo_dir=repo, check=Fake(), public=True)

@@ -54,7 +54,7 @@ public-text-guard diff origin/main --repo octo/app --body pr-body.md
 # bad.txt: flag credential        exit 1 on a flag, 2 when something could not be checked, 0 otherwise
 ```
 
-It checks unattended (fails closed) unless `--attended` says somebody reads the result, which is right on a hosted runner: it has no name registry, so the generic detectors run and a local run covers names. In Python: `pubcheck.diff.check_diff(base, repo=..., body=..., attended=...)` returns the findings.
+It checks unattended (fails closed) unless `--attended` says somebody reads the result, which is right on a hosted runner: it has no name registry, so the generic detectors run and a local run covers names. `BASE...HEAD` needs history: in CI check out with `fetch-depth: 0`, and name `BASE` when the default branch is not `main`. In Python: `pubcheck.diff.check_diff(base, repo=..., body=..., attended=...)` returns the findings.
 
 ## Held posts become desk items
 

@@ -13,6 +13,8 @@ naming where and which categories, never the text itself.
 
 from __future__ import annotations
 
+import os
+import re
 import subprocess
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
@@ -25,6 +27,7 @@ BODY = "(PR body)"
 #: Characters per check; below ``MAX_TEXT`` (longer texts are held unchecked) with room for ``more``.
 CHUNK = MAX_TEXT - 10_000
 #: Stands for a binary file's content: it cannot be read, so it does not pass.
+_DECORATOR = re.compile(r"^\s*@[\w.]+")
 BINARY = "\0binary"
 
 
@@ -35,6 +38,7 @@ class DiffFinding:
     where: str
     decision: str
     categories: list[str] = field(default_factory=list)
+    reason: str | None = None
 
     @property
     def exit_code(self) -> int:
@@ -48,9 +52,10 @@ def format_finding(finding: DiffFinding) -> str:
     >>> format_finding(DiffFinding("(PR body)", "unavailable"))
     '(PR body): unavailable'
     """
-    return f"{finding.where}: " + " ".join(
-        [finding.decision, ", ".join(finding.categories)]
-    ).strip()
+    detail = ", ".join(finding.categories)
+    if not detail and finding.reason:
+        detail = f"({finding.reason})"
+    return f"{finding.where}: " + " ".join([finding.decision, detail]).strip()
 
 
 def _git(repo_dir, *args: str) -> str:
@@ -58,40 +63,53 @@ def _git(repo_dir, *args: str) -> str:
         ["git", "-c", "core.quotepath=off", *args],
         capture_output=True,
         text=True,
+        errors="replace",
         check=True,
         cwd=repo_dir,
+        env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"},  # a file name is not a pattern
     )
     return done.stdout
 
 
 def added_lines(base: str = "origin/main", *, repo_dir=None, head: str = "HEAD"):
-    """The lines a diff from ``base`` adds, by file (added and modified files; renames count as adds).
+    """The lines a diff from ``base`` adds, by file (everything but deletions; renames count as adds).
 
-    Each file is diffed on its own and only lines inside hunks are taken, so no added line
-    can pass for a file header. A binary file maps to ``[BINARY]``.
+    Each file is diffed on its own, by its literal name, and only lines inside hunks are
+    taken, so no added line can pass for a file header. A binary file maps to ``[BINARY]``;
+    a file that adds no lines (empty, mode-only) maps to ``[]``: its name is still checked.
 
     >>> added_lines.__name__
     'added_lines'
     """
     rng = f"{base}...{head}"
     names = _git(
-        repo_dir, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=AM", rng
+        repo_dir, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=d", rng
     ).split("\0")
     added: dict[str, list[str]] = {}
     for path in filter(None, names):
         diff = _git(
-            repo_dir, "diff", "--unified=0", "--no-color", "--no-renames", rng, "--", path
+            repo_dir,
+            "diff",
+            "--unified=0",
+            "--no-color",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+            rng,
+            "--",
+            path,
         )
         lines, in_hunk = [], False
         for line in diff.splitlines():
-            if line.startswith("@@"):
+            if line.startswith("diff --git "):
+                in_hunk = False
+            elif line.startswith("@@"):
                 in_hunk = True
             elif in_hunk and line.startswith("+"):
                 lines.append(line[1:])
             elif not in_hunk and line.startswith("Binary files "):
                 lines = [BINARY]
-        if lines:
-            added[path] = lines
+        added[path] = lines  # a file with no added lines is still a published name
     return added
 
 
@@ -129,30 +147,43 @@ def check_texts(
     runs unattended and fails closed. ``check`` is the check function (default
     :func:`pubcheck.check`); ``check_kwargs`` go to it (``surface=``, ``budget=``…).
     """
+    if bad := set(check_kwargs) & {"more", "public", "unattended", "repo", "repo_dir"}:
+        raise TypeError(f"set by check_texts, not passable: {sorted(bad)}")
     if check is None:
         from pubcheck import check
     out = []
     for where, lines in sorted(texts.items()):
         if lines == [BINARY]:
-            out.append(DiffFinding(where, "unavailable", ["binary, not scanned"]))
+            out.append(
+                DiffFinding(where, "unavailable", reason="binary file, not scanned")
+            )
             continue
-        if where.endswith(".py"):  # a decorator line is not a mention of anyone
-            lines = [line for line in lines if not line.lstrip().startswith("@")]
-        for text in chunks(lines, size=chunk_size):
+        # a decorator is not a mention of anyone: drop the name, check the rest of the line
+        lines = (
+            [_DECORATOR.sub("", line) for line in lines]
+            if where.endswith(".py")
+            else lines
+        )
+        worst, categories, reason = None, set(), None
+        for text in chunks(lines, size=chunk_size) if lines else [""]:
             kwargs = {"surface": "diff", "log": False, **check_kwargs}
-            if repo is None:
-                kwargs["repo_dir"] = repo_dir
             verdict = check(
                 text,
                 repo=repo,
+                repo_dir=None if repo else (repo_dir or os.getcwd()),
                 more=[where],
                 unattended=not attended,
-                public=True if repo is None and repo_dir is None else None,
                 **kwargs,
             )
             if verdict.exit_code:
-                out.append(DiffFinding(where, verdict.decision, verdict.categories))
-                break  # one line per text: the rest of a flagged file adds nothing
+                categories.update(verdict.categories)
+                if worst is None or verdict.exit_code > worst.exit_code:
+                    worst = verdict
+                reason = reason or getattr(verdict, "reason", None)
+        if worst is not None:
+            out.append(
+                DiffFinding(where, worst.decision, sorted(categories), reason=reason)
+            )
     return out
 
 
