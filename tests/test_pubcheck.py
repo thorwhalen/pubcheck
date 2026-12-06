@@ -1007,7 +1007,7 @@ def test_before_send_holds_every_post_to_a_review_target(env, monkeypatch):
 # ---- review targets fail closed, unshared holds, accept ----
 
 
-def _fake_gh_unshared(env, *, outside="0", teams="0", private="true"):
+def _fake_gh_unshared(env, *, collaborators="octo", teams="0", private="true"):
     """A ``gh`` that also answers the collaborator and team counts, and ``issue view/edit/close``."""
     log = env.root / "gh.log"
     script = env.bin / "gh"
@@ -1021,7 +1021,7 @@ case "$1 $2" in
   "issue create") cat >> {log}; echo https://github.com/octo/_desk/issues/99 ;;
 esac
 case "$1" in
-  api) case "$2" in *collaborators*) echo {outside} ;; *teams*) echo {teams} ;; esac ;;
+  api) case "$*" in *collaborators*) echo "{collaborators}" ;; *teams*) echo {teams} ;; esac ;;
 esac
 """)
     script.chmod(0o755)
@@ -1041,30 +1041,88 @@ def test_settings_say_why_the_config_was_not_read(env, monkeypatch):
 
 
 def test_file_hold_copies_text_only_to_an_unshared_hold_repo(env):
-    for outside, teams, copied in [
-        ("0", "0", True),
-        ("2", "0", False),
-        ("0", "1", False),
-    ]:
-        log = _fake_gh_unshared(env, outside=outside, teams=teams)
-        text = f"Ada Quill asked {outside}{teams}"
+    cases = [
+        ("octo", "0", True),
+        ("octo bob", "0", False),
+        ("octo", "1", False),
+        ("", "0", True),
+    ]
+    for n, (collaborators, teams, copied) in enumerate(cases):
+        log = _fake_gh_unshared(env, collaborators=collaborators, teams=teams)
+        log.write_text("")  # one log per case
+        text = f"Ada Quill asked {n}"
         v = check(text, repo=PUBLIC, unattended=True)
         res = file_hold(
             v,
             target="github:octo/app#1",
             text=text,
+            title="A title",
             config={"hold_repo": "octo/_desk"},
             unshared=True,
         )
         calls = log.read_text()
         assert res["filed"] and bool(res.get("local_only")) is not copied
-        assert (text in calls) is copied
-        assert "not copied" in calls or copied
-    log = _fake_gh_unshared(env, outside="")  # an answer that could not be had is shared
+        assert (text in calls) is copied and ("A title" in calls) is copied
+        assert ("not copied" in calls) is not copied
+    # an answer that could not be had is shared
+    (env.bin / "gh").write_text(
+        '#!/bin/sh\ncase "$1" in api) exit 1;; repo) echo true;; issue) case "$2" in create) cat >/dev/null; echo https://x/1;; esac;; esac\n'
+    )
     v = check("x y z", repo=PUBLIC, unattended=True)
     assert file_hold(
         v, target="t", text="x y z", config={"hold_repo": "octo/_desk"}, unshared=True
     )["local_only"]
+
+
+def test_repeat_local_only_hold_keeps_the_desk_item_url(env):
+    from pubcheck.hold import _ledger_read, hold_key
+
+    _fake_gh_unshared(env, collaborators="octo bob")
+    v = check("Fixed the parser.", repo=PUBLIC, unattended=True)
+    kw = dict(
+        target="github:octo/app#1",
+        text="Fixed the parser.",
+        unshared=True,
+        config={"hold_repo": "octo/_desk"},
+    )
+    first = file_hold(v, **kw)
+    again = file_hold(v, **kw)
+    assert again["url"] == first["url"] and again.get("existing")
+    assert _ledger_read(hold_key(v, kw["target"]))["url"] == first["url"]
+
+
+def test_ignore_closes_the_item_and_forgets_text_and_approval(env):
+    from pubcheck.hold import (
+        _ledger_read,
+        approve,
+        consume_approval,
+        hold_key,
+        resolve_hold,
+    )
+
+    log = _fake_gh_unshared(env, collaborators="octo bob")
+    v = check("Fixed the parser.", repo=PUBLIC, unattended=True)
+    target = "github:octo/app#1"
+    file_hold(
+        v,
+        target=target,
+        text="Fixed the parser.",
+        unshared=True,
+        config={"hold_repo": "octo/_desk"},
+    )
+    key = hold_key(v, target)
+    assert approve(key)
+    assert resolve_hold(key, "ignored")["resolved"]
+    assert "issue close" in log.read_text() and "issue edit" in log.read_text()
+    assert "text" not in _ledger_read(key) and not consume_approval(key)
+
+
+def test_accept_and_ignore_refuse_an_unattended_caller_and_bad_keys(env, capsys):
+    from pubcheck.__main__ import main
+
+    assert main(["accept", "../x"]) == 1  # not a key
+    assert main(["accept", "0123456789abcdef"]) == 1  # no TTY under pytest
+    assert "terminal" in capsys.readouterr().out
 
 
 def test_hold_body_fences_what_is_published_with_it():

@@ -29,15 +29,17 @@ whose issues are a channel to the client) has every write held for the owner, wh
 its audience and whatever the check found, so nothing an agent drafted reaches that
 reader before the owner did.
 
-The setting fails closed: when the config file is missing, unreadable, invalid or
+The setting fails closed: when the config file is unreadable, invalid or
 redirected to a file that is not there, the review targets are unknown, so **every** write
-is held (unless the caller passed ``review_targets`` itself). The text of a review
+is held (no file at all, where nobody configured pubcheck, is an empty setting). The text of a review
 target's hold is copied into the hold repo only when that repo has no outside
 collaborators and no teams; otherwise the desk item names only the target and the key and
 the text stays in the local store. The hold is logged as an ``owner-review`` event. To
 publish a held post as it is, ``public-text-guard accept KEY`` (the key is on the desk
-item), then send the same post again: the approval is bound to the target and the exact
-text, used once, and a reworded post is held again.
+item) **in a terminal** (it refuses without a TTY, so the agent whose post was held cannot
+approve it), then send the same post again: the approval is bound to the target and the
+exact text, used once, and a reworded post is held again. A process of the owner's own
+user with a pseudo-terminal could still run it; a signed approval would close that.
 
 Not covered: the contents of attached files (the check reads prose, not files).
 """
@@ -192,8 +194,9 @@ def make_before_send(
     ):
         target = str(getattr(ref, "encoded", None) or ref)
         conf = _settings(config)
-        known = (config or {}).get("review_targets") is not None
-        unknown = conf["config_status"] != "ok" and not known
+        # an absent file is a user who never configured pubcheck; a broken or redirected
+        # one is not an empty setting: what it would say is unknown, so everything is held
+        unknown = conf["config_status"] not in ("ok", "absent")
         review = "" if unknown else review_target(target, conf["review_targets"])
         shared = not _is_public(audience) and (_is_shared(audience) or bool(review))
         if not unknown and not _is_public(audience) and not shared:
@@ -211,6 +214,15 @@ def make_before_send(
                 reason=f"the config file is {conf['config_status']}, so the review targets are unknown",
                 text_hash=text_hash(*(t for t in (title, text, *more) if t)),
             )
+            if not dry_run:
+                log_event(
+                    writer=WRITER,
+                    surface=f"correspond {operation}",
+                    repo=verdict.repo,
+                    decision="unavailable",
+                    reason=verdict.reason,
+                    text_hash=verdict.text_hash,
+                )
         else:
             verdict = check(
                 text,

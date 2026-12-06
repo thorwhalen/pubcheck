@@ -255,8 +255,21 @@ def _verb(args) -> int:
 
     Exit 0 done, 1 no hold has that key (or the desk item could not be updated).
     """
+    import re
+
     from pubcheck.hold import approve, resolve_hold
 
+    if not re.fullmatch(r"[0-9a-f]{16}", args.key):
+        print(
+            json.dumps(
+                {"decision": args.command, "done": False, "reason": "not a hold key"}
+            )
+        )
+        return 1
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        reason = "the owner runs this in a terminal: an unattended caller cannot approve its own post"
+        print(json.dumps({"decision": args.command, "done": False, "reason": reason}))
+        return 1
     if args.command == "accept":
         done = approve(args.key)
     else:

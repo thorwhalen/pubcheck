@@ -112,6 +112,7 @@ def hold_body(
     title: str | None,
     more: Sequence[str] = (),
     local_only: bool = False,
+    accept: bool = False,
 ) -> str:
     """The desk item's body: why it was held, what would have been published, and the key.
 
@@ -151,10 +152,19 @@ def hold_body(
             "**Why:**",
             *why,
             "",
-            "**Accept** (`public-text-guard accept "
-            f"{hold_key(verdict, target)}`, then send the same post again), **edit** (reword, "
-            "then send again) or **ignore** (`public-text-guard ignore "
-            f"{hold_key(verdict, target)}`).",
+            *(
+                [
+                    "**Accept** (`public-text-guard accept "
+                    f"{hold_key(verdict, target)}` in a terminal, then send the same post "
+                    "again), **edit** (reword, then send again) or **ignore** "
+                    f"(`public-text-guard ignore {hold_key(verdict, target)}`)."
+                ]
+                if accept
+                else [
+                    "**Accept** (publish as is, after reading it), **edit** (reword, then "
+                    "send again) or **ignore** (close this issue)."
+                ]
+            ),
             "",
             f"**Title:** {title or '(none)'}",
             "",
@@ -203,15 +213,28 @@ def _existing(repo: str, key: str, budget: Budget):
 
 
 def _unshared(repo: str, budget: Budget) -> bool:
-    """Whether nobody but the owner can read ``repo``: no outside collaborators, no teams.
+    """Whether nobody but the owner can read ``repo``: the only collaborator is its owner
+    (an organisation's members all show, so its repos are shared), and it has no teams.
 
     An answer that could not be had is "shared": fail closed.
     """
-    for what in ("collaborators?affiliation=outside", "teams"):
-        r = budget.run(["gh", "api", f"repos/{repo}/{what}", "-q", "length"], cap=8)
-        if r is None or r.returncode != 0 or r.stdout.strip() != "0":
-            return False
-    return True
+    r = budget.run(
+        [
+            "gh",
+            "api",
+            "--paginate",
+            f"repos/{repo}/collaborators?affiliation=all",
+            "-q",
+            ".[].login",
+        ],
+        cap=8,
+    )
+    if r is None or r.returncode != 0:
+        return False
+    if {x.lower() for x in r.stdout.split()} - {repo.split("/")[0].lower()}:
+        return False
+    r = budget.run(["gh", "api", f"repos/{repo}/teams", "-q", "length"], cap=8)
+    return r is not None and r.returncode == 0 and r.stdout.strip() == "0"
 
 
 def file_hold(
@@ -253,11 +276,13 @@ def file_hold(
         if local_only:
             _ledger_write(
                 key,
-                target=target,
-                title=title,
-                text=text,
-                more=list(more),
-                local_text=True,
+                **{
+                    **_ledger_read(key),
+                    "target": target,
+                    "title": title,
+                    "text": text,
+                    "more": list(more),
+                },
             )
         url = _existing(repo, key, budget)
         if url:
@@ -269,6 +294,7 @@ def file_hold(
             title=title,
             more=more,
             local_only=local_only,
+            accept=unshared,
         )
         argv = [
             "gh",
@@ -317,6 +343,20 @@ def approve(key: str, *, now: float | None = None) -> bool:
     return True
 
 
+def _forget(key: str, *, approval: bool) -> None:
+    """Drop the held text from the local store (what stays: target and desk item), and
+    with ``approval`` a pending approval."""
+    record = _ledger_read(key)
+    if record:
+        keep = {k: v for k, v in record.items() if k in ("target", "url", "repo")}
+        _ledger_write(key, **keep)
+    if approval:
+        try:
+            _state("approvals", key).unlink()
+        except OSError:
+            pass
+
+
 def consume_approval(key: str, *, now: float | None = None) -> bool:
     """Whether ``key`` was approved (and not expired); the approval is used up either way."""
     path = _state("approvals", key)
@@ -347,10 +387,10 @@ def resolve_hold(key: str, outcome: str, *, budget: Budget | None = None) -> dic
         edit = budget.run(
             ["gh", "issue", "edit", url, "--body-file", "-"], cap=15, stdin=body
         )
-        if outcome == "ignored":
-            budget.run(["gh", "issue", "close", url], cap=15)
+        budget.run(["gh", "issue", "close", url], cap=15)
         ok = edit is not None and edit.returncode == 0
+        _forget(key, approval=outcome == "ignored")
     except Exception as error:
         return {"resolved": False, "reason": f"({type(error).__name__})"}
-    log_event(writer="pubcheck", event="hold_resolved", decision=outcome, text_hash=key)
+    log_event(writer="pubcheck", event="hold_resolved", decision=outcome, hold_key=key)
     return {"resolved": ok}
