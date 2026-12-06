@@ -1,4 +1,4 @@
-> built 2026-12-04 19:41 UTC from fae7dff (main) · pubcheck 0.0.8. Details: build_info.json
+> built 2026-12-06 05:00 UTC from 075e8c8 (main) · pubcheck 0.0.9. Details: build_info.json
 
 # index.html.md
 
@@ -50,6 +50,17 @@ public-text-guard sweep --owner octo --since 2026-11-21 --until 2026-11-25 --aut
 ```
 
 It gathers every issue and PR the owners’ accounts created or updated in the window (`gh search`, split by day and throttled, one GraphQL query per item for the body, comments, reviews, review comments and PR commit messages), keeps the author’s texts created in the window in public repos, and scans each with `check`. Every response is cached under `--out/cache`, so a run stopped by a rate limit resumes. `hits.jsonl` holds categories, credential rule names, the URL and a hash of the text, never the text or a matched term. It also flags any user’s home path (`/Users/<anyone>`, `/home/<anyone>`, `/root/...`), and hides commit SHAs and `pass: tests`-style prose from the credential shape. It needs the `gh` CLI, logged in. Rewording flagged texts in place is not part of it: a real credential is a rotation, never an edit. `--out` holds copies of public texts; keep it out of version control.
+
+## Diff: check what a pull request adds
+
+A pull request is a set of files, and what it adds is what needs checking. `diff` takes the lines a change adds to each file (and, with `--body`, the PR body), checks each as one text for the target repository, and prints one `path: decision categories` line per text that does not pass, never the text itself.
+
+```bash
+public-text-guard diff origin/main --repo octo/app --body pr-body.md
+# bad.txt: flag credential        exit 1 on a flag, 2 when something could not be checked, 0 otherwise
+```
+
+It checks unattended (fails closed) unless `--attended` says somebody reads the result, which is right on a hosted runner: it has no name registry, so the generic detectors run and a local run covers names. `BASE...HEAD` needs history: in CI check out with `fetch-depth: 0`, and name `BASE` when the default branch is not `main`. In Python: `pubcheck.diff.check_diff(base, repo=..., body=..., attended=...)` returns the findings.
 
 ## Held posts become desk items
 
@@ -672,6 +683,137 @@ an **unattended** one raises [`ScannerUnavailable`](_autosummary/pubcheck.detect
 Claude session links (not on commits, whose session links a commit hook strips).
 
 
+# _autosummary/pubcheck.diff.html.md
+
+# pubcheck.diff
+
+Check what a change adds: the added lines of each file, plus a PR body, one text at a time.
+
+A pull request to a public repository is a set of files, and what it adds is what needs
+checking. [`added_lines()`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.added_lines) reads the lines a diff adds, by file; [`check_diff()`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_diff)
+passes each file’s added lines (cut into chunks the check accepts) and the body through
+[`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check), and returns one [`DiffFinding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.DiffFinding) per text that does not pass,
+naming where and which categories, never the text itself.
+
+```pycon
+>>> from pubcheck.diff import format_finding, DiffFinding
+>>> format_finding(DiffFinding("a.py", "flag", ["credential"]))
+'a.py: flag credential'
+```
+
+### Module Attributes
+
+| [`BODY`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.BODY)   | The place name of the PR body among the checked texts.                                         |
+|---------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`CHUNK`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.CHUNK)  | Characters per check; below `MAX_TEXT` (longer texts are held unchecked) with room for `more`. |
+
+### Functions
+
+| [`added_lines`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.added_lines)([base, repo_dir, head])           | The lines a diff from `base` adds, by file (everything but deletions; renames count as adds).   |
+|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| [`check_diff`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_diff)([base, repo, repo_dir, body, ...]) | What a change adds, checked for publication to `repo`: the findings (empty: all pass).          |
+| [`check_texts`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_texts)(texts, \*[, repo, repo_dir, ...]) | Check each text of `texts` (lines by place) and return the findings, in place order.            |
+| [`chunks`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.chunks)(lines, \*[, size])                     | `lines` joined into texts of at most about `size` characters, never splitting a line.           |
+| [`exit_code`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.exit_code)(findings)                           | The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be checked.         |
+| [`format_finding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.format_finding)(finding)                       | `path: decision categories`: the line a caller prints for one finding.                          |
+
+### Classes
+
+| [`DiffFinding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.DiffFinding)(where, decision[, categories, ...])   | One text of a change that did not pass: where, the decision and the categories.   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### pubcheck.diff.BODY *= '(PR body)'*
+
+The place name of the PR body among the checked texts.
+
+### pubcheck.diff.CHUNK *= 60000*
+
+Characters per check; below `MAX_TEXT` (longer texts are held unchecked) with room for `more`.
+
+### *class* pubcheck.diff.DiffFinding(where, decision, categories=list(), reason=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One text of a change that did not pass: where, the decision and the categories.
+
+#### *property* exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+1 for a flag, 2 for anything that could not be checked.
+
+### pubcheck.diff.added_lines(base='origin/main', , repo_dir=None, head='HEAD')
+
+The lines a diff from `base` adds, by file (everything but deletions; renames count as adds).
+
+Each file is diffed on its own, by its literal name, and only lines inside hunks are
+taken, so no added line can pass for a file header. A binary file maps to `[BINARY]`;
+a file that adds no lines (empty, mode-only) maps to `[]`: its name is still checked.
+
+```pycon
+>>> added_lines.__name__
+'added_lines'
+```
+
+### pubcheck.diff.check_diff(base='origin/main', , repo=None, repo_dir=None, body=None, attended=False, head='HEAD', \*\*check_kwargs)
+
+What a change adds, checked for publication to `repo`: the findings (empty: all pass).
+
+`base` is what the change is compared with (`base...head`, run in `repo_dir`,
+default the current directory). `body` is a file holding the PR body, checked as one
+more text. With neither `repo` nor a `repo_dir` origin that names one, the target
+is presumed public. `attended` and the rest are as in [`check_texts()`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.check_texts).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.DiffFinding)]
+
+### pubcheck.diff.check_texts(texts, , repo=None, repo_dir=None, attended=False, check=None, chunk_size=60000, \*\*check_kwargs)
+
+Check each text of `texts` (lines by place) and return the findings, in place order.
+
+`attended` says somebody reads the result (a hosted runner has no name registry, so
+the generic detectors run and a missing registry does not hold): otherwise the check
+runs unattended and fails closed. `check` is the check function (default
+[`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check)); `check_kwargs` go to it (`surface=`, `budget=`…).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.DiffFinding)]
+
+### pubcheck.diff.chunks(lines, , size=60000)
+
+`lines` joined into texts of at most about `size` characters, never splitting a line.
+
+```pycon
+>>> list(chunks(["ab", "cd", "ef"], size=5))
+['ab\ncd', 'ef']
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### pubcheck.diff.exit_code(findings)
+
+The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be checked.
+
+```pycon
+>>> exit_code([]), exit_code([DiffFinding("a", "flag")])
+(0, 1)
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### pubcheck.diff.format_finding(finding)
+
+`path: decision categories`: the line a caller prints for one finding.
+
+```pycon
+>>> format_finding(DiffFinding("(PR body)", "unavailable"))
+'(PR body): unavailable'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # _autosummary/pubcheck.hold.html.md
 
 # pubcheck.hold
@@ -787,10 +929,11 @@ command line (exit 0 pass, 1 flag, 2 unavailable), and
 
 ### Functions
 
-| [`check`](_autosummary/pubcheck.html.md#pubcheck.check)(text, \*[, repo, title, more, ...])          | Check `text` (and `title`) for publication to `repo`; never raises.                 |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`file_hold`](_autosummary/pubcheck.html.md#pubcheck.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. |
-| [`findings`](_autosummary/pubcheck.html.md#pubcheck.findings)(texts, ctx, \*[, detectors])              | `[(category, term)]`, each once, found by `detectors` in any of `texts`.            |
+| [`check`](_autosummary/pubcheck.html.md#pubcheck.check)(text, \*[, repo, title, more, ...])          | Check `text` (and `title`) for publication to `repo`; never raises.                    |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`check_diff`](_autosummary/pubcheck.html.md#pubcheck.check_diff)([base, repo, repo_dir, body, ...])      | What a change adds, checked for publication to `repo`: the findings (empty: all pass). |
+| [`file_hold`](_autosummary/pubcheck.html.md#pubcheck.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.    |
+| [`findings`](_autosummary/pubcheck.html.md#pubcheck.findings)(texts, ctx, \*[, detectors])              | `[(category, term)]`, each once, found by `detectors` in any of `texts`.               |
 
 ### Classes
 
@@ -849,6 +992,18 @@ than `MAX_TEXT` as unavailable.
 * **Return type:**
   [`Verdict`](_autosummary/pubcheck.core.html.md#pubcheck.core.Verdict)
 
+### pubcheck.check_diff(base='origin/main', , repo=None, repo_dir=None, body=None, attended=False, head='HEAD', \*\*check_kwargs)
+
+What a change adds, checked for publication to `repo`: the findings (empty: all pass).
+
+`base` is what the change is compared with (`base...head`, run in `repo_dir`,
+default the current directory). `body` is a file holding the PR body, checked as one
+more text. With neither `repo` nor a `repo_dir` origin that names one, the target
+is presumed public. `attended` and the rest are as in `check_texts()`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.DiffFinding)]
+
 ### pubcheck.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None)
 
 File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. Never raises.
@@ -870,6 +1025,7 @@ File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?
 | [`core`](_autosummary/pubcheck.core.html.md#module-pubcheck.core)             | The check: is this text fit for the repo it is about to be published to?                               |
 | [`correspond`](_autosummary/pubcheck.correspond.html.md#module-pubcheck.correspond) | correspond's `before_send` check: the publication check for every write correspond makes.              |
 | [`detectors`](_autosummary/pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
+| [`diff`](_autosummary/pubcheck.diff.html.md#module-pubcheck.diff)             | Check what a change adds: the added lines of each file, plus a PR body, one text at a time.            |
 | [`hold`](_autosummary/pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
 | [`rewrite`](_autosummary/pubcheck.rewrite.html.md#module-pubcheck.rewrite)       | Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.          |
 | [`sources`](_autosummary/pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
@@ -1182,16 +1338,18 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-04 19:41 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/fae7dff54783ee002e9401d6a35d27bb1ee51938"><code>fae7dff</code></a> on branch <code>main</code>, for **pubcheck 0.0.8** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 05:00 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/075e8c8ba2d2e4684e88eb6811dda2196f0dae0d"><code>075e8c8</code></a> on branch <code>main</code>, for **pubcheck 0.0.9** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.9) is behind the latest release on PyPI (0.0.10): `pip install pubcheck` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/fae7dff54783ee002e9401d6a35d27bb1ee51938"><code>fae7dff54783ee002e9401d6a35d27bb1ee51938</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/075e8c8ba2d2e4684e88eb6811dda2196f0dae0d"><code>075e8c8ba2d2e4684e88eb6811dda2196f0dae0d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1202,9 +1360,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47410714417">47410714417</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47610828441">47610828441</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>fae7dff54783ee002e9401d6a35d27bb1ee51938</code> (in the history of the built commit) |
+| Event commit | <code>075e8c8ba2d2e4684e88eb6811dda2196f0dae0d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1229,13 +1387,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.8/">0.0.8</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.10/">0.0.10</a>, newer than the documented version (0.0.9).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout fae7dff54783ee002e9401d6a35d27bb1ee51938
+git checkout 075e8c8ba2d2e4684e88eb6811dda2196f0dae0d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

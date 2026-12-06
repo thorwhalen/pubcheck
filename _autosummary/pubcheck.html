@@ -70,6 +70,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.core.html">pubcheck.core</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.correspond.html">pubcheck.correspond</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.detectors.html">pubcheck.detectors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.diff.html">pubcheck.diff</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.hold.html">pubcheck.hold</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.rewrite.html">pubcheck.rewrite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sources.html">pubcheck.sources</a></li>
@@ -99,6 +100,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><a class="reference internal" href="#pubcheck.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.check_diff"><code class="docutils literal notranslate"><span class="pre">check_diff()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.file_hold"><code class="docutils literal notranslate"><span class="pre">file_hold()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.findings"><code class="docutils literal notranslate"><span class="pre">findings()</span></code></a></li>
 </ul>
@@ -149,10 +151,13 @@ command line (exit 0 pass, 1 flag, 2 unavailable), and
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.check" title="pubcheck.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(text, *[, repo, title, more, ...])</p></td>
 <td><p>Check <code class="docutils literal notranslate"><span class="pre">text</span></code> (and <code class="docutils literal notranslate"><span class="pre">title</span></code>) for publication to <code class="docutils literal notranslate"><span class="pre">repo</span></code>; never raises.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.file_hold" title="pubcheck.file_hold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_hold</span></code></a>(verdict, *, target, text[, title, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.check_diff" title="pubcheck.check_diff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_diff</span></code></a>([base, repo, repo_dir, body, ...])</p></td>
+<td><p>What a change adds, checked for publication to <code class="docutils literal notranslate"><span class="pre">repo</span></code>: the findings (empty: all pass).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.file_hold" title="pubcheck.file_hold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_hold</span></code></a>(verdict, *, target, text[, title, ...])</p></td>
 <td><p>File (or find) the desk item for a held post; <code class="docutils literal notranslate"><span class="pre">{&quot;filed&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;url&quot;?,</span> <span class="pre">&quot;reason&quot;?}</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.findings" title="pubcheck.findings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">findings</span></code></a>(texts, ctx, *[, detectors])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.findings" title="pubcheck.findings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">findings</span></code></a>(texts, ctx, *[, detectors])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[(category,</span> <span class="pre">term)]</span></code>, each once, found by <code class="docutils literal notranslate"><span class="pre">detectors</span></code> in any of <code class="docutils literal notranslate"><span class="pre">texts</span></code>.</p></td>
 </tr>
 </tbody>
@@ -240,6 +245,21 @@ than <code class="docutils literal notranslate"><span class="pre">MAX_TEXT</span
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.check_diff">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.</span></span><span class="sig-name descname"><span class="pre">check_diff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'origin/main'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attended</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'HEAD'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">check_kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/diff.html#check_diff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.check_diff" title="Link to this definition">#</a></dt>
+<dd><p>What a change adds, checked for publication to <code class="docutils literal notranslate"><span class="pre">repo</span></code>: the findings (empty: all pass).</p>
+<p><code class="docutils literal notranslate"><span class="pre">base</span></code> is what the change is compared with (<code class="docutils literal notranslate"><span class="pre">base...head</span></code>, run in <code class="docutils literal notranslate"><span class="pre">repo_dir</span></code>,
+default the current directory). <code class="docutils literal notranslate"><span class="pre">body</span></code> is a file holding the PR body, checked as one
+more text. With neither <code class="docutils literal notranslate"><span class="pre">repo</span></code> nor a <code class="docutils literal notranslate"><span class="pre">repo_dir</span></code> origin that names one, the target
+is presumed public. <code class="docutils literal notranslate"><span class="pre">attended</span></code> and the rest are as in <code class="xref py py-func docutils literal notranslate"><span class="pre">check_texts()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="pubcheck.diff.html#pubcheck.diff.DiffFinding" title="pubcheck.diff.DiffFinding"><code class="xref py py-class docutils literal notranslate"><span class="pre">DiffFinding</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.file_hold">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.</span></span><span class="sig-name descname"><span class="pre">file_hold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#file_hold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.file_hold" title="Link to this definition">#</a></dt>
 <dd><p>File (or find) the desk item for a held post; <code class="docutils literal notranslate"><span class="pre">{&quot;filed&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;url&quot;?,</span> <span class="pre">&quot;reason&quot;?}</span></code>. Never raises.</p>
@@ -277,16 +297,19 @@ than <code class="docutils literal notranslate"><span class="pre">MAX_TEXT</span
 <tr class="row-even"><td><p><a class="reference internal" href="pubcheck.detectors.html#module-pubcheck.detectors" title="pubcheck.detectors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detectors</span></code></a></p></td>
 <td><p>The detectors: what in a text a public reader may not see.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pubcheck.hold.html#module-pubcheck.hold" title="pubcheck.hold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hold</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pubcheck.diff.html#module-pubcheck.diff" title="pubcheck.diff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">diff</span></code></a></p></td>
+<td><p>Check what a change adds: the added lines of each file, plus a PR body, one text at a time.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="pubcheck.hold.html#module-pubcheck.hold" title="pubcheck.hold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hold</span></code></a></p></td>
 <td><p>A held post becomes a desk item: an issue in a private repo, labelled for the desk.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pubcheck.rewrite.html#module-pubcheck.rewrite" title="pubcheck.rewrite"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rewrite</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pubcheck.rewrite.html#module-pubcheck.rewrite" title="pubcheck.rewrite"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rewrite</span></code></a></p></td>
 <td><p>Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="pubcheck.sources.html#module-pubcheck.sources" title="pubcheck.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="pubcheck.sources.html#module-pubcheck.sources" title="pubcheck.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
 <td><p>What the check looks up: a repo's visibility, the acquaint registry, private companions.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="pubcheck.sweep.html#module-pubcheck.sweep" title="pubcheck.sweep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="pubcheck.sweep.html#module-pubcheck.sweep" title="pubcheck.sweep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep</span></code></a></p></td>
 <td><p>Audit what was already published: gather an account's public texts, scan them with pubcheck.</p></td>
 </tr>
 </tbody>
@@ -334,7 +357,7 @@ than <code class="docutils literal notranslate"><span class="pre">MAX_TEXT</span
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=53b53b71"></script>
+      <script src="../_static/documentation_options.js?v=f7cdbf68"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

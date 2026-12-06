@@ -1,0 +1,30 @@
+pubcheck.diff
+=============
+
+.. automodule:: pubcheck.diff
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      BODY
+      CHUNK
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      added_lines
+      check_diff
+      check_texts
+      chunks
+      exit_code
+      format_finding
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      DiffFinding
+   

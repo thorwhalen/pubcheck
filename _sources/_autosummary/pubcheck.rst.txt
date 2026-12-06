@@ -9,6 +9,7 @@
    .. autosummary::
    
       check
+      check_diff
       file_hold
       findings
    
@@ -28,6 +29,7 @@
    core
    correspond
    detectors
+   diff
    hold
    rewrite
    sources

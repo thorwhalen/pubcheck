@@ -10,6 +10,7 @@
 - [pubcheck.core](pubcheck.core.html.md): The check: is this text fit for the repo it is about to be published to?
 - [pubcheck.correspond](pubcheck.correspond.html.md): correspond’s &#96;before_send&#96; check: the publication check for every write correspond makes.
 - [pubcheck.detectors](pubcheck.detectors.html.md): The detectors: what in a text a public reader may not see.
+- [pubcheck.diff](pubcheck.diff.html.md): Check what a change adds: the added lines of each file, plus a PR body, one text at a time.
 - [pubcheck.hold](pubcheck.hold.html.md): A held post becomes a desk item: an issue in a private repo, labelled for the desk.
 - [pubcheck.rewrite](pubcheck.rewrite.html.md): Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.
 - [pubcheck.sources](pubcheck.sources.html.md): What the check looks up: a repo’s visibility, the acquaint registry, private companions.

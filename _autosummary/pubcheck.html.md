@@ -19,10 +19,11 @@ command line (exit 0 pass, 1 flag, 2 unavailable), and
 
 ### Functions
 
-| [`check`](#pubcheck.check)(text, \*[, repo, title, more, ...])          | Check `text` (and `title`) for publication to `repo`; never raises.                 |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`file_hold`](#pubcheck.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. |
-| [`findings`](#pubcheck.findings)(texts, ctx, \*[, detectors])              | `[(category, term)]`, each once, found by `detectors` in any of `texts`.            |
+| [`check`](#pubcheck.check)(text, \*[, repo, title, more, ...])          | Check `text` (and `title`) for publication to `repo`; never raises.                    |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`check_diff`](#pubcheck.check_diff)([base, repo, repo_dir, body, ...])      | What a change adds, checked for publication to `repo`: the findings (empty: all pass). |
+| [`file_hold`](#pubcheck.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.    |
+| [`findings`](#pubcheck.findings)(texts, ctx, \*[, detectors])              | `[(category, term)]`, each once, found by `detectors` in any of `texts`.               |
 
 ### Classes
 
@@ -81,6 +82,18 @@ than `MAX_TEXT` as unavailable.
 * **Return type:**
   [`Verdict`](pubcheck.core.html.md#pubcheck.core.Verdict)
 
+### pubcheck.check_diff(base='origin/main', , repo=None, repo_dir=None, body=None, attended=False, head='HEAD', \*\*check_kwargs)
+
+What a change adds, checked for publication to `repo`: the findings (empty: all pass).
+
+`base` is what the change is compared with (`base...head`, run in `repo_dir`,
+default the current directory). `body` is a file holding the PR body, checked as one
+more text. With neither `repo` nor a `repo_dir` origin that names one, the target
+is presumed public. `attended` and the rest are as in `check_texts()`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](pubcheck.diff.html.md#pubcheck.diff.DiffFinding)]
+
 ### pubcheck.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None)
 
 File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. Never raises.
@@ -102,6 +115,7 @@ File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?
 | [`core`](pubcheck.core.html.md#module-pubcheck.core)             | The check: is this text fit for the repo it is about to be published to?                               |
 | [`correspond`](pubcheck.correspond.html.md#module-pubcheck.correspond) | correspond's `before_send` check: the publication check for every write correspond makes.              |
 | [`detectors`](pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
+| [`diff`](pubcheck.diff.html.md#module-pubcheck.diff)             | Check what a change adds: the added lines of each file, plus a PR body, one text at a time.            |
 | [`hold`](pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
 | [`rewrite`](pubcheck.rewrite.html.md#module-pubcheck.rewrite)       | Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.          |
 | [`sources`](pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
