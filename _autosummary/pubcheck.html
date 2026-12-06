@@ -71,7 +71,12 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.correspond.html">pubcheck.correspond</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.detectors.html">pubcheck.detectors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.diff.html">pubcheck.diff</a></li>
-<li class="toctree-l3"><a class="reference internal" href="pubcheck.hold.html">pubcheck.hold</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.hold.html">pubcheck.hold</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.desk.html">pubcheck.hold.desk</a></li>
+<li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.render.html">pubcheck.hold.render</a></li>
+<li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.store.html">pubcheck.hold.store</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.rewrite.html">pubcheck.rewrite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sources.html">pubcheck.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sweep.html">pubcheck.sweep</a></li>
@@ -261,7 +266,7 @@ is presumed public. <code class="docutils literal notranslate"><span class="pre"
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.file_hold">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.</span></span><span class="sig-name descname"><span class="pre">file_hold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unshared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold.html#file_hold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.file_hold" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.</span></span><span class="sig-name descname"><span class="pre">file_hold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unshared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/hold/desk.html#file_hold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.file_hold" title="Link to this definition">#</a></dt>
 <dd><p>File (or find) the desk item for a held post; <code class="docutils literal notranslate"><span class="pre">{&quot;filed&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;url&quot;?,</span> <span class="pre">&quot;reason&quot;?}</span></code>. Never raises.</p>
 <p><code class="docutils literal notranslate"><span class="pre">unshared</span></code> is for a post whose text must not reach anyone but the owner (a client’s
 repository): the text is copied into the hold repo only when it has no outside
@@ -361,7 +366,7 @@ the key, and the text stays in the local store (<code class="docutils literal no
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0c446633"></script>
+      <script src="../_static/documentation_options.js?v=3bbcec59"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

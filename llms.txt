@@ -14,10 +14,13 @@
 - [pubcheck.detectors](_autosummary/pubcheck.detectors.html.md): The detectors: what in a text a public reader may not see.
 - [pubcheck.diff](_autosummary/pubcheck.diff.html.md): Check what a change adds: the added lines of each file, plus a PR body, one text at a time.
 - [pubcheck.hold](_autosummary/pubcheck.hold.html.md): A held post becomes a desk item: an issue in a private repo, labelled for the desk.
+- [pubcheck.hold.desk](_autosummary/pubcheck.hold.desk.html.md): The desk: filing a held post as an issue in the private hold repo, and closing it out.
+- [pubcheck.hold.render](_autosummary/pubcheck.hold.render.html.md): What a desk item says: the redacted text, its title, the key two holds share, the body.
+- [pubcheck.hold.store](_autosummary/pubcheck.hold.store.html.md): The local store of holds: the ledger of what was held and the one-time approvals.
 - [pubcheck.rewrite](_autosummary/pubcheck.rewrite.html.md): Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.
 - [pubcheck.sources](_autosummary/pubcheck.sources.html.md): What the check looks up: a repo’s visibility, the acquaint registry, private companions.
 - [pubcheck.sweep](_autosummary/pubcheck.sweep.html.md): Audit what was already published: gather an account’s public texts, scan them with pubcheck.
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 14:56 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 14:59 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
 
 ## Optional
 

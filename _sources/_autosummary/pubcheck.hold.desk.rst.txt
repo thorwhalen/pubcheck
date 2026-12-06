@@ -1,0 +1,14 @@
+pubcheck.hold.desk
+==================
+
+.. automodule:: pubcheck.hold.desk
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      approve
+      file_hold
+      resolve_hold
+   

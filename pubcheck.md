@@ -1,4 +1,4 @@
-> built 2026-12-06 14:56 UTC from 32eceef (main) · pubcheck 0.0.11. Details: build_info.json
+> built 2026-12-06 14:59 UTC from 052f9f1 (main) · pubcheck 0.0.12. Details: build_info.json
 
 # index.html.md
 
@@ -842,36 +842,82 @@ that N chunks make one lookup, not N. A target that cannot be named stays as giv
 (`public` None); an unknown visibility is public, as in [`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check).
 
 
+# _autosummary/pubcheck.hold.desk.html.md
+
+# pubcheck.hold.desk
+
+The desk: filing a held post as an issue in the private hold repo, and closing it out.
+
+When an unattended writer’s text is held (flagged, or the check unavailable), nothing is
+lost and nothing is refused silently: [`file_hold()`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.file_hold) opens one issue in the hold repo
+(setting `hold_repo`, by default the desk’s own private repo) with the label the desk
+reads (`hold_label`, by default `escalate`), carrying the target, the title, the text
+and the categories, so the owner can publish it as is, edit it, or drop it.
+
+The hold repo receives the text, so it must be private: [`file_hold()`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.file_hold) asks GitHub
+(never a cache) just before filing, and files nothing when it is public or unknown, or
+when no `hold_repo` is configured. Credential-shaped strings are redacted from the copy
+([`redact()`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.redact)). The same text held twice (a retry) is filed once:
+the body carries the text’s hash, and an open issue with that hash is reused.
+
+### Functions
+
+| [`approve`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.approve)(key, \*[, now])                            | Approve, once, the post held under `key`: the next send of the same text to the same target passes.                                                           |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`file_hold`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                           |
+| [`resolve_hold`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
+
+### pubcheck.hold.desk.approve(key, , now=None)
+
+Approve, once, the post held under `key`: the next send of the same text to the
+same target passes. False when no hold has that key.
+
+The key (`hold_key()`) binds the target and the exact text, so a reworded post
+is not approved. The approval is consumed by `consume_approval()` and expires
+after `APPROVAL_SECONDS`.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### pubcheck.hold.desk.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None, unshared=False)
+
+File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. Never raises.
+
+`unshared` is for a post whose text must not reach anyone but the owner (a client’s
+repository): the text is copied into the hold repo only when it has no outside
+collaborators and no teams; otherwise the item names only the target, the reasons and
+the key, and the text stays in the local store (`local_only` in the answer).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### pubcheck.hold.desk.resolve_hold(key, outcome, , budget=None)
+
+Close out a desk item: its body is cut down to the target, the key and the
+`outcome` (the held text is no longer needed there); an ignored one is closed too.
+
+Never raises. Returns `{"resolved": bool, "reason"?}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
 # _autosummary/pubcheck.hold.html.md
 
 # pubcheck.hold
 
 A held post becomes a desk item: an issue in a private repo, labelled for the desk.
 
-When an unattended writer’s text is held (flagged, or the check unavailable), nothing is
-lost and nothing is refused silently: [`file_hold()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.file_hold) opens one issue in the hold repo
-(setting `hold_repo`, by default the desk’s own private repo) with the label the desk
-reads (`hold_label`, by default `escalate`), carrying the target, the title, the text
-and the categories, so the owner can publish it as is, edit it, or drop it.
+Three modules, one public surface (everything here is importable from `pubcheck.hold`):
 
-The hold repo receives the text, so it must be private: [`file_hold()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.file_hold) asks GitHub
-(never a cache) just before filing, and files nothing when it is public or unknown, or
-when no `hold_repo` is configured. Credential-shaped strings are redacted from the copy
-([`redact()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.redact)). The same text held twice (a retry) is filed once: the body carries the
-text’s hash, and an open issue with that hash is reused.
+- [`render`](_autosummary/pubcheck.hold.render.html.md#module-pubcheck.hold.render): the text of a desk item (redaction, title, key, body); pure.
+- [`store`](_autosummary/pubcheck.hold.store.html.md#module-pubcheck.hold.store): the local ledger of holds and the one-time approvals.
+- [`desk`](_autosummary/pubcheck.hold.desk.html.md#module-pubcheck.hold.desk): filing the issue ([`file_hold()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.file_hold)), accepting and closing it.
 
 ```pycon
 >>> redact("token: ghp_" + "A1" * 18)
 'token: [credential redacted: github_token]'
 ```
-
-### Module Attributes
-
-| [`APPROVAL_SECONDS`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.APPROVAL_SECONDS)   | How long an approval ([`approve()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.approve)) stays valid, in seconds.   |
-|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
-| [`LOCAL_ONLY`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.LOCAL_ONLY)         | What a desk item shows in place of the text when the hold repo is shared.                                    |
-| [`PEM_BLOCK`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.PEM_BLOCK)          | A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).                       |
-| [`WITHHELD`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.WITHHELD)           | What a desk item shows instead of a text whose credential only the scanner found.                            |
 
 ### Functions
 
@@ -879,27 +925,12 @@ text’s hash, and an open issue with that hash is reused.
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`consume_approval`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.consume_approval)(key, \*[, now])                   | Whether `key` was approved (and not expired); the approval is used up either way.                                                                             |
 | [`file_hold`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                           |
+| [`grant_approval`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.grant_approval)(key, \*[, now])                     | Record an approval for `key` (see [`pubcheck.hold.approve()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.approve)).                                                  |
 | [`hold_body`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.hold_body)(verdict, \*, target, text, title[, ...]) | The desk item's body: why it was held, what would have been published, and the key.                                                                           |
 | [`hold_key`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.hold_key)(verdict, target)                          | What makes two holds the same desk item: the same text to the same target.                                                                                    |
 | [`hold_title`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.hold_title)(target, title)                          | `held: <target>: <title>`, short enough for a desk card.                                                                                                      |
 | [`redact`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.redact)(text)                                       | `text` with every credential-shaped string replaced by its pattern's name.                                                                                    |
 | [`resolve_hold`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
-
-### pubcheck.hold.APPROVAL_SECONDS *= 604800*
-
-How long an approval ([`approve()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.approve)) stays valid, in seconds.
-
-### pubcheck.hold.LOCAL_ONLY *= '[not copied: the hold repo is shared, so the text stays in the local store]'*
-
-What a desk item shows in place of the text when the hold repo is shared.
-
-### pubcheck.hold.PEM_BLOCK *= re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----.\*?(?:-----END [A-Z ]\*PRIVATE KEY-----|\\\\Z)', re.DOTALL)*
-
-A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).
-
-### pubcheck.hold.WITHHELD *= '[withheld: a secret scanner found a credential here; read the post at its source]'*
-
-What a desk item shows instead of a text whose credential only the scanner found.
 
 ### pubcheck.hold.approve(key, , now=None)
 
@@ -908,7 +939,7 @@ same target passes. False when no hold has that key.
 
 The key ([`hold_key()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.hold_key)) binds the target and the exact text, so a reworded post
 is not approved. The approval is consumed by [`consume_approval()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.consume_approval) and expires
-after [`APPROVAL_SECONDS`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.APPROVAL_SECONDS).
+after `APPROVAL_SECONDS`.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -931,6 +962,13 @@ the key, and the text stays in the local store (`local_only` in the answer).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### pubcheck.hold.grant_approval(key, , now=None)
+
+Record an approval for `key` (see [`pubcheck.hold.approve()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.approve)).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### pubcheck.hold.hold_body(verdict, , target, text, title, more=(), local_only=False, accept=False)
 
@@ -982,6 +1020,142 @@ Never raises. Returns `{"resolved": bool, "reason"?}`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### Modules
+
+| [`desk`](_autosummary/pubcheck.hold.desk.html.md#module-pubcheck.hold.desk)     | The desk: filing a held post as an issue in the private hold repo, and closing it out.   |
+|-------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`render`](_autosummary/pubcheck.hold.render.html.md#module-pubcheck.hold.render) | What a desk item says: the redacted text, its title, the key two holds share, the body.  |
+| [`store`](_autosummary/pubcheck.hold.store.html.md#module-pubcheck.hold.store)   | The local store of holds: the ledger of what was held and the one-time approvals.        |
+
+
+# _autosummary/pubcheck.hold.render.html.md
+
+# pubcheck.hold.render
+
+What a desk item says: the redacted text, its title, the key two holds share, the body.
+
+Pure text in, text out: nothing here reads state or asks GitHub. [`redact()`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.redact) replaces
+credential-shaped strings; [`hold_key()`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.hold_key) is what makes two holds the same desk item;
+[`hold_body()`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.hold_body) is the issue body.
+
+```pycon
+>>> redact("token: ghp_" + "A1" * 18)
+'token: [credential redacted: github_token]'
+```
+
+### Module Attributes
+
+| [`MARKER`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.MARKER)     | The comment in a desk item's body that carries its [`hold_key()`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.hold_key).   |
+|-------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| [`LOCAL_ONLY`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.LOCAL_ONLY) | What a desk item shows in place of the text when the hold repo is shared.                                         |
+| [`PEM_BLOCK`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.PEM_BLOCK)  | A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).                            |
+| [`WITHHELD`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.WITHHELD)   | What a desk item shows instead of a text whose credential only the scanner found.                                 |
+
+### Functions
+
+| [`hold_body`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.hold_body)(verdict, \*, target, text, title[, ...])   | The desk item's body: why it was held, what would have been published, and the key.   |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`hold_key`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.hold_key)(verdict, target)                            | What makes two holds the same desk item: the same text to the same target.            |
+| [`hold_title`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.hold_title)(target, title)                            | `held: <target>: <title>`, short enough for a desk card.                              |
+| [`redact`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.redact)(text)                                         | `text` with every credential-shaped string replaced by its pattern's name.            |
+
+### pubcheck.hold.render.LOCAL_ONLY *= '[not copied: the hold repo is shared, so the text stays in the local store]'*
+
+What a desk item shows in place of the text when the hold repo is shared.
+
+### pubcheck.hold.render.MARKER *= 'pubcheck-hold'*
+
+The comment in a desk item’s body that carries its [`hold_key()`](_autosummary/pubcheck.hold.render.html.md#pubcheck.hold.render.hold_key).
+
+### pubcheck.hold.render.PEM_BLOCK *= re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----.\*?(?:-----END [A-Z ]\*PRIVATE KEY-----|\\\\Z)', re.DOTALL)*
+
+A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).
+
+### pubcheck.hold.render.WITHHELD *= '[withheld: a secret scanner found a credential here; read the post at its source]'*
+
+What a desk item shows instead of a text whose credential only the scanner found.
+
+### pubcheck.hold.render.hold_body(verdict, , target, text, title, more=(), local_only=False, accept=False)
+
+The desk item’s body: why it was held, what would have been published, and the key.
+
+`local_only` leaves the text, the title and what is published with it out (the hold
+repo is shared): the body names only the target, the reasons and the key.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.hold.render.hold_key(verdict, target)
+
+What makes two holds the same desk item: the same text to the same target.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.hold.render.hold_title(target, title)
+
+`held: <target>: <title>`, short enough for a desk card.
+
+```pycon
+>>> hold_title("github:o/r", "Fix the thing")
+'held: github:o/r: Fix the thing'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.hold.render.redact(text)
+
+`text` with every credential-shaped string replaced by its pattern’s name.
+
+```pycon
+>>> redact("a -----BEGIN RSA PRIVATE KEY-----\nMIIE\nxyz\n-----END RSA PRIVATE KEY----- b")
+'a [credential redacted: private_key_block] b'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/pubcheck.hold.store.html.md
+
+# pubcheck.hold.store
+
+The local store of holds: the ledger of what was held and the one-time approvals.
+
+Files in the private state folder (the log’s folder), keyed by the hold’s key. The ledger
+keeps the target and the desk item’s URL (the held text is dropped once resolved); an
+approval is a timestamp, used up by [`consume_approval()`](_autosummary/pubcheck.hold.store.html.md#pubcheck.hold.store.consume_approval).
+
+### Module Attributes
+
+| [`APPROVAL_SECONDS`](_autosummary/pubcheck.hold.store.html.md#pubcheck.hold.store.APPROVAL_SECONDS)   | How long an approval stays valid, in seconds.   |
+|---------------------------------------------------------------------|-------------------------------------------------|
+
+### Functions
+
+| [`consume_approval`](_autosummary/pubcheck.hold.store.html.md#pubcheck.hold.store.consume_approval)(key, \*[, now])   | Whether `key` was approved (and not expired); the approval is used up either way.                                                  |
+|-------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`grant_approval`](_autosummary/pubcheck.hold.store.html.md#pubcheck.hold.store.grant_approval)(key, \*[, now])     | Record an approval for `key` (see [`pubcheck.hold.approve()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.approve)). |
+
+### pubcheck.hold.store.APPROVAL_SECONDS *= 604800*
+
+How long an approval stays valid, in seconds.
+
+### pubcheck.hold.store.consume_approval(key, , now=None)
+
+Whether `key` was approved (and not expired); the approval is used up either way.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### pubcheck.hold.store.grant_approval(key, , now=None)
+
+Record an approval for `key` (see [`pubcheck.hold.approve()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.approve)).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/pubcheck.html.md
@@ -1421,16 +1595,18 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-06 14:56 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/32eceef3d8dc419380d4cf41fec2d0a55d24c624"><code>32eceef</code></a> on branch <code>main</code>, for **pubcheck 0.0.11** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 14:59 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/052f9f105a79156b17dcf5d3c9bf6d6b277e4125"><code>052f9f1</code></a> on branch <code>main</code>, for **pubcheck 0.0.12** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.12) is ahead of the latest release on PyPI (0.0.11): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/32eceef3d8dc419380d4cf41fec2d0a55d24c624"><code>32eceef3d8dc419380d4cf41fec2d0a55d24c624</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/pubcheck/commit/052f9f105a79156b17dcf5d3c9bf6d6b277e4125"><code>052f9f105a79156b17dcf5d3c9bf6d6b277e4125</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1441,9 +1617,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/pubcheck</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47663694536">47663694536</a>  |
+| Run          | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/47663948974">47663948974</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>32eceef3d8dc419380d4cf41fec2d0a55d24c624</code> (in the history of the built commit) |
+| Event commit | <code>052f9f105a79156b17dcf5d3c9bf6d6b277e4125</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1468,13 +1644,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.11/">0.0.11</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.11/">0.0.11</a>, older than the documented version (0.0.12).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 32eceef3d8dc419380d4cf41fec2d0a55d24c624
+git checkout 052f9f105a79156b17dcf5d3c9bf6d6b277e4125
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

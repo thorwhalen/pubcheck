@@ -4,15 +4,6 @@ pubcheck.hold
 .. automodule:: pubcheck.hold
 
    
-   .. rubric:: Module Attributes
-
-   .. autosummary::
-   
-      APPROVAL_SECONDS
-      LOCAL_ONLY
-      PEM_BLOCK
-      WITHHELD
-   
    .. rubric:: Functions
 
    .. autosummary::
@@ -20,9 +11,19 @@ pubcheck.hold
       approve
       consume_approval
       file_hold
+      grant_approval
       hold_body
       hold_key
       hold_title
       redact
       resolve_hold
    
+.. rubric:: Modules
+
+.. autosummary::
+   :toctree:
+   :recursive:
+
+   desk
+   render
+   store

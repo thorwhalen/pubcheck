@@ -1,0 +1,19 @@
+pubcheck.hold.store
+===================
+
+.. automodule:: pubcheck.hold.store
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      APPROVAL_SECONDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      consume_approval
+      grant_approval
+   
