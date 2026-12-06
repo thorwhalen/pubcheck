@@ -15,6 +15,7 @@ command line (exit 0 pass, 1 flag, 2 unavailable), and
 """
 
 from pubcheck.core import Verdict, check
+from pubcheck.diff import check_diff
 from pubcheck.detectors import DETECTORS, UNATTENDED_DETECTORS, findings
 from pubcheck.hold import file_hold
 
@@ -23,6 +24,7 @@ __all__ = [
     "UNATTENDED_DETECTORS",
     "Verdict",
     "check",
+    "check_diff",
     "file_hold",
     "findings",
 ]

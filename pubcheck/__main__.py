@@ -4,6 +4,9 @@ Exit 0 pass (or override), 1 flag, 2 unavailable; one JSON object on stdout nami
 decision and the categories, never the text (the matched terms only with ``--terms``, for a
 local author who has to reword). ``--unattended`` is for a writer nobody reads before the
 post goes out: @mentions are held, and a missing registry or any failure is ``unavailable``.
+``public-text-guard diff [BASE] [--repo OWNER/REPO] [--body FILE] [--attended]`` checks what
+a change adds, file by file (and a PR body), one ``path: decision categories`` line per
+finding, with the same exit codes.
 ``--hold TARGET`` (unattended) also files a held post as a desk item and adds its URL to
 the JSON as ``desk_item``.
 
@@ -100,6 +103,21 @@ def _parser() -> argparse.ArgumentParser:
         help="Unix time at which the caller gives up; the check answers before it",
     )
     c.add_argument("--session", help="a session id for the log")
+    d = sub.add_parser(
+        "diff",
+        help="check what a change adds (the added lines of each file, plus a PR body)",
+    )
+    d.add_argument(
+        "base", nargs="?", default="origin/main", help="compare BASE...HEAD (default origin/main)"
+    )
+    d.add_argument("--repo", help="OWNER/REPO the change goes to (default: origin of --repo-dir)")
+    d.add_argument("--repo-dir", help="the checkout to diff (default: the current directory)")
+    d.add_argument("--body", metavar="FILE", help="a file holding the PR body, checked too")
+    d.add_argument(
+        "--attended",
+        action="store_true",
+        help="somebody reads the result (e.g. a hosted runner with no name registry): do not fail closed",
+    )
     w = sub.add_parser(
         "sweep",
         help="audit texts already published: gather an account's public texts, scan them",
@@ -140,6 +158,8 @@ def main(argv=None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "sweep":
         return _sweep(args)
+    if args.command == "diff":
+        return _diff(args)
     try:
         from pubcheck.core import check
 
@@ -184,6 +204,30 @@ def main(argv=None) -> int:
             )
         )
         return 2
+
+
+def _diff(args) -> int:
+    """Check a change: one ``path: decision categories`` line per text that does not pass.
+
+    Exit 0 all pass, 1 a flag, 2 something could not be checked. Never prints the text.
+    """
+    from pubcheck.diff import check_diff, exit_code, format_finding
+
+    try:
+        found = check_diff(
+            args.base,
+            repo=args.repo,
+            repo_dir=args.repo_dir,
+            body=args.body,
+            attended=args.attended,
+        )
+    except Exception as error:  # the diff could not be read or checked
+        print(f"unavailable: the diff check failed ({type(error).__name__})")
+        return 2
+    for finding in found:
+        print(format_finding(finding))
+    print(f"pubcheck diff: {len(found)} not passing", file=sys.stderr)
+    return exit_code(found)
 
 
 def _sweep(args) -> int:
