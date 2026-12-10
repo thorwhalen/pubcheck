@@ -249,8 +249,10 @@ def _is_word(word: str) -> bool:
         return True
     for ending in ("ing", "ed", "es", "s"):
         stem = word[: -len(ending)]
-        if word.endswith(ending) and len(stem) >= MIN_TERM_LEN and (
-            is_common(stem) or is_common(stem + "e")
+        if (
+            word.endswith(ending)
+            and len(stem) >= MIN_TERM_LEN
+            and (is_common(stem) or is_common(stem + "e"))
         ):
             return True
     return False
@@ -276,7 +278,9 @@ def private_ref(text, ctx):
             rf"(?<![\w.-]){re.escape(slug)}(?![\w.-])", text, re.I
         ):
             out.append(("private-ref", slug))
-    if ctx.get("audience", "public") == "public" and target:  # a shared audience may know them
+    if (
+        ctx.get("audience", "public") == "public" and target
+    ):  # a shared audience may know them
         names = private_repo_names(
             [s.lower() for s in ctx.get("private_slugs", ())],
             ctx.get("public_slugs", ()),
