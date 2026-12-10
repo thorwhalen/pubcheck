@@ -12,7 +12,9 @@ and the log never holds it). A credential's term is its pattern name, never the 
 - ``owner-relation``: "the operator stated", "the owner's preference", "my agents"…
   (text inside double quotes, curly quotes or backticks is skipped: a quoted phrase is an
   example, not a claim);
-- ``private-ref``: a repo known to be private, a private companion
+- ``private-ref``: a repo known to be private, by slug, or, posting to a public repo, by
+  its bare name when that name is distinctive (:func:`private_repo_names`; the setting
+  ``public_names`` lists names that are public anyway), a private companion
   (``<private_owner>/_<name>``), this machine's home folder, and the operator's
   ``private_patterns`` (``ctx["private_patterns"]``, from the settings);
 - ``private-doc-ref``: a pointer to something only the owner can open ("see the owner
@@ -66,6 +68,8 @@ STOP_WORDS = frozenset(
     "admin bot candidate client contact dev hello info operator owner support team user".split()
 )
 MIN_TERM_LEN = 3
+#: A private repo's bare name (no owner) shorter than this is too likely to be a word.
+MIN_BARE_NAME_LEN = 5
 
 _VERB = (
     r"(?:stated|states|said|says|asked|asks|wants|wanted|prefers|preferred|requested|"
@@ -200,6 +204,64 @@ def _compiled(pattern):
     return re.compile(pattern)
 
 
+def private_repo_names(private_slugs, public_slugs=(), *, target="", public_names=()):
+    """Bare names of private repos distinctive enough to flag without their owner.
+
+    A name counts (a leading ``_`` stripped) when it is at least :data:`MIN_BARE_NAME_LEN`
+    long; is not made of words (each ``_``/``-`` part a dictionary or stop word, possibly
+    inflected, or two letters or fewer: ``media_player``, ``hailing``); is not also the
+    name of a known public repo, of the target, or in ``public_names`` (a product or
+    package name that is public although its repo is not); and is not part of the
+    target's owner (an organisation named after its product). With no dictionary on the
+    machine nothing can be told apart from a word, so no name counts (see the tests).
+    """
+    if not dictionary_words():
+        return set()
+
+    def bare(slug):
+        return slug.lower().rpartition("/")[2]
+
+    target_owner = target.lower().partition("/")[0] if target else ""
+    taken = {bare(s) for s in public_slugs} | {n.lower() for n in public_names}
+    if target:
+        taken.add(bare(target))
+    out = set()
+    for slug in private_slugs:
+        name = bare(slug).lstrip("_")
+        if (
+            len(name) >= MIN_BARE_NAME_LEN
+            and name not in taken
+            and not (target_owner and name in target_owner)
+            and not _made_of_words(name)
+        ):
+            out.add(name)
+    return out
+
+
+def _made_of_words(name: str) -> bool:
+    """Every ``_``/``-`` part of ``name`` is a word, an inflected word, or two letters or fewer."""
+    return all(len(part) <= 2 or _is_word(part) for part in re.split(r"[_-]+", name))
+
+
+def _is_word(word: str) -> bool:
+    """``word`` is a common word, or one with a common ending (``hailing``, ``crews``)."""
+    if is_common(word):
+        return True
+    for ending in ("ing", "ed", "es", "s"):
+        stem = word[: -len(ending)]
+        if word.endswith(ending) and len(stem) >= MIN_TERM_LEN and (
+            is_common(stem) or is_common(stem + "e")
+        ):
+            return True
+    return False
+
+
+@lru_cache(maxsize=64)
+def _bare_names_pattern(names: tuple):
+    alternation = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+    return re.compile(rf"(?<![\w./-])(?:{alternation})(?![\w-])", re.I)
+
+
 def private_ref(text, ctx):
     """Private repos, companions, the operator's private patterns and this machine's paths."""
     patterns = [_compiled(p) for p in ctx.get("private_patterns", ())]
@@ -214,6 +276,16 @@ def private_ref(text, ctx):
             rf"(?<![\w.-]){re.escape(slug)}(?![\w.-])", text, re.I
         ):
             out.append(("private-ref", slug))
+    if ctx.get("audience", "public") == "public" and target:  # a shared audience may know them
+        names = private_repo_names(
+            [s.lower() for s in ctx.get("private_slugs", ())],
+            ctx.get("public_slugs", ()),
+            target=target,
+            public_names=(ctx.get("settings") or {}).get("public_names") or (),
+        )
+        if names:
+            found = _bare_names_pattern(tuple(sorted(names))).findall(text)
+            out += [("private-ref", name) for name in sorted({f.lower() for f in found})]
     return out
 
 
