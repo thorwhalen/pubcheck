@@ -8,6 +8,7 @@ pubcheck.detectors
 
    .. autosummary::
    
+      MIN_BARE_NAME_LEN
       PRIVATE_DOC
       SCANNER_ARGS
       SCANNER_ENV_DROPPED
@@ -29,6 +30,7 @@ pubcheck.detectors
       owner_relation
       private_doc_ref
       private_ref
+      private_repo_names
       registry
       scanner_credential
       session_link

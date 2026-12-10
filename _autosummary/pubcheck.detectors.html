@@ -97,6 +97,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#pubcheck.detectors.DETECTORS"><code class="docutils literal notranslate"><span class="pre">DETECTORS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.detectors.MIN_BARE_NAME_LEN"><code class="docutils literal notranslate"><span class="pre">MIN_BARE_NAME_LEN</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.PRIVATE_DOC"><code class="docutils literal notranslate"><span class="pre">PRIVATE_DOC</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.SCANNER_ARGS"><code class="docutils literal notranslate"><span class="pre">SCANNER_ARGS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.SCANNER_ENV_DROPPED"><code class="docutils literal notranslate"><span class="pre">SCANNER_ENV_DROPPED</span></code></a></li>
@@ -113,6 +114,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.detectors.owner_relation"><code class="docutils literal notranslate"><span class="pre">owner_relation()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.private_doc_ref"><code class="docutils literal notranslate"><span class="pre">private_doc_ref()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.private_ref"><code class="docutils literal notranslate"><span class="pre">private_ref()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.detectors.private_repo_names"><code class="docutils literal notranslate"><span class="pre">private_repo_names()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.registry"><code class="docutils literal notranslate"><span class="pre">registry()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.scanner_credential"><code class="docutils literal notranslate"><span class="pre">scanner_credential()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.session_link"><code class="docutils literal notranslate"><span class="pre">session_link()</span></code></a></li>
@@ -169,7 +171,9 @@ and the log never holds it). A credential’s term is its pattern name, never th
 <li><p><code class="docutils literal notranslate"><span class="pre">owner-relation</span></code>: “the operator stated”, “the owner’s preference”, “my agents”…
 (text inside double quotes, curly quotes or backticks is skipped: a quoted phrase is an
 example, not a claim);</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">private-ref</span></code>: a repo known to be private, a private companion
+<li><p><code class="docutils literal notranslate"><span class="pre">private-ref</span></code>: a repo known to be private, by slug, or, posting to a public repo, by
+its bare name when that name is distinctive (<a class="reference internal" href="#pubcheck.detectors.private_repo_names" title="pubcheck.detectors.private_repo_names"><code class="xref py py-func docutils literal notranslate"><span class="pre">private_repo_names()</span></code></a>; the setting
+<code class="docutils literal notranslate"><span class="pre">public_names</span></code> lists names that are public anyway), a private companion
 (<code class="docutils literal notranslate"><span class="pre">&lt;private_owner&gt;/_&lt;name&gt;</span></code>), this machine’s home folder, and the operator’s
 <code class="docutils literal notranslate"><span class="pre">private_patterns</span></code> (<code class="docutils literal notranslate"><span class="pre">ctx[&quot;private_patterns&quot;]</span></code>, from the settings);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">private-doc-ref</span></code>: a pointer to something only the owner can open (“see the owner
@@ -201,25 +205,28 @@ If the target is later made public, what was posted to it was checked only this 
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.PRIVATE_DOC" title="pubcheck.detectors.PRIVATE_DOC"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRIVATE_DOC</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.MIN_BARE_NAME_LEN" title="pubcheck.detectors.MIN_BARE_NAME_LEN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_BARE_NAME_LEN</span></code></a></p></td>
+<td><p>A private repo's bare name (no owner) shorter than this is too likely to be a word.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.PRIVATE_DOC" title="pubcheck.detectors.PRIVATE_DOC"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRIVATE_DOC</span></code></a></p></td>
 <td><p>A public text that sends its reader to something only the owner can open.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.SCANNER_ARGS" title="pubcheck.detectors.SCANNER_ARGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SCANNER_ARGS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.SCANNER_ARGS" title="pubcheck.detectors.SCANNER_ARGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SCANNER_ARGS</span></code></a></p></td>
 <td><p>The arguments of a gitleaks-compatible scanner's <code class="docutils literal notranslate"><span class="pre">stdin</span></code> command (betterleaks 1.x and gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.SCANNER_ENV_DROPPED" title="pubcheck.detectors.SCANNER_ENV_DROPPED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SCANNER_ENV_DROPPED</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.SCANNER_ENV_DROPPED" title="pubcheck.detectors.SCANNER_ENV_DROPPED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SCANNER_ENV_DROPPED</span></code></a></p></td>
 <td><p>Environment variables that would switch a scanner's live validation on; never passed.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.SCANNER_TIMEOUT" title="pubcheck.detectors.SCANNER_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SCANNER_TIMEOUT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.SCANNER_TIMEOUT" title="pubcheck.detectors.SCANNER_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SCANNER_TIMEOUT</span></code></a></p></td>
 <td><p>Seconds the scanner may take, within what is left of the check's budget.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.DETECTORS" title="pubcheck.detectors.DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DETECTORS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.DETECTORS" title="pubcheck.detectors.DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DETECTORS</span></code></a></p></td>
 <td><p>the seam is this tuple.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.UNATTENDED_DETECTORS" title="pubcheck.detectors.UNATTENDED_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNATTENDED_DETECTORS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.UNATTENDED_DETECTORS" title="pubcheck.detectors.UNATTENDED_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNATTENDED_DETECTORS</span></code></a></p></td>
 <td><p>nobody chose to notify that person.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.SHARED_DETECTORS" title="pubcheck.detectors.SHARED_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHARED_DETECTORS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.SHARED_DETECTORS" title="pubcheck.detectors.SHARED_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHARED_DETECTORS</span></code></a></p></td>
 <td><p>what such readers may not see.</p></td>
 </tr>
 </tbody>
@@ -256,13 +263,16 @@ If the target is later made public, what was posted to it was checked only this 
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.private_ref" title="pubcheck.detectors.private_ref"><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_ref</span></code></a>(text, ctx)</p></td>
 <td><p>Private repos, companions, the operator's private patterns and this machine's paths.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.registry" title="pubcheck.detectors.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a>(text, ctx)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.private_repo_names" title="pubcheck.detectors.private_repo_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_repo_names</span></code></a>(private_slugs[, ...])</p></td>
+<td><p>Bare names of private repos distinctive enough to flag without their owner.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.registry" title="pubcheck.detectors.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a>(text, ctx)</p></td>
 <td><p>The registry's terms for this repo (<code class="docutils literal notranslate"><span class="pre">ctx[&quot;terms&quot;]</span></code>) found in the text.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.scanner_credential" title="pubcheck.detectors.scanner_credential"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scanner_credential</span></code></a>(text, ctx)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.scanner_credential" title="pubcheck.detectors.scanner_credential"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scanner_credential</span></code></a>(text, ctx)</p></td>
 <td><p>What an external secret scanner finds, named <code class="docutils literal notranslate"><span class="pre">&lt;scanner&gt;:&lt;rule</span> <span class="pre">id&gt;</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.session_link" title="pubcheck.detectors.session_link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_link</span></code></a>(text, ctx)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.session_link" title="pubcheck.detectors.session_link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_link</span></code></a>(text, ctx)</p></td>
 <td><p>Claude session links (not on commits, whose session links a commit hook strips).</p></td>
 </tr>
 </tbody>
@@ -287,6 +297,12 @@ If the target is later made public, what was posted to it was checked only this 
 <dd class="field-odd"><p>The detectors for an attended writer (a Claude Code session)</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.detectors.MIN_BARE_NAME_LEN">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.detectors.</span></span><span class="sig-name descname"><span class="pre">MIN_BARE_NAME_LEN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a class="headerlink" href="#pubcheck.detectors.MIN_BARE_NAME_LEN" title="Link to this definition">#</a></dt>
+<dd><p>A private repo’s bare name (no owner) shorter than this is too likely to be a word.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -428,6 +444,19 @@ to <a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.redact" 
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.detectors.private_repo_names">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.detectors.</span></span><span class="sig-name descname"><span class="pre">private_repo_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">private_slugs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">public_slugs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">public_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/detectors.html#private_repo_names"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.detectors.private_repo_names" title="Link to this definition">#</a></dt>
+<dd><p>Bare names of private repos distinctive enough to flag without their owner.</p>
+<p>A name counts (a leading <code class="docutils literal notranslate"><span class="pre">_</span></code> stripped) when it is at least <a class="reference internal" href="#pubcheck.detectors.MIN_BARE_NAME_LEN" title="pubcheck.detectors.MIN_BARE_NAME_LEN"><code class="xref py py-data docutils literal notranslate"><span class="pre">MIN_BARE_NAME_LEN</span></code></a>
+long; is not made of words (each <code class="docutils literal notranslate"><span class="pre">_</span></code>/<code class="docutils literal notranslate"><span class="pre">-</span></code> part a dictionary or stop word, possibly
+inflected, or two letters or fewer: <code class="docutils literal notranslate"><span class="pre">media_player</span></code>, <code class="docutils literal notranslate"><span class="pre">hailing</span></code>); is not also the
+name of a known public repo, of the target, or in <code class="docutils literal notranslate"><span class="pre">public_names</span></code> (a product or
+package name that is public although its repo is not); and is not part of the
+target’s owner (an organisation named after its product). With no dictionary on the
+machine nothing can be told apart from a word, so no name counts (see the tests).</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.detectors.registry">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.detectors.</span></span><span class="sig-name descname"><span class="pre">registry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/detectors.html#registry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.detectors.registry" title="Link to this definition">#</a></dt>
 <dd><p>The registry’s terms for this repo (<code class="docutils literal notranslate"><span class="pre">ctx[&quot;terms&quot;]</span></code>) found in the text.</p>
@@ -503,7 +532,7 @@ an <strong>unattended</strong> one raises <a class="reference internal" href="#p
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=3bbcec59"></script>
+      <script src="../_static/documentation_options.js?v=9fc46840"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

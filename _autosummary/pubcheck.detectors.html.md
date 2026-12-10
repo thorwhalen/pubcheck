@@ -14,7 +14,9 @@ and the log never holds it). A credential’s term is its pattern name, never th
 - `owner-relation`: “the operator stated”, “the owner’s preference”, “my agents”…
   (text inside double quotes, curly quotes or backticks is skipped: a quoted phrase is an
   example, not a claim);
-- `private-ref`: a repo known to be private, a private companion
+- `private-ref`: a repo known to be private, by slug, or, posting to a public repo, by
+  its bare name when that name is distinctive ([`private_repo_names()`](#pubcheck.detectors.private_repo_names); the setting
+  `public_names` lists names that are public anyway), a private companion
   (`<private_owner>/_<name>`), this machine’s home folder, and the operator’s
   `private_patterns` (`ctx["private_patterns"]`, from the settings);
 - `private-doc-ref`: a pointer to something only the owner can open (“see the owner
@@ -46,8 +48,9 @@ If the target is later made public, what was posted to it was checked only this 
 
 ### Module Attributes
 
-| [`PRIVATE_DOC`](#pubcheck.detectors.PRIVATE_DOC)          | A public text that sends its reader to something only the owner can open.                                                                                                     |
+| [`MIN_BARE_NAME_LEN`](#pubcheck.detectors.MIN_BARE_NAME_LEN)    | A private repo's bare name (no owner) shorter than this is too likely to be a word.                                                                                           |
 |-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`PRIVATE_DOC`](#pubcheck.detectors.PRIVATE_DOC)          | A public text that sends its reader to something only the owner can open.                                                                                                     |
 | [`SCANNER_ARGS`](#pubcheck.detectors.SCANNER_ARGS)         | The arguments of a gitleaks-compatible scanner's `stdin` command (betterleaks 1.x and gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find. |
 | [`SCANNER_ENV_DROPPED`](#pubcheck.detectors.SCANNER_ENV_DROPPED)  | Environment variables that would switch a scanner's live validation on; never passed.                                                                                         |
 | [`SCANNER_TIMEOUT`](#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                      |
@@ -57,19 +60,20 @@ If the target is later made public, what was posted to it was checked only this 
 
 ### Functions
 
-| [`credential`](#pubcheck.detectors.credential)(text, ctx)                 | Credential-shaped strings, named by pattern; the secret itself is never returned.    |
-|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`dictionary_words`](#pubcheck.detectors.dictionary_words)()                    | Lowercased words of the system dictionary; empty when the machine has none.          |
-| [`findings`](#pubcheck.detectors.findings)(texts, ctx, \*[, detectors]) | `[(category, term)]`, each once, found by `detectors` in any of `texts`.             |
-| [`is_common`](#pubcheck.detectors.is_common)(word)                       | A stop word or a dictionary word (any case).                                         |
-| [`is_scanner_finding`](#pubcheck.detectors.is_scanner_finding)(finding)           | True for a credential an external scanner found (its term is `<scanner>:<rule>`).    |
-| [`mention`](#pubcheck.detectors.mention)(text, ctx)                    | `@login` and `@org/team` outside code spans and blocks: each notifies someone.       |
-| [`owner_relation`](#pubcheck.detectors.owner_relation)(text, ctx)             | Phrases that relay the owner's own preferences, corrections or relations.            |
-| [`private_doc_ref`](#pubcheck.detectors.private_doc_ref)(text, ctx)            | References to a private artefact: "see the owner digest", "in the private notes".    |
-| [`private_ref`](#pubcheck.detectors.private_ref)(text, ctx)                | Private repos, companions, the operator's private patterns and this machine's paths. |
-| [`registry`](#pubcheck.detectors.registry)(text, ctx)                   | The registry's terms for this repo (`ctx["terms"]`) found in the text.               |
-| [`scanner_credential`](#pubcheck.detectors.scanner_credential)(text, ctx)         | What an external secret scanner finds, named `<scanner>:<rule id>`.                  |
-| [`session_link`](#pubcheck.detectors.session_link)(text, ctx)               | Claude session links (not on commits, whose session links a commit hook strips).     |
+| [`credential`](#pubcheck.detectors.credential)(text, ctx)                    | Credential-shaped strings, named by pattern; the secret itself is never returned.    |
+|-------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`dictionary_words`](#pubcheck.detectors.dictionary_words)()                       | Lowercased words of the system dictionary; empty when the machine has none.          |
+| [`findings`](#pubcheck.detectors.findings)(texts, ctx, \*[, detectors])    | `[(category, term)]`, each once, found by `detectors` in any of `texts`.             |
+| [`is_common`](#pubcheck.detectors.is_common)(word)                          | A stop word or a dictionary word (any case).                                         |
+| [`is_scanner_finding`](#pubcheck.detectors.is_scanner_finding)(finding)              | True for a credential an external scanner found (its term is `<scanner>:<rule>`).    |
+| [`mention`](#pubcheck.detectors.mention)(text, ctx)                       | `@login` and `@org/team` outside code spans and blocks: each notifies someone.       |
+| [`owner_relation`](#pubcheck.detectors.owner_relation)(text, ctx)                | Phrases that relay the owner's own preferences, corrections or relations.            |
+| [`private_doc_ref`](#pubcheck.detectors.private_doc_ref)(text, ctx)               | References to a private artefact: "see the owner digest", "in the private notes".    |
+| [`private_ref`](#pubcheck.detectors.private_ref)(text, ctx)                   | Private repos, companions, the operator's private patterns and this machine's paths. |
+| [`private_repo_names`](#pubcheck.detectors.private_repo_names)(private_slugs[, ...]) | Bare names of private repos distinctive enough to flag without their owner.          |
+| [`registry`](#pubcheck.detectors.registry)(text, ctx)                      | The registry's terms for this repo (`ctx["terms"]`) found in the text.               |
+| [`scanner_credential`](#pubcheck.detectors.scanner_credential)(text, ctx)            | What an external secret scanner finds, named `<scanner>:<rule id>`.                  |
+| [`session_link`](#pubcheck.detectors.session_link)(text, ctx)                  | Claude session links (not on commits, whose session links a commit hook strips).     |
 
 ### Exceptions
 
@@ -82,6 +86,10 @@ the seam is this tuple.
 
 * **Type:**
   The detectors for an attended writer (a Claude Code session)
+
+### pubcheck.detectors.MIN_BARE_NAME_LEN *= 5*
+
+A private repo’s bare name (no owner) shorter than this is too likely to be a word.
 
 ### pubcheck.detectors.PRIVATE_DOC *= [re.compile("\\\\b(?:the )?(?:owner|operator)['’]?s? (?:private |internal )?(?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b", re.IGNORECASE), re.compile('\\\\b(?:the |our |my )?(?:private|internal|confidential) (?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b', re.IGNORECASE), re.compile('\\\\b(?:the |our |my )?(?:private|internal) (?:issue )?(?:tracker|repo|channel)\\\\b', re.IGNORECASE), re.compile('\\\\b(?:the )?(?:owner|operator) (?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b', re.IGNORECASE)]*
 
@@ -179,6 +187,18 @@ References to a private artefact: “see the owner digest”, “in the private 
 ### pubcheck.detectors.private_ref(text, ctx)
 
 Private repos, companions, the operator’s private patterns and this machine’s paths.
+
+### pubcheck.detectors.private_repo_names(private_slugs, public_slugs=(), , target='', public_names=())
+
+Bare names of private repos distinctive enough to flag without their owner.
+
+A name counts (a leading `_` stripped) when it is at least [`MIN_BARE_NAME_LEN`](#pubcheck.detectors.MIN_BARE_NAME_LEN)
+long; is not made of words (each `_`/`-` part a dictionary or stop word, possibly
+inflected, or two letters or fewer: `media_player`, `hailing`); is not also the
+name of a known public repo, of the target, or in `public_names` (a product or
+package name that is public although its repo is not); and is not part of the
+target’s owner (an organisation named after its product). With no dictionary on the
+machine nothing can be told apart from a word, so no name counts (see the tests).
 
 ### pubcheck.detectors.registry(text, ctx)
 
