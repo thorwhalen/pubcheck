@@ -1199,3 +1199,27 @@ def test_review_target_hold_is_logged_unshared_and_accepted_once(env):
     )  # passes
     with pytest.raises(NeedsApproval):  # used once
         check_(ref, draft, audience, operation="send", dry_run=False, message_id=None)
+
+
+def test_a_private_repo_named_without_its_owner_is_a_private_ref(tmp_path, monkeypatch):
+    """A distinctive bare name of a private repo counts; words, code names and public names do not."""
+    (tmp_path / "words").write_text("word\ncrew\nmedia\nplayer\nsound\nlibrary\n")
+    monkeypatch.setenv(d.DICTIONARY_ENV, str(tmp_path / "words"))
+    d.dictionary_words.cache_clear()
+    ctx = {
+        "repo": "octo/dol",
+        "private_slugs": ["octo/vaultkit", "octo/_ledgerapp", "octo/crew", "octo/papers-app",
+                          "octo/wording", "octo/media_player", "octo/sound_library"],
+        "public_slugs": ["other/papers-app", "octo/dol"],
+    }
+    assert cats("other users: vaultkit and ledgerapp", **ctx) == {"private-ref"}
+    for text in ["the crew fixed it", "fix the wording", "see papers-app", "vaultkitten",
+                 "x.vaultkit.y", "domain: media_player", "def _ledgerapp(self):",
+                 "_sound_library = {}"]:
+        assert cats(text, **ctx) == set(), text
+    assert cats("vaultkit", **ctx, audience="shared") == set()  # its readers may know it
+    assert cats("vaultkit", **ctx, settings={"public_names": ["vaultkit"]}) == set()
+    monkeypatch.setenv(d.DICTIONARY_ENV, str(tmp_path / "none"))
+    d.dictionary_words.cache_clear()
+    assert cats("other users: vaultkit", **ctx) == set()  # no dictionary: no bare names
+    d.dictionary_words.cache_clear()

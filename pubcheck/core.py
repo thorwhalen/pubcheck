@@ -348,6 +348,7 @@ def _judge(
             "surface": surface,
             "terms": terms_for(vocab, repo),
             "private_slugs": [s for s, p in cache.items() if p],
+            "public_slugs": [s for s, p in cache.items() if p is False],
             "private_owner": conf["private_owner"],
             "private_patterns": conf["private_patterns"],
             "unattended": unattended,
