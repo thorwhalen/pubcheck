@@ -12,12 +12,15 @@ pubcheck.base
       SLOW_CHECK
       REAP_SECONDS
       DFLT_SETTINGS
+      STRING_LIST_SETTINGS
+      GITHUB_LOGIN
       SETTINGS_ENV
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      ascii_lower
       cache_dir
       log_event
       settings

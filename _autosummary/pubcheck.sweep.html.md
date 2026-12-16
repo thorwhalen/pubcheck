@@ -84,7 +84,7 @@ Run `gh` and parse its JSON output; `None` on any failure (the caller retries).
 * **Return type:**
   [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-### pubcheck.sweep.mask_noise(text, , is_word=None)
+### pubcheck.sweep.mask_noise(text, `*`, is_word=None)
 
 Hide what the generic credential shape mistakes for a secret, for the scan only.
 
@@ -121,7 +121,7 @@ Gather then scan; writes `units.jsonl` and `hits.jsonl` in `out_dir`; returns co
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### pubcheck.sweep.units_of(repo, number, node, , since, until, author)
+### pubcheck.sweep.units_of(repo, number, node, `*`, since, until, author)
 
 The author’s texts of one item created in `[since, until)` (commit messages: any author).
 

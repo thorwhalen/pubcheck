@@ -54,7 +54,7 @@ One text of a change that did not pass: where, the decision and the categories.
 
 1 for a flag, 2 for anything that could not be checked.
 
-### pubcheck.diff.added_lines(base='origin/main', , repo_dir=None, head='HEAD')
+### pubcheck.diff.added_lines(base='origin/main', `*`, repo_dir=None, head='HEAD')
 
 The lines a diff from `base` adds, by file (everything but deletions; renames count as adds).
 
@@ -67,7 +67,7 @@ a file that adds no lines (empty, mode-only) maps to `[]`: its name is still che
 'added_lines'
 ```
 
-### pubcheck.diff.check_diff(base='origin/main', , repo=None, repo_dir=None, body=None, attended=False, head='HEAD', \*\*check_kwargs)
+### pubcheck.diff.check_diff(base='origin/main', `*`, repo=None, repo_dir=None, body=None, attended=False, head='HEAD', \*\*check_kwargs)
 
 What a change adds, checked for publication to `repo`: the findings (empty: all pass).
 
@@ -79,7 +79,7 @@ is presumed public. `attended` and the rest are as in [`check_texts()`](#pubchec
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](#pubcheck.diff.DiffFinding)]
 
-### pubcheck.diff.check_texts(texts, , repo=None, repo_dir=None, attended=False, check=None, chunk_size=60000, \*\*check_kwargs)
+### pubcheck.diff.check_texts(texts, `*`, repo=None, repo_dir=None, attended=False, check=None, chunk_size=60000, \*\*check_kwargs)
 
 Check each text of `texts` (lines by place) and return the findings, in place order.
 
@@ -91,7 +91,7 @@ runs unattended and fails closed. `check` is the check function (default
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](#pubcheck.diff.DiffFinding)]
 
-### pubcheck.diff.chunks(lines, , size=60000)
+### pubcheck.diff.chunks(lines, `*`, size=60000)
 
 `lines` joined into texts of at most about `size` characters, never splitting a line.
 
@@ -127,7 +127,7 @@ The exit code of a set of findings: 0 none, 1 a flag, 2 something could not be c
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### pubcheck.diff.resolve_target(repo, repo_dir, , attended, check_kwargs)
+### pubcheck.diff.resolve_target(repo, repo_dir, `*`, attended, check_kwargs)
 
 `(repo, repo_dir, public)` for the checks of one change: the target is asked once.
 

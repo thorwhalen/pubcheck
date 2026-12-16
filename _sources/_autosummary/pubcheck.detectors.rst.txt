@@ -16,6 +16,7 @@ pubcheck.detectors
       DETECTORS
       UNATTENDED_DETECTORS
       SHARED_DETECTORS
+      HOUSE_DETECTORS
    
    .. rubric:: Functions
 

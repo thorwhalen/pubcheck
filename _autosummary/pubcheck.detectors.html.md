@@ -37,6 +37,17 @@ runs in full: any other private repo, even one of the same owner, may have reade
 target’s do not (outside collaborators read one repository, not the organisation).
 If the target is later made public, what was posted to it was checked only this far.
 
+A **house** target (a private repository of one of the operator’s own organisations, with
+no outside collaborator and no pending invitation) gets [`HOUSE_DETECTORS`](#pubcheck.detectors.HOUSE_DETECTORS):
+`private-ref`, house-aware, credentials, and @mentions when unattended. Its readers are
+members of the operator’s own organisations (`ctx["house_owners"]`, given with the call): a
+reference to the operator’s own private work, a session link, a private document or path
+tells them only that it exists. So in a house post `private-ref` does not apply
+`private_patterns` nor this machine’s paths, applies the companion pattern only when
+`private_owner` is not a house owner, and flags a private repository only when its owner
+is not a house owner (a client’s private work is not the house’s to read). A credential
+still grants access and a mention still notifies a person.
+
 ```pycon
 >>> findings(["As the owner asked, we fixed it"], {})
 [('owner-relation', 'the owner asked')]
@@ -48,15 +59,16 @@ If the target is later made public, what was posted to it was checked only this 
 
 ### Module Attributes
 
-| [`MIN_BARE_NAME_LEN`](#pubcheck.detectors.MIN_BARE_NAME_LEN)    | A private repo's bare name (no owner) shorter than this is too likely to be a word.                                                                                           |
-|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`PRIVATE_DOC`](#pubcheck.detectors.PRIVATE_DOC)          | A public text that sends its reader to something only the owner can open.                                                                                                     |
-| [`SCANNER_ARGS`](#pubcheck.detectors.SCANNER_ARGS)         | The arguments of a gitleaks-compatible scanner's `stdin` command (betterleaks 1.x and gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find. |
-| [`SCANNER_ENV_DROPPED`](#pubcheck.detectors.SCANNER_ENV_DROPPED)  | Environment variables that would switch a scanner's live validation on; never passed.                                                                                         |
-| [`SCANNER_TIMEOUT`](#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                      |
-| [`DETECTORS`](#pubcheck.detectors.DETECTORS)            | the seam is this tuple.                                                                                                                                                       |
-| [`UNATTENDED_DETECTORS`](#pubcheck.detectors.UNATTENDED_DETECTORS) | nobody chose to notify that person.                                                                                                                                           |
-| [`SHARED_DETECTORS`](#pubcheck.detectors.SHARED_DETECTORS)     | what such readers may not see.                                                                                                                                                |
+| [`MIN_BARE_NAME_LEN`](#pubcheck.detectors.MIN_BARE_NAME_LEN)    | A private repo's bare name (no owner) shorter than this is too likely to be a word.                                                                                                                                                         |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`PRIVATE_DOC`](#pubcheck.detectors.PRIVATE_DOC)          | A public text that sends its reader to something only the owner can open.                                                                                                                                                                   |
+| [`SCANNER_ARGS`](#pubcheck.detectors.SCANNER_ARGS)         | The arguments of a gitleaks-compatible scanner's `stdin` command (betterleaks 1.x and gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find.                                                               |
+| [`SCANNER_ENV_DROPPED`](#pubcheck.detectors.SCANNER_ENV_DROPPED)  | Environment variables that would switch a scanner's live validation on; never passed.                                                                                                                                                       |
+| [`SCANNER_TIMEOUT`](#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                                                                                    |
+| [`DETECTORS`](#pubcheck.detectors.DETECTORS)            | the seam is this tuple.                                                                                                                                                                                                                     |
+| [`UNATTENDED_DETECTORS`](#pubcheck.detectors.UNATTENDED_DETECTORS) | nobody chose to notify that person.                                                                                                                                                                                                         |
+| [`SHARED_DETECTORS`](#pubcheck.detectors.SHARED_DETECTORS)     | what such readers may not see.                                                                                                                                                                                                              |
+| [`HOUSE_DETECTORS`](#pubcheck.detectors.HOUSE_DETECTORS)      | For a house target (private, read only by members of the operator's own organisations): they may see references to the operator's own private work, not another owner's private repository (`private_ref` is house-aware) nor a credential. |
 
 ### Functions
 
@@ -86,6 +98,12 @@ the seam is this tuple.
 
 * **Type:**
   The detectors for an attended writer (a Claude Code session)
+
+### pubcheck.detectors.HOUSE_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function private_ref>, <function credential>, <function scanner_credential>)*
+
+For a house target (private, read only by members of the operator’s own organisations):
+they may see references to the operator’s own private work, not another owner’s private
+repository (`private_ref` is house-aware) nor a credential.
 
 ### pubcheck.detectors.MIN_BARE_NAME_LEN *= 5*
 
@@ -188,7 +206,19 @@ References to a private artefact: “see the owner digest”, “in the private 
 
 Private repos, companions, the operator’s private patterns and this machine’s paths.
 
-### pubcheck.detectors.private_repo_names(private_slugs, public_slugs=(), , target='', public_names=())
+In a house post (`ctx["audience"] == "house"`) only what is not the house’s own:
+another owner’s private repository, and companions when `private_owner` is not a
+house owner.
+
+```pycon
+>>> ctx = {"audience": "house", "private_owner": "octo", "private_patterns": [r"work/x"],
+...        "private_slugs": ["acme/ledger", "clientco/merger"],
+...        "house_owners": ["acme", "octo"]}
+>>> private_ref("acme/ledger, octo/_notes, work/x and clientco/merger", ctx)
+[('private-ref', 'clientco/merger')]
+```
+
+### pubcheck.detectors.private_repo_names(private_slugs, public_slugs=(), `*`, target='', public_names=())
 
 Bare names of private repos distinctive enough to flag without their owner.
 

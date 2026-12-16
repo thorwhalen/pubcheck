@@ -25,17 +25,20 @@ True
 
 ### Module Attributes
 
-| [`FINISH_RESERVE`](#pubcheck.base.FINISH_RESERVE)   | Seconds a check keeps for itself after its lookups (deciding, logging, exiting), so a caller that kills it at its deadline gets an answer instead.   |
-|-------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`SLOW_CHECK`](#pubcheck.base.SLOW_CHECK)       | A check slower than this (seconds) logs what its lookups cost, to find the slow one.                                                                 |
-| [`REAP_SECONDS`](#pubcheck.base.REAP_SECONDS)     | Seconds to reap a killed lookup (its pipes may be held by a process outside its group).                                                              |
-| [`DFLT_SETTINGS`](#pubcheck.base.DFLT_SETTINGS)    | The settings and their defaults.                                                                                                                     |
-| [`SETTINGS_ENV`](#pubcheck.base.SETTINGS_ENV)     | config only).                                                                                                                                        |
+| [`FINISH_RESERVE`](#pubcheck.base.FINISH_RESERVE)       | Seconds a check keeps for itself after its lookups (deciding, logging, exiting), so a caller that kills it at its deadline gets an answer instead.   |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`SLOW_CHECK`](#pubcheck.base.SLOW_CHECK)           | A check slower than this (seconds) logs what its lookups cost, to find the slow one.                                                                 |
+| [`REAP_SECONDS`](#pubcheck.base.REAP_SECONDS)         | Seconds to reap a killed lookup (its pipes may be held by a process outside its group).                                                              |
+| [`DFLT_SETTINGS`](#pubcheck.base.DFLT_SETTINGS)        | The settings and their defaults.                                                                                                                     |
+| [`STRING_LIST_SETTINGS`](#pubcheck.base.STRING_LIST_SETTINGS) | The settings that must be lists of strings; anything else makes the config "invalid".                                                                |
+| [`GITHUB_LOGIN`](#pubcheck.base.GITHUB_LOGIN)         | what a `house_owners` entry and a house target's owner must be before they are compared.                                                             |
+| [`SETTINGS_ENV`](#pubcheck.base.SETTINGS_ENV)         | config only).                                                                                                                                        |
 
 ### Functions
 
-| [`cache_dir`](#pubcheck.base.cache_dir)()                             | Where the vocabulary and the companion answers are cached.                                                                    |
+| [`ascii_lower`](#pubcheck.base.ascii_lower)(text)                       | `text` with ASCII letters lowercased only: a look-alike never folds into a login.                                             |
 |------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| [`cache_dir`](#pubcheck.base.cache_dir)()                             | Where the vocabulary and the companion answers are cached.                                                                    |
 | [`log_event`](#pubcheck.base.log_event)(\*\*fields)                   | Append one event to the private log; never raises.                                                                            |
 | [`settings`](#pubcheck.base.settings)([overrides])                   | [`DFLT_SETTINGS`](#pubcheck.base.DFLT_SETTINGS), then the config file, then the environment, then `overrides`. |
 | [`text_hash`](#pubcheck.base.text_hash)(\*texts)                      | A short hash of the texts: pairs log events and desk items without copying the text.                                          |
@@ -70,7 +73,7 @@ The lookups as JSON-ready rows `[label, seconds, outcome]`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)]
 
-#### run(argv, , cap=8.0, stdin=None, env=None, cwd=None)
+#### run(argv, `*`, cap=8.0, stdin=None, env=None, cwd=None)
 
 `subprocess.run` within the budget; `None` when out of time or on failure.
 
@@ -84,7 +87,7 @@ which runs on until its own end.
 
 Whether a lookup ran out of time or was skipped for lack of it.
 
-### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'private_issues': None, 'private_owner': None, 'private_patterns': (), 'review_targets': ()}*
+### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'house_owners': (), 'private_issues': None, 'private_owner': None, 'private_patterns': (), 'review_targets': ()}*
 
 The settings and their defaults. Everything that names the operator’s own repos or
 folders is unset by default and lives in their config file, never in this code:
@@ -106,6 +109,14 @@ folders is unset by default and lives in their config file, never in this code:
 Seconds a check keeps for itself after its lookups (deciding, logging, exiting), so a
 caller that kills it at its deadline gets an answer instead.
 
+### pubcheck.base.GITHUB_LOGIN *= re.compile('[A-Za-z0-9](?:[A-Za-z0-9-]\*[A-Za-z0-9])?', re.ASCII)*
+
+what a `house_owners` entry
+and a house target’s owner must be before they are compared.
+
+* **Type:**
+  A GitHub login (ASCII letters, digits, inner hyphens)
+
 ### pubcheck.base.REAP_SECONDS *= 0.2*
 
 Seconds to reap a killed lookup (its pipes may be held by a process outside its group).
@@ -120,6 +131,22 @@ config only).
 ### pubcheck.base.SLOW_CHECK *= 3.0*
 
 A check slower than this (seconds) logs what its lookups cost, to find the slow one.
+
+### pubcheck.base.STRING_LIST_SETTINGS *= ('review_targets', 'house_owners')*
+
+The settings that must be lists of strings; anything else makes the config “invalid”.
+
+### pubcheck.base.ascii_lower(text)
+
+`text` with ASCII letters lowercased only: a look-alike never folds into a login.
+
+```pycon
+>>> ascii_lower("Acme"), ascii_lower("Korg") == "korg"
+('acme', False)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### pubcheck.base.cache_dir()
 
@@ -150,6 +177,20 @@ Append one event to the private log; never raises.
 file as an empty one. `"absent"` (no file anywhere, a user who never configured
 pubcheck) is told apart from the others so a caller can choose.
 
+`review_targets` and `house_owners` must be lists of strings: any other value (a
+string, which would split into letters) makes `config_status` `"invalid"` and the
+setting empty, so a caller that fails closed holds everything. `house_owners`
+entries are stripped and must then be GitHub logins ([`GITHUB_LOGIN`](#pubcheck.base.GITHUB_LOGIN)).
+
+```pycon
+>>> settings({"house_owners": [" octo "]})["house_owners"]
+('octo',)
+>>> settings({"house_owners": "octo"})["config_status"]
+'invalid'
+>>> settings({"house_owners": ["octo/*"]})["config_status"]
+'invalid'
+```
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
@@ -160,7 +201,7 @@ A short hash of the texts: pairs log events and desk items without copying the t
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### pubcheck.base.write_private(path, text, , append=False)
+### pubcheck.base.write_private(path, text, `*`, append=False)
 
 Write `text` to `path` with mode 0600, in a 0700 folder (atomically unless appending).
 

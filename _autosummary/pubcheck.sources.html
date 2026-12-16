@@ -96,6 +96,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#pubcheck.sources.MAX_READERSHIP_PAUSE"><code class="docutils literal notranslate"><span class="pre">MAX_READERSHIP_PAUSE</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.sources.READERSHIP_PAUSE"><code class="docutils literal notranslate"><span class="pre">READERSHIP_PAUSE</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.sources.READERSHIP_QUERY"><code class="docutils literal notranslate"><span class="pre">READERSHIP_QUERY</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.sources.READERSHIP_TRIES"><code class="docutils literal notranslate"><span class="pre">READERSHIP_TRIES</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.cache_key"><code class="docutils literal notranslate"><span class="pre">cache_key()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.cached_visibility"><code class="docutils literal notranslate"><span class="pre">cached_visibility()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.companion_exists"><code class="docutils literal notranslate"><span class="pre">companion_exists()</span></code></a></li>
@@ -103,6 +107,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.sources.lookup_visibility"><code class="docutils literal notranslate"><span class="pre">lookup_visibility()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.origin"><code class="docutils literal notranslate"><span class="pre">origin()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.parse_slug"><code class="docutils literal notranslate"><span class="pre">parse_slug()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.sources.repo_readership"><code class="docutils literal notranslate"><span class="pre">repo_readership()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.terms_for"><code class="docutils literal notranslate"><span class="pre">terms_for()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.vocabulary"><code class="docutils literal notranslate"><span class="pre">vocabulary()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.write_visibility"><code class="docutils literal notranslate"><span class="pre">write_visibility()</span></code></a></li>
@@ -153,6 +158,10 @@ data-aria-dark="Switch to auto color mode">
 fresh entry is read, whatever its remote spelling. A miss asks <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">repo</span> <span class="pre">view</span></code> and records
 the answer in the same format. Unknown (offline, no <code class="docutils literal notranslate"><span class="pre">gh</span></code>, no such repo) is <code class="docutils literal notranslate"><span class="pre">None</span></code>,
 which the check treats as public.</p>
+<p><strong>Readership</strong> (<a class="reference internal" href="#pubcheck.sources.repo_readership" title="pubcheck.sources.repo_readership"><code class="xref py py-func docutils literal notranslate"><span class="pre">repo_readership()</span></code></a>) is one fresh GraphQL call, never cached: a
+repository’s visibility, whether an organisation owns it, and how many outside
+collaborators it has. correspond’s <code class="docutils literal notranslate"><span class="pre">before_send</span></code> asks it before treating a target as a
+house target; any doubt is <code class="docutils literal notranslate"><span class="pre">None</span></code>, and the target is then checked as shared.</p>
 <p><strong>The registry</strong> is acquaint’s Do-not-identify vocabulary for a public audience
 (<code class="docutils literal notranslate"><span class="pre">acquaint</span> <span class="pre">disclosure</span> <span class="pre">--audience</span> <span class="pre">'{&quot;scope&quot;:</span> <span class="pre">&quot;public&quot;}'</span> <span class="pre">--json</span></code>), cached an hour in
 <code class="docutils literal notranslate"><span class="pre">~/.cache/public-text-guard/</span></code> (<code class="docutils literal notranslate"><span class="pre">term</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code> only, mode 0600). A stale cache
@@ -163,6 +172,25 @@ to use instead (tests).</p>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">terms_for</span><span class="p">([{</span><span class="s2">"term"</span><span class="p">:</span> <span class="s2">"Ada Quill"</span><span class="p">,</span> <span class="s2">"entity"</span><span class="p">:</span> <span class="s2">"person:a"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"term"</span><span class="p">:</span> <span class="s2">"AQ"</span><span class="p">,</span> <span class="s2">"entity"</span><span class="p">:</span> <span class="s2">"person:a"</span><span class="p">}],</span> <span class="s2">"o/r"</span><span class="p">)</span>
 </span><span data-line="4"><span class="go">['Ada Quill']</span>
 </span></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_QUERY" title="pubcheck.sources.READERSHIP_QUERY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_QUERY</span></code></a></p></td>
+<td><p>the name GitHub answers for (a transferred or renamed repository is followed to its new name), visibility, organisation, outsiders.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_TRIES" title="pubcheck.sources.READERSHIP_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_TRIES</span></code></a></p></td>
+<td><p>Tries of the readership lookup (a second only when the first returned no JSON).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_PAUSE" title="pubcheck.sources.READERSHIP_PAUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_PAUSE</span></code></a></p></td>
+<td><p>Seconds between two tries of the readership lookup.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.MAX_READERSHIP_PAUSE" title="pubcheck.sources.MAX_READERSHIP_PAUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_READERSHIP_PAUSE</span></code></a></p></td>
+<td><p>a write is waiting.</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
@@ -189,18 +217,57 @@ to use instead (tests).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.parse_slug" title="pubcheck.sources.parse_slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_slug</span></code></a>(remote_url)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">owner/repo</span></code> from a github.com remote URL, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.terms_for" title="pubcheck.sources.terms_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">terms_for</span></code></a>(vocab, repo)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.repo_readership" title="pubcheck.sources.repo_readership"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repo_readership</span></code></a>(slug, *, budget[, tries, pause])</p></td>
+<td><p>Who may read <code class="docutils literal notranslate"><span class="pre">slug</span></code>, fresh from GitHub: <code class="docutils literal notranslate"><span class="pre">{name_with_owner,</span> <span class="pre">visibility,</span> <span class="pre">in_organization,</span> <span class="pre">outside_collaborators}</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.terms_for" title="pubcheck.sources.terms_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">terms_for</span></code></a>(vocab, repo)</p></td>
 <td><p>The terms to scan for when posting to <code class="docutils literal notranslate"><span class="pre">repo</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.vocabulary" title="pubcheck.sources.vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vocabulary</span></code></a>(*, budget)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.vocabulary" title="pubcheck.sources.vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vocabulary</span></code></a>(*, budget)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(rows,</span> <span class="pre">available)</span></code>: acquaint's public-audience vocabulary <code class="docutils literal notranslate"><span class="pre">[{term,</span> <span class="pre">entity}]</span></code>, cached <code class="docutils literal notranslate"><span class="pre">VOCAB_TTL</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.write_visibility" title="pubcheck.sources.write_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_visibility</span></code></a>(slug, is_private[, remote])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.write_visibility" title="pubcheck.sources.write_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_visibility</span></code></a>(slug, is_private[, remote])</p></td>
 <td><p>Record a verdict in the shared cache's format.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.sources.MAX_READERSHIP_PAUSE">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">MAX_READERSHIP_PAUSE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.5</span></span><a class="headerlink" href="#pubcheck.sources.MAX_READERSHIP_PAUSE" title="Link to this definition">#</a></dt>
+<dd><p>a write is waiting.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The longest pause between two tries, whatever a caller asks</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.sources.READERSHIP_PAUSE">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">READERSHIP_PAUSE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.25</span></span><a class="headerlink" href="#pubcheck.sources.READERSHIP_PAUSE" title="Link to this definition">#</a></dt>
+<dd><p>Seconds between two tries of the readership lookup.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.sources.READERSHIP_QUERY">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">READERSHIP_QUERY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'query($o:String!,$n:String!){repository(owner:$o,name:$n){nameWithOwner</span> <span class="pre">visibility</span> <span class="pre">isInOrganization</span> <span class="pre">collaborators(affiliation:OUTSIDE){totalCount}}}'</span></span><a class="headerlink" href="#pubcheck.sources.READERSHIP_QUERY" title="Link to this definition">#</a></dt>
+<dd><p>the name GitHub answers for (a
+transferred or renamed repository is followed to its new name), visibility,
+organisation, outsiders.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>One GraphQL query for what makes a house target</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.sources.READERSHIP_TRIES">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">READERSHIP_TRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#pubcheck.sources.READERSHIP_TRIES" title="Link to this definition">#</a></dt>
+<dd><p>Tries of the readership lookup (a second only when the first returned no JSON).</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.sources.cache_key">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">cache_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">remote_url</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#cache_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.cache_key" title="Link to this definition">#</a></dt>
@@ -249,6 +316,25 @@ to use instead (tests).</p>
 <dt class="sig sig-object py" id="pubcheck.sources.parse_slug">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">parse_slug</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">remote_url</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#parse_slug"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.parse_slug" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">owner/repo</span></code> from a github.com remote URL, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.sources.repo_readership">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">repo_readership</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">slug</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tries</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pause</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.25</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#repo_readership"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.repo_readership" title="Link to this definition">#</a></dt>
+<dd><p>Who may read <code class="docutils literal notranslate"><span class="pre">slug</span></code>, fresh from GitHub:
+<code class="docutils literal notranslate"><span class="pre">{name_with_owner,</span> <span class="pre">visibility,</span> <span class="pre">in_organization,</span> <span class="pre">outside_collaborators}</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">name_with_owner</span></code> is the repository GitHub answered for, which differs from <code class="docutils literal notranslate"><span class="pre">slug</span></code>
+when it followed a transfer or a rename. <code class="docutils literal notranslate"><span class="pre">None</span></code> when it cannot be known: no <code class="docutils literal notranslate"><span class="pre">gh</span></code>, a
+call out of time, an answer with <code class="docutils literal notranslate"><span class="pre">errors</span></code> (<code class="docutils literal notranslate"><span class="pre">collaborators</span></code> is null and FORBIDDEN
+when the account may not count them), a failed exit, or a missing fact. Only a call
+that returned no JSON at all (a transport failure) is tried again, up to <code class="docutils literal notranslate"><span class="pre">tries</span></code> in
+all, <code class="docutils literal notranslate"><span class="pre">pause</span></code> seconds apart (at most <code class="docutils literal notranslate"><span class="pre">MAX_READERSHIP_PAUSE</span></code>): every other answer
+would be the same again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -318,7 +404,7 @@ vocabulary (records not synced to this machine check no name at all).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9fc46840"></script>
+      <script src="../_static/documentation_options.js?v=f0357c94"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

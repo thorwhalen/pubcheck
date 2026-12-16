@@ -97,6 +97,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#pubcheck.detectors.DETECTORS"><code class="docutils literal notranslate"><span class="pre">DETECTORS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.detectors.HOUSE_DETECTORS"><code class="docutils literal notranslate"><span class="pre">HOUSE_DETECTORS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.MIN_BARE_NAME_LEN"><code class="docutils literal notranslate"><span class="pre">MIN_BARE_NAME_LEN</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.PRIVATE_DOC"><code class="docutils literal notranslate"><span class="pre">PRIVATE_DOC</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.detectors.SCANNER_ARGS"><code class="docutils literal notranslate"><span class="pre">SCANNER_ARGS</span></code></a></li>
@@ -193,6 +194,16 @@ work they share, so <code class="docutils literal notranslate"><span class="pre"
 runs in full: any other private repo, even one of the same owner, may have readers the
 target’s do not (outside collaborators read one repository, not the organisation).
 If the target is later made public, what was posted to it was checked only this far.</p>
+<p>A <strong>house</strong> target (a private repository of one of the operator’s own organisations, with
+no outside collaborator and no pending invitation) gets <a class="reference internal" href="#pubcheck.detectors.HOUSE_DETECTORS" title="pubcheck.detectors.HOUSE_DETECTORS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HOUSE_DETECTORS</span></code></a>:
+<code class="docutils literal notranslate"><span class="pre">private-ref</span></code>, house-aware, credentials, and &#64;mentions when unattended. Its readers are
+members of the operator’s own organisations (<code class="docutils literal notranslate"><span class="pre">ctx[&quot;house_owners&quot;]</span></code>, given with the call): a
+reference to the operator’s own private work, a session link, a private document or path
+tells them only that it exists. So in a house post <code class="docutils literal notranslate"><span class="pre">private-ref</span></code> does not apply
+<code class="docutils literal notranslate"><span class="pre">private_patterns</span></code> nor this machine’s paths, applies the companion pattern only when
+<code class="docutils literal notranslate"><span class="pre">private_owner</span></code> is not a house owner, and flags a private repository only when its owner
+is not a house owner (a client’s private work is not the house’s to read). A credential
+still grants access and a mention still notifies a person.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">findings</span><span class="p">([</span><span class="s2">"As the owner asked, we fixed it"</span><span class="p">],</span> <span class="p">{})</span>
 </span><span data-line="2"><span class="go">[('owner-relation', 'the owner asked')]</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">findings</span><span class="p">([</span><span class="s2">"ping @octocat about it"</span><span class="p">],</span> <span class="p">{},</span> <span class="n">detectors</span><span class="o">=</span><span class="n">UNATTENDED_DETECTORS</span><span class="p">)</span>
@@ -228,6 +239,9 @@ If the target is later made public, what was posted to it was checked only this 
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.detectors.SHARED_DETECTORS" title="pubcheck.detectors.SHARED_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHARED_DETECTORS</span></code></a></p></td>
 <td><p>what such readers may not see.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.detectors.HOUSE_DETECTORS" title="pubcheck.detectors.HOUSE_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HOUSE_DETECTORS</span></code></a></p></td>
+<td><p>For a house target (private, read only by members of the operator's own organisations): they may see references to the operator's own private work, not another owner's private repository (<code class="docutils literal notranslate"><span class="pre">private_ref</span></code> is house-aware) nor a credential.</p></td>
 </tr>
 </tbody>
 </table>
@@ -297,6 +311,14 @@ If the target is later made public, what was posted to it was checked only this 
 <dd class="field-odd"><p>The detectors for an attended writer (a Claude Code session)</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.detectors.HOUSE_DETECTORS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.detectors.</span></span><span class="sig-name descname"><span class="pre">HOUSE_DETECTORS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">private_ref&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">credential&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">scanner_credential&gt;)</span></span><a class="headerlink" href="#pubcheck.detectors.HOUSE_DETECTORS" title="Link to this definition">#</a></dt>
+<dd><p>For a house target (private, read only by members of the operator’s own organisations):
+they may see references to the operator’s own private work, not another owner’s private
+repository (<code class="docutils literal notranslate"><span class="pre">private_ref</span></code> is house-aware) nor a credential.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -441,6 +463,16 @@ to <a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.redact" 
 <dt class="sig sig-object py" id="pubcheck.detectors.private_ref">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.detectors.</span></span><span class="sig-name descname"><span class="pre">private_ref</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/detectors.html#private_ref"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.detectors.private_ref" title="Link to this definition">#</a></dt>
 <dd><p>Private repos, companions, the operator’s private patterns and this machine’s paths.</p>
+<p>In a house post (<code class="docutils literal notranslate"><span class="pre">ctx[&quot;audience&quot;]</span> <span class="pre">==</span> <span class="pre">&quot;house&quot;</span></code>) only what is not the house’s own:
+another owner’s private repository, and companions when <code class="docutils literal notranslate"><span class="pre">private_owner</span></code> is not a
+house owner.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">ctx</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"house"</span><span class="p">,</span> <span class="s2">"private_owner"</span><span class="p">:</span> <span class="s2">"octo"</span><span class="p">,</span> <span class="s2">"private_patterns"</span><span class="p">:</span> <span class="p">[</span><span class="sa">r</span><span class="s2">"work/x"</span><span class="p">],</span>
+</span><span data-line="2"><span class="gp">... </span>       <span class="s2">"private_slugs"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"acme/ledger"</span><span class="p">,</span> <span class="s2">"clientco/merger"</span><span class="p">],</span>
+</span><span data-line="3"><span class="gp">... </span>       <span class="s2">"house_owners"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"acme"</span><span class="p">,</span> <span class="s2">"octo"</span><span class="p">]}</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">private_ref</span><span class="p">(</span><span class="s2">"acme/ledger, octo/_notes, work/x and clientco/merger"</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
+</span><span data-line="5"><span class="go">[('private-ref', 'clientco/merger')]</span>
+</span></pre></div>
+</div>
 </dd></dl>
 
 <dl class="py function">
@@ -532,7 +564,7 @@ an <strong>unattended</strong> one raises <a class="reference internal" href="#p
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9fc46840"></script>
+      <script src="../_static/documentation_options.js?v=f0357c94"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

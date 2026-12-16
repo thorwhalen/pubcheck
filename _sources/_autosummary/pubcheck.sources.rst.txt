@@ -4,6 +4,15 @@ pubcheck.sources
 .. automodule:: pubcheck.sources
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      READERSHIP_QUERY
+      READERSHIP_TRIES
+      READERSHIP_PAUSE
+      MAX_READERSHIP_PAUSE
+   
    .. rubric:: Functions
 
    .. autosummary::
@@ -15,6 +24,7 @@ pubcheck.sources
       lookup_visibility
       origin
       parse_slug
+      repo_readership
       terms_for
       vocabulary
       write_visibility

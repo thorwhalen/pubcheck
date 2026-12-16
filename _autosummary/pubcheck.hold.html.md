@@ -26,7 +26,7 @@ Three modules, one public surface (everything here is importable from `pubcheck.
 | [`redact`](#pubcheck.hold.redact)(text)                                       | `text` with every credential-shaped string replaced by its pattern's name.                                                                                    |
 | [`resolve_hold`](#pubcheck.hold.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
 
-### pubcheck.hold.approve(key, , now=None)
+### pubcheck.hold.approve(key, `*`, now=None)
 
 Approve, once, the post held under `key`: the next send of the same text to the
 same target passes. False when no hold has that key.
@@ -38,14 +38,14 @@ after `APPROVAL_SECONDS`.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### pubcheck.hold.consume_approval(key, , now=None)
+### pubcheck.hold.consume_approval(key, `*`, now=None)
 
 Whether `key` was approved (and not expired); the approval is used up either way.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### pubcheck.hold.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None, unshared=False)
+### pubcheck.hold.file_hold(verdict, `*`, target, text, title=None, more=(), config=None, budget=None, unshared=False)
 
 File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. Never raises.
 
@@ -57,14 +57,14 @@ the key, and the text stays in the local store (`local_only` in the answer).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.hold.grant_approval(key, , now=None)
+### pubcheck.hold.grant_approval(key, `*`, now=None)
 
 Record an approval for `key` (see [`pubcheck.hold.approve()`](#pubcheck.hold.approve)).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### pubcheck.hold.hold_body(verdict, , target, text, title, more=(), local_only=False, accept=False)
+### pubcheck.hold.hold_body(verdict, `*`, target, text, title, more=(), local_only=False, accept=False)
 
 The desk item’s body: why it was held, what would have been published, and the key.
 
@@ -105,7 +105,7 @@ What makes two holds the same desk item: the same text to the same target.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### pubcheck.hold.resolve_hold(key, outcome, , budget=None)
+### pubcheck.hold.resolve_hold(key, outcome, `*`, budget=None)
 
 Close out a desk item: its body is cut down to the target, the key and the
 `outcome` (the held text is no longer needed there); an ignored one is closed too.

@@ -9,6 +9,9 @@ pubcheck.correspond
    .. autosummary::
    
       UNLISTED
+      UNLISTED_INVITES
+      PENDING
+      HOUSE_LOOKUP_SECONDS
       before_send
    
    .. rubric:: Functions
@@ -16,6 +19,7 @@ pubcheck.correspond
    .. autosummary::
    
       before_send
+      is_house_readership
       make_before_send
       review_target
    

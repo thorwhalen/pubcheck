@@ -21,7 +21,7 @@ the body carries the text’s hash, and an open issue with that hash is reused.
 | [`file_hold`](#pubcheck.hold.desk.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                           |
 | [`resolve_hold`](#pubcheck.hold.desk.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
 
-### pubcheck.hold.desk.approve(key, , now=None)
+### pubcheck.hold.desk.approve(key, `*`, now=None)
 
 Approve, once, the post held under `key`: the next send of the same text to the
 same target passes. False when no hold has that key.
@@ -33,7 +33,7 @@ after `APPROVAL_SECONDS`.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### pubcheck.hold.desk.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None, unshared=False)
+### pubcheck.hold.desk.file_hold(verdict, `*`, target, text, title=None, more=(), config=None, budget=None, unshared=False)
 
 File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. Never raises.
 
@@ -45,7 +45,7 @@ the key, and the text stays in the local store (`local_only` in the answer).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.hold.desk.resolve_hold(key, outcome, , budget=None)
+### pubcheck.hold.desk.resolve_hold(key, outcome, `*`, budget=None)
 
 Close out a desk item: its body is cut down to the target, the key and the
 `outcome` (the held text is no longer needed there); an ignored one is closed too.

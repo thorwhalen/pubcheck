@@ -55,14 +55,14 @@ For the author: what was found, by category, and where the private context goes.
 
 Whether a writer must hold the text instead of publishing it.
 
-#### to_json(, terms=False)
+#### to_json(`*`, terms=False)
 
 The verdict as JSON: categories, never the text; the matched terms only on request.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.check(text, , repo=None, title=None, more=(), unattended=False, public=None, shared=False, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
@@ -70,7 +70,15 @@ Check `text` (and `title`) for publication to `repo`; never raises.
 people a post notifies as `@login`). `public` skips the visibility lookup when the
 caller already knows (correspond’s audience). `shared` says the target is private
 but read by others than the operator (it implies a known, non-public visibility):
-[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed. `repo_dir` names a checkout whose
+[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed.
+`house` says the target is private and read only by members of the operator’s own
+organisations (the caller has made sure of it, as correspond’s `before_send` does):
+it is checked as `shared` is (and implies it), but with
+[`HOUSE_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.HOUSE_DETECTORS), and the verdict’s visibility is
+`"house"`. `house_owners` are the owners whose private repositories a house post
+may name (the caller’s, which made it a house; none by default, so a house check
+with no owners excuses no repository). `public` with `shared` or `house` is a
+`ValueError`. `repo_dir` names a checkout whose
 `origin` is the target when `repo` is not given. `detectors` defaults by
 `unattended`. `override` is ignored when `unattended`: nobody is there to give a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.
@@ -82,7 +90,7 @@ than `MAX_TEXT` as unavailable.
 * **Return type:**
   [`Verdict`](pubcheck.core.html.md#pubcheck.core.Verdict)
 
-### pubcheck.check_diff(base='origin/main', , repo=None, repo_dir=None, body=None, attended=False, head='HEAD', \*\*check_kwargs)
+### pubcheck.check_diff(base='origin/main', `*`, repo=None, repo_dir=None, body=None, attended=False, head='HEAD', \*\*check_kwargs)
 
 What a change adds, checked for publication to `repo`: the findings (empty: all pass).
 
@@ -94,7 +102,7 @@ is presumed public. `attended` and the rest are as in `check_texts()`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`DiffFinding`](pubcheck.diff.html.md#pubcheck.diff.DiffFinding)]
 
-### pubcheck.file_hold(verdict, , target, text, title=None, more=(), config=None, budget=None, unshared=False)
+### pubcheck.file_hold(verdict, `*`, target, text, title=None, more=(), config=None, budget=None, unshared=False)
 
 File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`. Never raises.
 

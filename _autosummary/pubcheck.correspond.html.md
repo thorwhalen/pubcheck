@@ -22,6 +22,34 @@ session links, the operator’s other private work and paths, and @mentions. Onl
 audience of the operator alone (their own devices, a private repository nobody else
 reads) passes unchanged.
 
+**House targets.** A private repository of one of the operator’s own organisations, read
+only by that organisation’s members, is a fourth audience: they may see references to the
+operator’s own private work, so only a private repository of another owner (a client’s),
+credentials and @mentions are held (`check(..., shared=True, house=True)`; in a house
+post `private_patterns` and this machine’s paths are not applied). The `house_owners`
+setting lists the GitHub organisations that are the operator’s own (ASCII
+case-insensitive; empty, the default, turns this off). List an organisation only if every
+member of it, present and future, and every app installed on its repositories may read
+references to the operator’s other private work: invitations to the organisation itself
+are not checked (a repository’s are), and a user account listed there never makes a house
+target. What no house member may see belongs under `review_targets`. A shared write is a
+house write only when, checked in this order, cheapest first:
+
+1. it is not to a review target, and the config is not unknown (those are held as above);
+2. it is a `github:` conversation whose owner is a GitHub login in `house_owners`;
+3. correspond’s audience has scope `org` (a user’s repository is never one: every other
+   reader of it is an outsider), with no pending invitation among its readers and no
+   collaborators or invitations it could not list;
+4. a fresh GitHub answer ([`pubcheck.sources.repo_readership()`](pubcheck.sources.html.md#pubcheck.sources.repo_readership), one GraphQL call with
+   its own `HOUSE_LOOKUP_SECONDS`, tried twice only when no JSON came back) is for the
+   repository asked about (not one it was transferred or renamed to), and says it is
+   private (not internal), owned by an organisation, with no outside collaborator.
+
+It fails closed: any condition that does not hold or cannot be known (no `gh`, a failed
+or slow call, an account that may not count collaborators, an error in the lookup) leaves
+the write checked as shared, with the check’s full budget. A dry run makes this one read,
+as it makes the audience lookup, so that its plan predicts the real verdict.
+
 A held write raises `correspond.errors.NeedsApproval` with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
 item ([`pubcheck.hold.file_hold()`](pubcheck.hold.html.md#pubcheck.hold.file_hold)), whose URL is in the details as `desk_item`.
@@ -51,27 +79,68 @@ Not covered: the contents of attached files (the check reads prose, not files).
 
 | [`UNLISTED`](#pubcheck.correspond.UNLISTED)                                     | correspond's reader class for a GitHub repository whose collaborators it could not list (its own constant when correspond is importable, this copy otherwise).   |
 |-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`UNLISTED_INVITES`](#pubcheck.correspond.UNLISTED_INVITES)                             | The same for invitations it could not list (an invited person reads once they accept).                                                                           |
+| [`PENDING`](#pubcheck.correspond.PENDING)                                      | correspond's `authority` of a reader who was invited and has not accepted yet.                                                                                   |
+| [`HOUSE_LOOKUP_SECONDS`](#pubcheck.correspond.HOUSE_LOOKUP_SECONDS)                         | Seconds the house readership lookup may take (at most the configured budget); the check that follows keeps its own full budget, whatever the lookup did.         |
 | [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...]) | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                          |
 
 ### Functions
 
-| [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])   | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.   |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`make_before_send`](#pubcheck.correspond.make_before_send)(\*[, config, hold, check])    | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).  |
-| [`review_target`](#pubcheck.correspond.review_target)(target, patterns)                | The first of `patterns` that `target` (a correspond reference) matches, or `""`.          |
+| [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])     | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                                                                                                                                                                                         |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`is_house_readership`](#pubcheck.correspond.is_house_readership)(facts, slug)                 | Whether a [`pubcheck.sources.repo_readership()`](pubcheck.sources.html.md#pubcheck.sources.repo_readership) answer for `slug` makes a house target: about `slug` itself (GitHub follows a transfer or a rename to another owner), private (not internal), owned by an organisation, no outside collaborator. |
+| [`make_before_send`](#pubcheck.correspond.make_before_send)(\*[, config, hold, check, ...]) | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).                                                                                                                                                                                                                                        |
+| [`review_target`](#pubcheck.correspond.review_target)(target, patterns)                  | The first of `patterns` that `target` (a correspond reference) matches, or `""`.                                                                                                                                                                                                                                                |
+
+### pubcheck.correspond.HOUSE_LOOKUP_SECONDS *= 4.0*
+
+Seconds the house readership lookup may take (at most the configured budget); the check
+that follows keeps its own full budget, whatever the lookup did.
+
+### pubcheck.correspond.PENDING *= 'pending invitation'*
+
+correspond’s `authority` of a reader who was invited and has not accepted yet.
 
 ### pubcheck.correspond.UNLISTED *= 'collaborators and team members the gh account cannot list'*
 
 correspond’s reader class for a GitHub repository whose collaborators it could not
 list (its own constant when correspond is importable, this copy otherwise).
 
-### pubcheck.correspond.before_send(ref, draft, audience, , operation='send', dry_run=False, message_id=None, \*\*context)
+### pubcheck.correspond.UNLISTED_INVITES *= 'invitations to the repository that the gh account cannot list (an invited person reads it once they accept)'*
+
+The same for invitations it could not list (an invited person reads once they accept).
+
+### pubcheck.correspond.before_send(ref, draft, audience, `*`, operation='send', dry_run=False, message_id=None, \*\*context)
 
 The check correspond’s config names: `before_send = "pubcheck.correspond:before_send"`.
 
-### pubcheck.correspond.make_before_send(\*, config=None, hold=<function file_hold>, check=<function check>)
+### pubcheck.correspond.is_house_readership(facts, slug)
+
+Whether a [`pubcheck.sources.repo_readership()`](pubcheck.sources.html.md#pubcheck.sources.repo_readership) answer for `slug` makes a house
+target: about `slug` itself (GitHub follows a transfer or a rename to another owner),
+private (not internal), owned by an organisation, no outside collaborator.
+
+```pycon
+>>> f = {"name_with_owner": "acme/vault", "visibility": "PRIVATE",
+...      "in_organization": True, "outside_collaborators": 0}
+>>> is_house_readership(f, "Acme/vault"), is_house_readership(f, "other/vault")
+(True, False)
+>>> is_house_readership({**f, "visibility": "INTERNAL"}, "acme/vault")
+False
+>>> is_house_readership(None, "acme/vault")
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### pubcheck.correspond.make_before_send(\*, config=None, hold=<function file_hold>, check=<function check>, readership=<function repo_readership>)
 
 A correspond `before_send` check; `config` overrides pubcheck’s settings (`hold_repo`…).
+
+`readership` answers who may read a repository (`repo_readership(slug, *, budget)`),
+asked only for a would-be house target, dry run or not, within its own
+`HOUSE_LOOKUP_SECONDS`; an error in it is no answer (not house).
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`None`](https://docs.python.org/3/builtins/constants.html#None)]

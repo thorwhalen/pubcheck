@@ -21,14 +21,14 @@ approval is a timestamp, used up by [`consume_approval()`](#pubcheck.hold.store.
 
 How long an approval stays valid, in seconds.
 
-### pubcheck.hold.store.consume_approval(key, , now=None)
+### pubcheck.hold.store.consume_approval(key, `*`, now=None)
 
 Whether `key` was approved (and not expired); the approval is used up either way.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### pubcheck.hold.store.grant_approval(key, , now=None)
+### pubcheck.hold.store.grant_approval(key, `*`, now=None)
 
 Record an approval for `key` (see [`pubcheck.hold.approve()`](pubcheck.hold.html.md#pubcheck.hold.approve)).
 

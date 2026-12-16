@@ -43,7 +43,7 @@ A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN 
 
 What a desk item shows instead of a text whose credential only the scanner found.
 
-### pubcheck.hold.render.hold_body(verdict, , target, text, title, more=(), local_only=False, accept=False)
+### pubcheck.hold.render.hold_body(verdict, `*`, target, text, title, more=(), local_only=False, accept=False)
 
 The desk item’s body: why it was held, what would have been published, and the key.
 

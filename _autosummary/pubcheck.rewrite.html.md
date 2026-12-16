@@ -52,7 +52,7 @@ Apply each plan; yields `(fix, outcome)`.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### pubcheck.rewrite.plan_fixes(units, hits, , rules={'abs-path': (('(?<![\\\\w.$])/Users/[A-Za-z][\\\\w.-]\*/Dropbox/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/root/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/(?:Users|home)/[A-Za-z][\\\\w.-]\*', '~'), ('(?<![\\\\w.$])/root(?=/)', '~'))})
+### pubcheck.rewrite.plan_fixes(units, hits, `*`, rules={'abs-path': (('(?<![\\\\w.$])/Users/[A-Za-z][\\\\w.-]\*/Dropbox/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/root/py/proj(?=/|\\\\b)', '$PP'), ('(?<![\\\\w.$])/(?:Users|home)/[A-Za-z][\\\\w.-]\*', '~'), ('(?<![\\\\w.$])/root(?=/)', '~'))})
 
 One plan per hit: `status` is `fix` (with `new_text` and `diff`) or `skipped` (with `reason`).
 
