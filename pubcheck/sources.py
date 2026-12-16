@@ -110,12 +110,14 @@ def gh_repo_view(slug, *, budget: Budget):
     return "missing" if "Could not resolve to a Repository" in r.stderr else None
 
 
-#: One GraphQL query for what makes a house target: visibility, organisation, outsiders.
+#: One GraphQL query for what makes a house target: the name GitHub answers for (a
+#: transferred or renamed repository is followed to its new name), visibility,
+#: organisation, outsiders.
 READERSHIP_QUERY = (
-    "query($o:String!,$n:String!){repository(owner:$o,name:$n)"
-    "{visibility isInOrganization collaborators(affiliation:OUTSIDE){totalCount}}}"
+    "query($o:String!,$n:String!){repository(owner:$o,name:$n){nameWithOwner "
+    "visibility isInOrganization collaborators(affiliation:OUTSIDE){totalCount}}}"
 )
-#: Tries of the readership lookup (a second only when the first gave no parseable answer).
+#: Tries of the readership lookup (a second only when the first returned no JSON).
 READERSHIP_TRIES = 2
 #: Seconds between two tries of the readership lookup.
 READERSHIP_PAUSE = 0.25
@@ -126,11 +128,12 @@ MAX_READERSHIP_PAUSE = 0.5
 def _readership(data) -> dict | None:
     """The facts of a parsed ``READERSHIP_QUERY`` answer, or ``None`` when one is missing.
 
-    >>> _readership({"data": {"repository": {"visibility": "PRIVATE", "isInOrganization": True,
-    ...     "collaborators": {"totalCount": 0}}}})
-    {'visibility': 'PRIVATE', 'in_organization': True, 'outside_collaborators': 0}
-    >>> _readership({"data": {"repository": {"visibility": "PRIVATE", "isInOrganization": True,
-    ...     "collaborators": None}}}) is None  # the account may not list them
+    >>> repo = {"nameWithOwner": "acme/vault", "visibility": "PRIVATE",
+    ...     "isInOrganization": True, "collaborators": {"totalCount": 0}}
+    >>> _readership({"data": {"repository": repo}})  # doctest: +NORMALIZE_WHITESPACE
+    {'name_with_owner': 'acme/vault', 'visibility': 'PRIVATE', 'in_organization': True,
+     'outside_collaborators': 0}
+    >>> _readership({"data": {"repository": {**repo, "collaborators": None}}}) is None
     True
     """
     inner = data.get("data") if isinstance(data, dict) else None
@@ -140,14 +143,17 @@ def _readership(data) -> dict | None:
     people = repo.get("collaborators")
     count = people.get("totalCount") if isinstance(people, dict) else None
     visibility, in_org = repo.get("visibility"), repo.get("isInOrganization")
+    name = repo.get("nameWithOwner")
     if not (
         isinstance(count, int)
         and not isinstance(count, bool)
         and isinstance(visibility, str)
         and isinstance(in_org, bool)
+        and isinstance(name, str)
     ):
         return None
     return {
+        "name_with_owner": name,
         "visibility": visibility,
         "in_organization": in_org,
         "outside_collaborators": count,
@@ -161,12 +167,16 @@ def repo_readership(
     tries: int = READERSHIP_TRIES,
     pause: float = READERSHIP_PAUSE,
 ) -> dict | None:
-    """Who may read ``slug``, fresh from GitHub: ``{visibility, in_organization, outside_collaborators}``.
+    """Who may read ``slug``, fresh from GitHub:
+    ``{name_with_owner, visibility, in_organization, outside_collaborators}``.
 
-    ``None`` when it cannot be known: no ``gh``, a failed or timed-out call, an answer that
-    does not parse, or one missing a fact (``collaborators`` is null when the account may
-    not list them). A call that gave no parseable answer is tried again, up to ``tries``
-    in all, ``pause`` seconds apart (at most ``MAX_READERSHIP_PAUSE``).
+    ``name_with_owner`` is the repository GitHub answered for, which differs from ``slug``
+    when it followed a transfer or a rename. ``None`` when it cannot be known: no ``gh``, a
+    call out of time, an answer with ``errors`` (``collaborators`` is null and FORBIDDEN
+    when the account may not count them), a failed exit, or a missing fact. Only a call
+    that returned no JSON at all (a transport failure) is tried again, up to ``tries`` in
+    all, ``pause`` seconds apart (at most ``MAX_READERSHIP_PAUSE``): every other answer
+    would be the same again.
     """
     if not shutil.which("gh") or str(slug).count("/") != 1:
         return None
@@ -180,12 +190,14 @@ def repo_readership(
                 break
             time.sleep(wait)
         r = budget.run(argv)
-        if r is None or r.returncode != 0:
-            continue
+        if r is None:
+            return None  # out of time: a second try would be too
         try:
             data = json.loads(r.stdout)
         except ValueError:
-            continue
+            continue  # no answer from GitHub: worth one more try
+        if r.returncode != 0 or not isinstance(data, dict) or data.get("errors"):
+            return None  # GitHub's own answer: asking again would not change it
         return _readership(data)
     return None
 

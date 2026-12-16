@@ -36,11 +36,15 @@ target's do not (outside collaborators read one repository, not the organisation
 If the target is later made public, what was posted to it was checked only this far.
 
 A **house** target (a private repository of one of the operator's own organisations, with
-no outside collaborator and no pending invitation) gets :data:`HOUSE_DETECTORS`: only
-credentials, and @mentions when unattended. Its readers are members of the operator's own
-organisations: a reference to the operator's other private work, a session link or a
-private path tells them only that it exists, while a credential still grants access and a
-mention still notifies a person.
+no outside collaborator and no pending invitation) gets :data:`HOUSE_DETECTORS`:
+``private-ref``, house-aware, credentials, and @mentions when unattended. Its readers are
+members of the operator's own organisations (``ctx["settings"]["house_owners"]``): a
+reference to the operator's own private work, a session link, a private document or path
+tells them only that it exists. So in a house post ``private-ref`` does not apply
+``private_patterns`` nor this machine's paths, applies the companion pattern only when
+``private_owner`` is not a house owner, and flags a private repository only when its owner
+is not a house owner (a client's private work is not the house's to read). A credential
+still grants access and a mention still notifies a person.
 
 >>> findings(["As the owner asked, we fixed it"], {})
 [('owner-relation', 'the owner asked')]
@@ -64,7 +68,7 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 
-from pubcheck.base import Budget, log_event
+from pubcheck.base import Budget, ascii_lower, log_event
 
 Finding = tuple[str, str]
 Detector = Callable[[str, Mapping], list]
@@ -271,16 +275,40 @@ def _bare_names_pattern(names: tuple):
     return re.compile(rf"(?<![\w./-])(?:{alternation})(?![\w-])", re.I)
 
 
+def _house_owners(ctx) -> frozenset:
+    """The house owners (ASCII-lowercased) of a house post, else none."""
+    if ctx.get("audience") != "house":
+        return frozenset()
+    owners = (ctx.get("settings") or {}).get("house_owners") or ()
+    return frozenset(ascii_lower(str(o)) for o in owners)
+
+
 def private_ref(text, ctx):
-    """Private repos, companions, the operator's private patterns and this machine's paths."""
-    patterns = [_compiled(p) for p in ctx.get("private_patterns", ())]
-    if ctx.get("private_owner"):
-        patterns.append(_compiled(rf"(?i)\b{re.escape(ctx['private_owner'])}/_[\w.-]+"))
-    if ctx.get("surface") != "unparsed command":
+    """Private repos, companions, the operator's private patterns and this machine's paths.
+
+    In a house post (``ctx["audience"] == "house"``) only what is not the house's own:
+    another owner's private repository, and companions when ``private_owner`` is not a
+    house owner.
+
+    >>> ctx = {"audience": "house", "private_owner": "octo", "private_patterns": [r"\bwork/x"],
+    ...        "private_slugs": ["acme/ledger", "clientco/merger"],
+    ...        "settings": {"house_owners": ["acme", "octo"]}}
+    >>> private_ref("acme/ledger, octo/_notes, work/x and clientco/merger", ctx)
+    [('private-ref', 'clientco/merger')]
+    """
+    house = ctx.get("audience") == "house"
+    owners = _house_owners(ctx)
+    patterns = [] if house else [_compiled(p) for p in ctx.get("private_patterns", ())]
+    own = ctx.get("private_owner")
+    if own and ascii_lower(str(own)) not in owners:
+        patterns.append(_compiled(rf"(?i)\b{re.escape(own)}/_[\w.-]+"))
+    if not house and ctx.get("surface") != "unparsed command":
         patterns += _local_paths()
     out = [("private-ref", m.group(0)) for p in patterns for m in p.finditer(text)]
     target = (ctx.get("repo") or "").lower()
     for slug in ctx.get("private_slugs", ()):
+        if ascii_lower(slug.split("/")[0]) in owners:
+            continue  # the house's own private work
         if slug.lower() != target and re.search(
             rf"(?<![\w.-]){re.escape(slug)}(?![\w.-])", text, re.I
         ):
@@ -476,8 +504,9 @@ SHARED_DETECTORS: tuple[Detector, ...] = (
 )
 SHARED_UNATTENDED_DETECTORS: tuple[Detector, ...] = SHARED_DETECTORS + (mention,)
 #: For a house target (private, read only by members of the operator's own organisations):
-#: they may see references to the operator's other private work, not a credential.
-HOUSE_DETECTORS: tuple[Detector, ...] = (credential, scanner_credential)
+#: they may see references to the operator's own private work, not another owner's private
+#: repository (``private_ref`` is house-aware) nor a credential.
+HOUSE_DETECTORS: tuple[Detector, ...] = (private_ref, credential, scanner_credential)
 HOUSE_UNATTENDED_DETECTORS: tuple[Detector, ...] = HOUSE_DETECTORS + (mention,)
 
 

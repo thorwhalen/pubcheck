@@ -27,10 +27,11 @@ session links, the operator's other private work and paths, @mentions when unatt
 
 A **house** target is private and read only by members of the operator's own
 organisations: ``house=True`` checks it as a shared one, but with
-:data:`~pubcheck.detectors.HOUSE_DETECTORS` (credentials, and @mentions when unattended),
-since its readers may see references to the operator's other private work.
+:data:`~pubcheck.detectors.HOUSE_DETECTORS` (another owner's private repositories,
+credentials, and @mentions when unattended), since its readers may see references to the
+operator's own private work (the ``house_owners`` setting names whose).
 
->>> check("rationale in o/_r, see the private notes", repo="o/r", house=True, log=False).decision
+>>> check("details are in the private notes", repo="o/r", house=True, log=False).decision
 'pass'
 
 >>> v = check("A neutral release note.", repo="o/r", public=True, log=False)
@@ -162,8 +163,8 @@ class Verdict:
             lines.append(f"- {HINTS.get(cat, cat)}: {found}")
         if house:
             lines.append(
-                "Its readers may see your other private work, not credentials, nor be "
-                "notified unasked. Take those out."
+                "Its readers may see your own private work, not another owner's private "
+                "repositories nor credentials, nor be notified unasked. Take those out."
             )
             return "\n".join(lines)
         lines.append(
