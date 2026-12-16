@@ -38,7 +38,7 @@ If the target is later made public, what was posted to it was checked only this 
 A **house** target (a private repository of one of the operator's own organisations, with
 no outside collaborator and no pending invitation) gets :data:`HOUSE_DETECTORS`:
 ``private-ref``, house-aware, credentials, and @mentions when unattended. Its readers are
-members of the operator's own organisations (``ctx["settings"]["house_owners"]``): a
+members of the operator's own organisations (``ctx["house_owners"]``, given with the call): a
 reference to the operator's own private work, a session link, a private document or path
 tells them only that it exists. So in a house post ``private-ref`` does not apply
 ``private_patterns`` nor this machine's paths, applies the companion pattern only when
@@ -275,11 +275,20 @@ def _bare_names_pattern(names: tuple):
     return re.compile(rf"(?<![\w./-])(?:{alternation})(?![\w-])", re.I)
 
 
+#: What may follow a repository slug for it to be that slug: not a name character, nor a
+#: dot that goes on into a longer name; a sentence's final dot and ``.git`` end it.
+_SLUG_END = r"(?![\w-]|\.(?!git\b)[\w-])"
+
+
 def _house_owners(ctx) -> frozenset:
-    """The house owners (ASCII-lowercased) of a house post, else none."""
+    """The house owners (ASCII-lowercased) of a house post, else none.
+
+    Only ``ctx["house_owners"]``, which the caller that decided "house" passed with the
+    check: the owners that excuse a reference are the ones that made the target a house.
+    """
     if ctx.get("audience") != "house":
         return frozenset()
-    owners = (ctx.get("settings") or {}).get("house_owners") or ()
+    owners = ctx.get("house_owners") or ()
     return frozenset(ascii_lower(str(o)) for o in owners)
 
 
@@ -292,7 +301,7 @@ def private_ref(text, ctx):
 
     >>> ctx = {"audience": "house", "private_owner": "octo", "private_patterns": [r"\bwork/x"],
     ...        "private_slugs": ["acme/ledger", "clientco/merger"],
-    ...        "settings": {"house_owners": ["acme", "octo"]}}
+    ...        "house_owners": ["acme", "octo"]}
     >>> private_ref("acme/ledger, octo/_notes, work/x and clientco/merger", ctx)
     [('private-ref', 'clientco/merger')]
     """
@@ -310,7 +319,7 @@ def private_ref(text, ctx):
         if ascii_lower(slug.split("/")[0]) in owners:
             continue  # the house's own private work
         if slug.lower() != target and re.search(
-            rf"(?<![\w.-]){re.escape(slug)}(?![\w.-])", text, re.I
+            rf"(?<![\w.-]){re.escape(slug)}{_SLUG_END}", text, re.I
         ):
             out.append(("private-ref", slug))
     if (

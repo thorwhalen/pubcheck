@@ -373,7 +373,10 @@ def make_before_send(
                 surface=f"correspond {operation}",
                 writer=WRITER,
                 budget=(config or {}).get("budget_seconds"),  # whatever the lookup did
-                **({"house": True} if house else {}),
+                # the owners that made it a house are the ones the detector excuses
+                **(
+                    {"house": True, "house_owners": conf["house_owners"]} if house else {}
+                ),
             )
         if review or unknown:
             key = hold_key(verdict, target)

@@ -29,7 +29,7 @@ A **house** target is private and read only by members of the operator's own
 organisations: ``house=True`` checks it as a shared one, but with
 :data:`~pubcheck.detectors.HOUSE_DETECTORS` (another owner's private repositories,
 credentials, and @mentions when unattended), since its readers may see references to the
-operator's own private work (the ``house_owners`` setting names whose).
+operator's own private work (``house_owners``, passed with the call, names whose).
 
 >>> check("details are in the private notes", repo="o/r", house=True, log=False).decision
 'pass'
@@ -215,6 +215,7 @@ def check(
     public: bool | None = None,
     shared: bool = False,
     house: bool = False,
+    house_owners: Sequence[str] = (),
     surface: str = "text",
     override: str | None = None,
     repo_dir: str | None = None,
@@ -235,7 +236,10 @@ def check(
     organisations (the caller has made sure of it, as correspond's ``before_send`` does):
     it is checked as ``shared`` is (and implies it), but with
     :data:`~pubcheck.detectors.HOUSE_DETECTORS`, and the verdict's visibility is
-    ``"house"``. ``public`` with ``shared`` or ``house`` is a ``ValueError``. ``repo_dir`` names a checkout whose
+    ``"house"``. ``house_owners`` are the owners whose private repositories a house post
+    may name (the caller's, which made it a house; none by default, so a house check
+    with no owners excuses no repository). ``public`` with ``shared`` or ``house`` is a
+    ``ValueError``. ``repo_dir`` names a checkout whose
     ``origin`` is the target when ``repo`` is not given. ``detectors`` defaults by
     ``unattended``. ``override`` is ignored when ``unattended``: nobody is there to give a
     reason. ``context`` adds fields to the log event (a session id, a tool name), never text.
@@ -263,6 +267,7 @@ def check(
         public=public,
         shared=shared,
         house=house,
+        house_owners=tuple(house_owners) if house else (),
         surface=surface,
         override=override,
         repo_dir=repo_dir,
@@ -309,6 +314,7 @@ def _judge(
     public,
     shared,
     house,
+    house_owners,
     surface,
     override,
     repo_dir,
@@ -388,6 +394,7 @@ def _judge(
             "private_patterns": conf["private_patterns"],
             "unattended": unattended,
             "audience": audience,
+            "house_owners": house_owners,
             "settings": conf,
             "budget": b,
         }

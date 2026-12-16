@@ -1266,20 +1266,23 @@ def house_send(
     readership=None,
     hold=None,
     dry_run=True,
+    config=None,
 ):
     """Send ``text`` through ``before_send`` with ``house_owners`` set and a fake readership."""
     from correspond.model import ConversationRef, Draft
 
-    config = Path(os.environ["PUBCHECK_CONFIG"])
+    config_file = Path(os.environ["PUBCHECK_CONFIG"])
     head = f"house_owners = {json.dumps(list(owners))}\n" if head is None else head
-    config.write_text(head + CONFIG)
+    config_file.write_text(head + CONFIG)
 
     def fake(slug, *, budget):
         asked.append(slug)
         return answer
 
     check_ = make_before_send(
-        hold=hold or (lambda v, **kw: {"url": "x"}), readership=readership or fake
+        config=config,
+        hold=hold or (lambda v, **kw: {"url": "x"}),
+        readership=readership or fake,
     )
     audience = type(
         "A",
@@ -1495,9 +1498,12 @@ def test_check_house_runs_the_house_detectors(env, monkeypatch):
     config = Path(os.environ["PUBCHECK_CONFIG"])
     config.write_text(f"house_owners = {json.dumps(list(HOUSE_OWNERS))}\n" + CONFIG)
     _house_cache(env)
-    kw = dict(repo=HOUSE_REPO, unattended=True, log=False)
+    kw = dict(repo=HOUSE_REPO, unattended=True, log=False, house_owners=HOUSE_OWNERS)
     v = check(HOUSE_TEXT, shared=True, house=True, **kw)
     assert v.decision == "pass" and v.visibility == "house"
+    # the owners travel with the call, never from the file: none given, none excused
+    v = check(HOUSE_TEXT, house=True, **{**kw, "house_owners": ()})
+    assert v.visibility == "house" and v.categories == ["private-ref"]
     v = check(f"see {CLIENT_SLUG}", house=True, **kw)
     assert v.categories == ["private-ref"] and "another owner's" in v.explain()
     v = check("token " + TOKEN, house=True, **kw)
@@ -1579,3 +1585,66 @@ def test_repo_readership_parses_one_graphql_answer_and_fails_closed(monkeypatch)
     # no gh: nothing asked
     monkeypatch.setattr(s.shutil, "which", lambda name: None)
     assert ask(_gh_answer(good))[:2] == (None, 0)
+
+
+@needs_correspond
+def test_the_owners_that_make_a_house_are_the_owners_the_detector_excuses(env):
+    """``make_before_send(config=...)`` overrides decide both the house and what it excuses."""
+    from correspond.errors import NeedsApproval
+
+    _house_cache(env)
+    # no house_owners in the file: the override alone makes the house and excuses acme
+    over = {"house_owners": ["acme"]}
+    assert house_send("see acme/ledger", asked=[], head="", config=over) is None
+    # an override narrower than the file: octo, listed only in the file, is not excused
+    head = f"house_owners = {json.dumps(list(HOUSE_OWNERS))}\n"
+    with pytest.raises(NeedsApproval) as e:
+        house_send(f"compare {PRIVATE}", asked=[], head=head, config=over)
+    assert e.value.details["categories"] == "private-ref" and HOUSE_WORDS in str(e.value)
+
+
+@needs_correspond
+def test_the_lookup_budget_is_capped_whatever_the_check_budget(env):
+    from pubcheck.correspond import HOUSE_LOOKUP_SECONDS
+
+    given = []
+
+    def records(slug, *, budget):
+        given.append(budget.left(60))
+        return HOUSE_ANSWER
+
+    head = 'budget_seconds = 12\nhouse_owners = ["acme"]\n'
+    assert house_send("Fixed.", asked=[], head=head, readership=records) is None
+    assert given and given[0] <= HOUSE_LOOKUP_SECONDS < 12
+
+
+SLUG_FOUND = [
+    "the numbers are in clientco/merger.",
+    "the numbers are in clientco/merger. Next",
+    "clone clientco/merger.git",
+    "https://github.com/clientco/merger.",
+    "see clientco/merger, then",
+    "(clientco/merger)",
+    "Clientco/Merger",
+]
+SLUG_NOT_FOUND = [
+    "clientco/merger-two",
+    "clientco/merger.x",
+    "clientco/merger.py",
+    "clientco/merger.github",
+    "clientco/merger_v2",
+    "myclientco/merger",
+]
+
+
+@pytest.mark.parametrize("audience", ["shared", "house"])
+@pytest.mark.parametrize("text", SLUG_FOUND + SLUG_NOT_FOUND)
+def test_a_private_slug_is_found_in_every_form_it_ends(text, audience):
+    ctx = {
+        "repo": HOUSE_REPO,
+        "audience": audience,
+        "private_slugs": [CLIENT_SLUG],
+        "house_owners": ["acme"],  # clientco is not a house owner
+    }
+    hits = d.private_ref(text, ctx)
+    assert (hits == [("private-ref", CLIENT_SLUG)]) == (text in SLUG_FOUND), hits
