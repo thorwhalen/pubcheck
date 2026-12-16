@@ -58,7 +58,7 @@ It checks unattended (fails closed) unless `--attended` says somebody reads the 
 
 ## Held posts become desk items
 
-With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo's visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the `card_text` this check gives it), leave `hold_repo` unset so a hold is not filed twice.
+With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo's visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the `card_text` this check gives it), name `pubcheck.correspond:before_send_no_desk` as the check there so a hold is not filed twice (leaving `hold_repo` unset also works when nothing else on the machine files desk items).
 
 ## Settings
 
