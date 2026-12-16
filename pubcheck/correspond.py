@@ -18,6 +18,34 @@ session links, the operator's other private work and paths, and @mentions. Only 
 audience of the operator alone (their own devices, a private repository nobody else
 reads) passes unchanged.
 
+**House targets.** A private repository of one of the operator's own organisations, read
+only by that organisation's members, is a fourth audience: they may see references to the
+operator's own private work, so only a private repository of another owner (a client's),
+credentials and @mentions are held (``check(..., shared=True, house=True)``; in a house
+post ``private_patterns`` and this machine's paths are not applied). The ``house_owners``
+setting lists the GitHub organisations that are the operator's own (ASCII
+case-insensitive; empty, the default, turns this off). List an organisation only if every
+member of it, present and future, and every app installed on its repositories may read
+references to the operator's other private work: invitations to the organisation itself
+are not checked (a repository's are), and a user account listed there never makes a house
+target. What no house member may see belongs under ``review_targets``. A shared write is a
+house write only when, checked in this order, cheapest first:
+
+1. it is not to a review target, and the config is not unknown (those are held as above);
+2. it is a ``github:`` conversation whose owner is a GitHub login in ``house_owners``;
+3. correspond's audience has scope ``org`` (a user's repository is never one: every other
+   reader of it is an outsider), with no pending invitation among its readers and no
+   collaborators or invitations it could not list;
+4. a fresh GitHub answer (:func:`pubcheck.sources.repo_readership`, one GraphQL call with
+   its own ``HOUSE_LOOKUP_SECONDS``, tried twice only when no JSON came back) is for the
+   repository asked about (not one it was transferred or renamed to), and says it is
+   private (not internal), owned by an organisation, with no outside collaborator.
+
+It fails closed: any condition that does not hold or cannot be known (no ``gh``, a failed
+or slow call, an account that may not count collaborators, an error in the lookup) leaves
+the write checked as shared, with the check's full budget. A dry run makes this one read,
+as it makes the audience lookup, so that its plan predicts the real verdict.
+
 A held write raises ``correspond.errors.NeedsApproval`` with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
 item (:func:`pubcheck.hold.file_hold`), whose URL is in the details as ``desk_item``.
@@ -51,26 +79,45 @@ import fnmatch
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from pubcheck.base import log_event, text_hash
+from pubcheck.base import GITHUB_LOGIN, Budget, ascii_lower, log_event, text_hash
 from pubcheck.base import settings as _settings
 from pubcheck.core import Verdict
 from pubcheck.core import check as _check
 from pubcheck.hold import consume_approval, file_hold, hold_key
+from pubcheck.sources import repo_readership
 
 WRITER = "correspond"
 PUBLIC = "public"
-NAMED, OPERATOR = "named", "operator"
+NAMED, OPERATOR, ORG = "named", "operator", "org"
 #: correspond's reader class for a GitHub repository whose collaborators it could not
 #: list (its own constant when correspond is importable, this copy otherwise).
 UNLISTED = "collaborators and team members the gh account cannot list"
+#: The same for invitations it could not list (an invited person reads once they accept).
+UNLISTED_INVITES = "invitations to the repository that the gh account cannot list (an invited person reads it once they accept)"
+#: correspond's ``authority`` of a reader who was invited and has not accepted yet.
+PENDING = "pending invitation"
+HOUSE_WORDS = "a private repository of the operator's own organisations"
+#: Seconds the house readership lookup may take (at most the configured budget); the check
+#: that follows keeps its own full budget, whatever the lookup did.
+HOUSE_LOOKUP_SECONDS = 4.0
+
+
+def _github_constant(name: str, fallback: str) -> str:
+    """correspond's GitHub adapter's constant ``name``, or ``fallback`` without correspond."""
+    try:
+        from correspond.channels import github
+    except ImportError:
+        return fallback
+    return getattr(github, name, fallback)
 
 
 def _unlisted() -> str:
-    try:
-        from correspond.channels.github import UNLISTED_COLLABORATORS
-    except ImportError:
-        return UNLISTED
-    return UNLISTED_COLLABORATORS
+    return _github_constant("UNLISTED_COLLABORATORS", UNLISTED)
+
+
+def _scope(audience: Any) -> str:
+    scope = getattr(audience, "scope", None)
+    return str(getattr(scope, "value", scope) or "")
 
 
 def _is_public(audience: Any) -> bool:
@@ -98,8 +145,7 @@ def _is_shared(audience: Any) -> bool:
     >>> _is_shared(A("named", readers=[R()], classes=[UNLISTED]))
     True
     """
-    scope = getattr(audience, "scope", None)
-    scope = str(getattr(scope, "value", scope) or "")
+    scope = _scope(audience)
     if scope == OPERATOR:
         return False
     if scope != NAMED:
@@ -174,13 +220,101 @@ def review_target(target: str, patterns: Sequence[str]) -> str:
     return next((p for p in patterns if fnmatch.fnmatchcase(low, str(p).lower())), "")
 
 
+def _house_owner(ref: Any, owners: Sequence[str]) -> bool:
+    """Whether ``ref`` is a ``github:`` conversation whose owner, a GitHub login, is one of
+    ``owners`` (ASCII case-insensitive: a look-alike letter never matches).
+
+    >>> class Ref: channel, id = "github", "Octo/app#3"
+    >>> _house_owner(Ref(), ["octo"]), _house_owner(Ref(), ["acme"]), _house_owner(Ref(), [])
+    (True, False, False)
+    """
+    owner = (_repo_of(ref) or "").split("/")[0]
+    if not GITHUB_LOGIN.fullmatch(owner):
+        return False
+    return ascii_lower(owner) in {ascii_lower(str(o)) for o in owners}
+
+
+def _org_without_invitations(audience: Any) -> bool:
+    """Whether correspond's audience is an organisation's repository (scope ``org``) whose
+    readers include no pending invitation, and whose collaborators and invitations were
+    all listed. A user's repository is never one: every other reader of it is an outsider.
+
+    >>> A = lambda scope, readers=(), classes=(): type(
+    ...     "A", (), {"scope": scope, "readers": readers, "classes": classes})()
+    >>> I = lambda authority=None: type("I", (), {"authority": authority})()
+    >>> _org_without_invitations(A("org", [I(), I("member")]))
+    True
+    >>> [_org_without_invitations(a) for a in (A("named"), A("org", [I(PENDING)]),
+    ...     A("org", classes=[UNLISTED]), A("org", classes=[UNLISTED_INVITES]))]
+    [False, False, False, False]
+    """
+    if _scope(audience) != ORG:
+        return False
+    pending = _github_constant("PENDING_INVITATION", PENDING)
+    readers = getattr(audience, "readers", ()) or ()
+    if any(str(getattr(r, "authority", None) or "") == pending for r in readers):
+        return False
+    classes = {str(c) for c in getattr(audience, "classes", ()) or ()}
+    unlisted = {_unlisted(), _github_constant("UNLISTED_INVITATIONS", UNLISTED_INVITES)}
+    return not classes & unlisted
+
+
+def is_house_readership(facts: Mapping | None, slug: str) -> bool:
+    """Whether a :func:`pubcheck.sources.repo_readership` answer for ``slug`` makes a house
+    target: about ``slug`` itself (GitHub follows a transfer or a rename to another owner),
+    private (not internal), owned by an organisation, no outside collaborator.
+
+    >>> f = {"name_with_owner": "acme/vault", "visibility": "PRIVATE",
+    ...      "in_organization": True, "outside_collaborators": 0}
+    >>> is_house_readership(f, "Acme/vault"), is_house_readership(f, "other/vault")
+    (True, False)
+    >>> is_house_readership({**f, "visibility": "INTERNAL"}, "acme/vault")
+    False
+    >>> is_house_readership(None, "acme/vault")
+    False
+    """
+    if not isinstance(facts, Mapping):
+        return False
+    name, outsiders = facts.get("name_with_owner"), facts.get("outside_collaborators")
+    return (
+        isinstance(name, str)
+        and ascii_lower(name) == ascii_lower(str(slug))
+        and facts.get("visibility") == "PRIVATE"
+        and facts.get("in_organization") is True
+        and type(outsiders) is int  # not a bool, which would equal 0
+        and outsiders == 0
+    )
+
+
 def make_before_send(
     *,
     config: Mapping | None = None,
     hold: Callable[..., dict] = file_hold,
     check: Callable = _check,
+    readership: Callable[..., Mapping | None] = repo_readership,
 ) -> Callable[..., None]:
-    """A correspond ``before_send`` check; ``config`` overrides pubcheck's settings (``hold_repo``…)."""
+    """A correspond ``before_send`` check; ``config`` overrides pubcheck's settings (``hold_repo``…).
+
+    ``readership`` answers who may read a repository (``repo_readership(slug, *, budget)``),
+    asked only for a would-be house target, dry run or not, within its own
+    ``HOUSE_LOOKUP_SECONDS``; an error in it is no answer (not house).
+    """
+
+    def asked(slug, conf) -> Mapping | None:
+        lookup = Budget(min(HOUSE_LOOKUP_SECONDS, conf["budget_seconds"]))
+        try:
+            return readership(slug, budget=lookup)
+        except Exception:  # a lookup that cannot answer is no answer: checked as shared
+            return None
+
+    def house_target(ref, audience, conf) -> bool:
+        """The house conditions after the audience was found shared, cheapest first."""
+        slug = _repo_of(ref)
+        return (
+            _house_owner(ref, conf["house_owners"])
+            and _org_without_invitations(audience)
+            and is_house_readership(asked(slug, conf), slug)
+        )
 
     def before_send(
         ref,
@@ -201,6 +335,10 @@ def make_before_send(
         shared = not _is_public(audience) and (_is_shared(audience) or bool(review))
         if not unknown and not _is_public(audience) and not shared:
             return None
+        # a review target is always held, and an unknown config may hide one: never house
+        house = (
+            shared and not review and not unknown and house_target(ref, audience, conf)
+        )
         from correspond.errors import NeedsApproval
 
         text = getattr(draft, "text", None) or ""
@@ -234,7 +372,11 @@ def make_before_send(
                 unattended=True,
                 surface=f"correspond {operation}",
                 writer=WRITER,
-                budget=(config or {}).get("budget_seconds"),
+                budget=(config or {}).get("budget_seconds"),  # whatever the lookup did
+                # the owners that made it a house are the ones the detector excuses
+                **(
+                    {"house": True, "house_owners": conf["house_owners"]} if house else {}
+                ),
             )
         if review or unknown:
             key = hold_key(verdict, target)
@@ -285,6 +427,8 @@ def make_before_send(
             )
             details["desk_item"] = filed.get("url") or f"not filed: {filed.get('reason')}"
         audience_words = "a shared audience" if shared else "a public audience"
+        if house:
+            audience_words = HOUSE_WORDS
         if review:
             audience_words = f"a conversation the owner reads first ({review})"
         why = (

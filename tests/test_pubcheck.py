@@ -1223,3 +1223,428 @@ def test_a_private_repo_named_without_its_owner_is_a_private_ref(tmp_path, monke
     d.dictionary_words.cache_clear()
     assert cats("other users: vaultkit", **ctx) == set()  # no dictionary: no bare names
     d.dictionary_words.cache_clear()
+
+
+# ---- house targets: a private repository of the operator's own organisations ----
+
+HOUSE_REPO = "acme/vault"
+#: The operator's own organisations in these tests: acme, and octo (also ``private_owner``).
+HOUSE_OWNERS = ("acme", "octo")
+HOUSE_ANSWER = {
+    "name_with_owner": HOUSE_REPO,
+    "visibility": "PRIVATE",
+    "in_organization": True,
+    "outside_collaborators": 0,
+}
+#: A private repository of someone else (a client): never the house's to read.
+CLIENT_SLUG = "clientco/merger"
+#: The house's own private work: a shared audience is not shown it, a house audience may be.
+HOUSE_TEXT = (
+    f"compare {PRIVATE} and acme/ledger, rationale in octo/_vaultnotes, notes under "
+    f"work/proj/x and {Path.home()}/x, see https://claude.ai/code/session_01ABCdef "
+    "and see the private notes"
+)
+HOUSE_WORDS = "a private repository of the operator's own organisations"
+
+
+def _house_cache(env):
+    env.set_visibility("acme/ledger", True)
+    env.set_visibility(CLIENT_SLUG, True)
+
+
+def house_send(
+    text,
+    *,
+    asked,
+    owners=HOUSE_OWNERS,
+    repo=HOUSE_REPO,
+    scope="org",
+    readers=(),
+    classes=(),
+    answer=HOUSE_ANSWER,
+    head=None,
+    readership=None,
+    hold=None,
+    dry_run=True,
+    config=None,
+):
+    """Send ``text`` through ``before_send`` with ``house_owners`` set and a fake readership."""
+    from correspond.model import ConversationRef, Draft
+
+    config_file = Path(os.environ["PUBCHECK_CONFIG"])
+    head = f"house_owners = {json.dumps(list(owners))}\n" if head is None else head
+    config_file.write_text(head + CONFIG)
+
+    def fake(slug, *, budget):
+        asked.append(slug)
+        return answer
+
+    check_ = make_before_send(
+        config=config,
+        hold=hold or (lambda v, **kw: {"url": "x"}),
+        readership=readership or fake,
+    )
+    audience = type(
+        "A",
+        (),
+        {
+            "scope": scope,
+            "external": None,
+            "readers": list(readers),
+            "classes": list(classes),
+        },
+    )()
+    return check_(
+        ConversationRef.parse(f"github:{repo}#3"),
+        Draft(text=text),
+        audience,
+        operation="send",
+        dry_run=dry_run,
+        message_id=None,
+    )
+
+
+@needs_correspond
+def test_a_house_target_may_read_the_operators_own_private_work(env):
+    _house_cache(env)
+    asked = []
+    assert house_send(HOUSE_TEXT, asked=asked) is None
+    assert asked == [HOUSE_REPO]
+    # owners compared in any (ASCII) case, entries stripped
+    assert house_send(HOUSE_TEXT, asked=asked, owners=("ACME", "Octo")) is None
+    assert house_send(HOUSE_TEXT, asked=asked, repo="Acme/vault") is None
+    head = 'house_owners = [" acme ", "octo"]\n'
+    assert house_send(HOUSE_TEXT, asked=asked, head=head) is None
+
+
+@needs_correspond
+def test_another_owners_private_repository_is_held_in_the_house(env):
+    from correspond.errors import NeedsApproval
+
+    _house_cache(env)
+    for text, owners in [
+        (f"the numbers are in {CLIENT_SLUG}", HOUSE_OWNERS),
+        (f"compare {PRIVATE}", ("acme",)),  # octo is not a house owner here
+        ("rationale in octo/_vaultnotes", ("acme",)),  # nor is private_owner
+    ]:
+        with pytest.raises(NeedsApproval) as e:
+            house_send(text, asked=[], owners=owners)
+        assert e.value.details["categories"] == "private-ref", text
+        assert HOUSE_WORDS in str(e.value), text
+
+
+@needs_correspond
+def test_anything_short_of_a_house_target_is_checked_as_shared(env):
+    from correspond.channels.github import (
+        PENDING_INVITATION,
+        UNLISTED_COLLABORATORS,
+        UNLISTED_INVITATIONS,
+    )
+    from correspond.errors import NeedsApproval
+    from correspond.model import ChannelIdentity
+
+    _house_cache(env)
+    invited = ChannelIdentity(
+        channel="github", native_id="2", handle="ada", authority=PENDING_INVITATION
+    )
+    member = ChannelIdentity(channel="github", native_id="3", handle="bo")
+
+    def boom(slug, *, budget):
+        raise RuntimeError("the lookup broke")
+
+    cases = {
+        "no house_owners": dict(owners=()),
+        "owner not listed": dict(owners=("other",)),
+        "named scope": dict(scope="named", readers=[member, invited]),
+        "an outside collaborator": dict(
+            answer={**HOUSE_ANSWER, "outside_collaborators": 1}
+        ),
+        "internal": dict(answer={**HOUSE_ANSWER, "visibility": "INTERNAL"}),
+        "not an organisation's": dict(answer={**HOUSE_ANSWER, "in_organization": False}),
+        "transferred away": dict(answer={**HOUSE_ANSWER, "name_with_owner": "other/vault"}),
+        "lookup failed": dict(answer=None),
+        "lookup raised": dict(readership=boom),
+        "a pending invitation": dict(readers=[member, invited]),
+        "unlisted collaborators": dict(classes=[UNLISTED_COLLABORATORS]),
+        "unlisted invitations": dict(classes=[UNLISTED_INVITATIONS]),
+    }
+    for why, kw in cases.items():
+        asked = []
+        with pytest.raises(NeedsApproval) as e:
+            house_send(HOUSE_TEXT, asked=asked, **kw)
+        assert "a shared audience" in str(e.value), why
+        assert "private-ref" in e.value.details["categories"], why
+        assert len(asked) <= 2, why
+        if why in (
+            "no house_owners",
+            "owner not listed",
+            "named scope",
+            "a pending invitation",
+        ):
+            assert asked == [], why  # nothing is asked when it cannot matter
+    # a lookup that raised is no answer: a clean text still passes, as shared
+    assert house_send("Fixed the parser.", asked=[], readership=boom) is None
+
+
+@needs_correspond
+def test_a_review_target_is_held_even_in_the_house(env):
+    from correspond.errors import NeedsApproval
+
+    asked = []
+    head = 'house_owners = ["acme"]\nreview_targets = ["github:acme/*"]\n'
+    with pytest.raises(NeedsApproval) as e:
+        house_send("Fixed the parser.", asked=asked, head=head)
+    assert "reads first" in str(e.value) and asked == []
+
+
+@needs_correspond
+def test_a_house_target_still_holds_credentials_and_mentions(env):
+    from correspond.errors import NeedsApproval
+
+    for text, category in [
+        ("token " + TOKEN, "credential"),
+        ("thanks @octocat", "mention"),
+    ]:
+        asked = []
+        with pytest.raises(NeedsApproval) as e:
+            house_send(text, asked=asked)
+        assert e.value.details["categories"] == category, text
+        assert HOUSE_WORDS in str(e.value)
+        assert asked == [HOUSE_REPO]
+    # a real send: the hold is filed, with a house verdict
+    held = []
+    with pytest.raises(NeedsApproval) as e:
+        house_send(
+            "token " + TOKEN,
+            asked=[],
+            dry_run=False,
+            hold=lambda v, **kw: held.append((v, kw)) or {"url": "https://desk/5"},
+        )
+    assert HOUSE_WORDS in str(e.value) and e.value.details["desk_item"] == "https://desk/5"
+    (verdict, kw), = held
+    assert verdict.visibility == "house" and verdict.categories == ["credential"]
+    assert kw["target"] == f"github:{HOUSE_REPO}#3"
+
+
+@needs_correspond
+def test_a_slow_lookup_leaves_the_check_its_full_budget(env):
+    """A lookup that runs out of its time is not house; the shared check then has all of its own."""
+    scanner = env.root / "scanner.sh"  # an external scanner: the check needs time to run it
+    scanner.write_text("#!/bin/sh\ncat >/dev/null\necho '[]'\n")
+    scanner.chmod(0o755)
+    head = f'budget_seconds = 1.5\ncredential_scanner = "{scanner}"\nhouse_owners = ["acme"]\n'
+    given, held = [], []
+
+    def slow(slug, *, budget):
+        given.append(budget.left(60))
+        budget.run(["/bin/sleep", "5"])  # a slow gh, cut at the lookup's own budget
+        return None
+
+    out = house_send(
+        "Fixed the parser.",
+        asked=[],
+        head=head,
+        readership=slow,
+        dry_run=False,
+        hold=lambda v, **kw: held.append(v) or {"url": "x"},
+    )
+    assert out is None and held == []
+    from pubcheck.correspond import HOUSE_LOOKUP_SECONDS
+
+    assert given and given[0] <= min(1.5, HOUSE_LOOKUP_SECONDS)
+
+
+@needs_correspond
+def test_public_and_operator_alone_audiences_never_ask_the_readership(env):
+    from correspond.errors import NeedsApproval
+
+    asked = []
+    assert house_send("Fixed the parser.", asked=asked, scope="operator") is None
+    with pytest.raises(NeedsApproval):  # public: checked in full, as before
+        house_send(HOUSE_TEXT, asked=asked, scope="public")
+    assert asked == []
+
+
+@needs_correspond
+def test_house_owners_must_be_a_list_of_logins(env):
+    from correspond.errors import NeedsApproval
+
+    for head in ('house_owners = "acme"\n', 'house_owners = ["acme/*"]\n', 'house_owners = [""]\n'):
+        asked = []
+        with pytest.raises(NeedsApproval) as e:
+            house_send("Fixed the parser.", asked=asked, head=head)
+        assert e.value.details["decision"] == "unavailable" and asked == [], head
+        assert settings()["config_status"] == "invalid", head
+    assert settings({"house_owners": [" acme "]})["house_owners"] == ("acme",)
+
+
+def test_a_house_owner_is_an_ascii_login():
+    from pubcheck.correspond import _house_owner
+
+    class Ref:
+        channel = "github"
+
+        def __init__(self, id_):
+            self.id = id_
+
+    assert _house_owner(Ref("ACME/app#1"), ["acme"])
+    assert not _house_owner(Ref("Korg/app#1"), ["korg"])  # a look-alike K
+    assert not _house_owner(Ref("/app#1"), [""])  # no owner
+    assert not _house_owner(Ref("-acme/app#1"), ["-acme"])
+
+
+def test_check_house_runs_the_house_detectors(env, monkeypatch):
+    monkeypatch.setenv(s.VOCAB_FILE_ENV, str(env.root / "missing.json"))  # not needed
+    config = Path(os.environ["PUBCHECK_CONFIG"])
+    config.write_text(f"house_owners = {json.dumps(list(HOUSE_OWNERS))}\n" + CONFIG)
+    _house_cache(env)
+    kw = dict(repo=HOUSE_REPO, unattended=True, log=False, house_owners=HOUSE_OWNERS)
+    v = check(HOUSE_TEXT, shared=True, house=True, **kw)
+    assert v.decision == "pass" and v.visibility == "house"
+    # the owners travel with the call, never from the file: none given, none excused
+    v = check(HOUSE_TEXT, house=True, **{**kw, "house_owners": ()})
+    assert v.visibility == "house" and v.categories == ["private-ref"]
+    v = check(f"see {CLIENT_SLUG}", house=True, **kw)
+    assert v.categories == ["private-ref"] and "another owner's" in v.explain()
+    v = check("token " + TOKEN, house=True, **kw)
+    assert v.categories == ["credential"] and v.visibility == "house"
+    assert "members of your own organisations" in v.explain()
+    v = check("thanks @octocat", repo=HOUSE_REPO, shared=True, house=True, log=False)
+    assert v.decision == "pass"  # attended: a chosen mention
+    assert check("thanks @octocat", house=True, **kw).categories == ["mention"]
+    assert d.HOUSE_DETECTORS == (d.private_ref, d.credential, d.scanner_credential)
+    assert d.HOUSE_UNATTENDED_DETECTORS == d.HOUSE_DETECTORS + (d.mention,)
+    with pytest.raises(ValueError):
+        check("x", repo=HOUSE_REPO, public=True, house=True, log=False)
+    # shared alone is unchanged: the house owners do not matter there
+    v = check(HOUSE_TEXT, shared=True, **kw)
+    assert v.visibility == "shared" and "private-ref" in v.categories
+
+
+class _FakeBudget:
+    """Answers ``run`` from a list, as :class:`pubcheck.base.Budget` would (``None``: no answer)."""
+
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), []
+
+    def run(self, argv, **kw):
+        self.calls.append(argv)
+        return self.answers.pop(0) if self.answers else None
+
+    def left(self, cap=8.0):
+        return cap
+
+
+def _gh_answer(stdout, code=0):
+    return subprocess.CompletedProcess(["gh"], code, stdout, "")
+
+
+def _graphql(**repo):
+    base = {
+        "nameWithOwner": HOUSE_REPO,
+        "visibility": "PRIVATE",
+        "isInOrganization": True,
+        "collaborators": {"totalCount": 0},
+    }
+    return {"data": {"repository": {**base, **repo}}}
+
+
+def test_repo_readership_parses_one_graphql_answer_and_fails_closed(monkeypatch):
+    monkeypatch.setattr(s.shutil, "which", lambda name: "/bin/gh")
+
+    def ask(*answers):
+        b = _FakeBudget(*answers)
+        return s.repo_readership(HOUSE_REPO, budget=b, pause=0), len(b.calls), b
+
+    good = json.dumps(_graphql())
+    answer, calls, b = ask(_gh_answer(good))
+    assert answer == HOUSE_ANSWER and calls == 1
+    argv = b.calls[0]
+    assert argv[:3] == ["gh", "api", "graphql"]
+    assert "o=acme" in argv and "n=vault" in argv
+    assert any("nameWithOwner" in a and "affiliation:OUTSIDE" in a for a in argv)
+    # a transfer: GitHub answers for the repository's new name, which is returned
+    answer, _, _ = ask(_gh_answer(json.dumps(_graphql(nameWithOwner="other/vault"))))
+    assert answer["name_with_owner"] == "other/vault"
+    # no JSON (a transport failure): one more try
+    assert ask(_gh_answer("not json"), _gh_answer(good))[:2] == (HOUSE_ANSWER, 2)
+    assert ask(_gh_answer("not json"), _gh_answer("{"))[:2] == (None, 2)
+    assert ask(_gh_answer("", 1), _gh_answer("", 1))[:2] == (None, 2)
+    # final at once: out of time, GitHub's errors (exit 0 or not), a missing fact
+    forbidden = _graphql(collaborators=None)
+    forbidden["errors"] = [{"type": "FORBIDDEN", "message": "no access"}]
+    for answers in [
+        (None,),
+        (_gh_answer(json.dumps({"errors": [{"message": "x"}], "data": None})),),
+        (_gh_answer(json.dumps(forbidden), 1),),
+        (_gh_answer(json.dumps(_graphql(collaborators=None))),),
+        (_gh_answer(json.dumps(_graphql(nameWithOwner=None))),),
+        (_gh_answer(json.dumps(_graphql()), 1),),
+    ]:
+        assert ask(*answers, _gh_answer(good))[:2] == (None, 1), answers
+    # no gh: nothing asked
+    monkeypatch.setattr(s.shutil, "which", lambda name: None)
+    assert ask(_gh_answer(good))[:2] == (None, 0)
+
+
+@needs_correspond
+def test_the_owners_that_make_a_house_are_the_owners_the_detector_excuses(env):
+    """``make_before_send(config=...)`` overrides decide both the house and what it excuses."""
+    from correspond.errors import NeedsApproval
+
+    _house_cache(env)
+    # no house_owners in the file: the override alone makes the house and excuses acme
+    over = {"house_owners": ["acme"]}
+    assert house_send("see acme/ledger", asked=[], head="", config=over) is None
+    # an override narrower than the file: octo, listed only in the file, is not excused
+    head = f"house_owners = {json.dumps(list(HOUSE_OWNERS))}\n"
+    with pytest.raises(NeedsApproval) as e:
+        house_send(f"compare {PRIVATE}", asked=[], head=head, config=over)
+    assert e.value.details["categories"] == "private-ref" and HOUSE_WORDS in str(e.value)
+
+
+@needs_correspond
+def test_the_lookup_budget_is_capped_whatever_the_check_budget(env):
+    from pubcheck.correspond import HOUSE_LOOKUP_SECONDS
+
+    given = []
+
+    def records(slug, *, budget):
+        given.append(budget.left(60))
+        return HOUSE_ANSWER
+
+    head = 'budget_seconds = 12\nhouse_owners = ["acme"]\n'
+    assert house_send("Fixed.", asked=[], head=head, readership=records) is None
+    assert given and given[0] <= HOUSE_LOOKUP_SECONDS < 12
+
+
+SLUG_FOUND = [
+    "the numbers are in clientco/merger.",
+    "the numbers are in clientco/merger. Next",
+    "clone clientco/merger.git",
+    "https://github.com/clientco/merger.",
+    "see clientco/merger, then",
+    "(clientco/merger)",
+    "Clientco/Merger",
+]
+SLUG_NOT_FOUND = [
+    "clientco/merger-two",
+    "clientco/merger.x",
+    "clientco/merger.py",
+    "clientco/merger.github",
+    "clientco/merger_v2",
+    "myclientco/merger",
+]
+
+
+@pytest.mark.parametrize("audience", ["shared", "house"])
+@pytest.mark.parametrize("text", SLUG_FOUND + SLUG_NOT_FOUND)
+def test_a_private_slug_is_found_in_every_form_it_ends(text, audience):
+    ctx = {
+        "repo": HOUSE_REPO,
+        "audience": audience,
+        "private_slugs": [CLIENT_SLUG],
+        "house_owners": ["acme"],  # clientco is not a house owner
+    }
+    hits = d.private_ref(text, ctx)
+    assert (hits == [("private-ref", CLIENT_SLUG)]) == (text in SLUG_FOUND), hits

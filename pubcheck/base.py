@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import time
@@ -75,7 +76,20 @@ DFLT_SETTINGS = {
     # conversations whose every post the owner reads first, e.g. a client's repositories
     # ("github:Some-Client/*"): a correspond write there is always held (config only)
     "review_targets": (),
+    # GitHub organisations that are the operator's own (config only; empty: off). A
+    # private repository of one, with no outside collaborator and no pending invitation, is
+    # a house target: a correspond write there may name the operator's own private work.
+    # List an organisation only if every member of it, present and future, and every app
+    # installed on its repositories may read references to the operator's other private
+    # work. Invitations to the organisation itself are not checked (a repository's are); a
+    # user account listed here never makes a house target. See :mod:`pubcheck.correspond`.
+    "house_owners": (),
 }
+#: The settings that must be lists of strings; anything else makes the config "invalid".
+STRING_LIST_SETTINGS = ("review_targets", "house_owners")
+#: A GitHub login (ASCII letters, digits, inner hyphens): what a ``house_owners`` entry
+#: and a house target's owner must be before they are compared.
+GITHUB_LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", re.ASCII)
 #: The environment variable that overrides each setting (``private_patterns``: config only).
 SETTINGS_ENV = {
     "hold_repo": "PUBCHECK_HOLD_REPO",
@@ -225,6 +239,18 @@ def settings(overrides: Mapping | None = None) -> dict:
     ``"unreadable"``, ``"invalid"``): a setting that fails closed must not read a broken
     file as an empty one. ``"absent"`` (no file anywhere, a user who never configured
     pubcheck) is told apart from the others so a caller can choose.
+
+    ``review_targets`` and ``house_owners`` must be lists of strings: any other value (a
+    string, which would split into letters) makes ``config_status`` ``"invalid"`` and the
+    setting empty, so a caller that fails closed holds everything. ``house_owners``
+    entries are stripped and must then be GitHub logins (:data:`GITHUB_LOGIN`).
+
+    >>> settings({"house_owners": [" octo "]})["house_owners"]
+    ('octo',)
+    >>> settings({"house_owners": "octo"})["config_status"]
+    'invalid'
+    >>> settings({"house_owners": ["octo/*"]})["config_status"]
+    'invalid'
     """
     out = dict(DFLT_SETTINGS)
     redirected = os.environ.get(CONFIG_ENV)
@@ -247,14 +273,31 @@ def settings(overrides: Mapping | None = None) -> dict:
     out.update({k: v for k, v in (overrides or {}).items() if v is not None})
     out["budget_seconds"] = float(out["budget_seconds"])
     out["private_patterns"] = tuple(out["private_patterns"] or ())
-    targets = out.get("review_targets") or ()
-    if not isinstance(targets, (list, tuple)) or not all(
-        isinstance(t, str) for t in targets
-    ):
-        out["config_status"] = "invalid"  # e.g. a string, which would split into letters
-        targets = ()
-    out["review_targets"] = tuple(targets)
+    for key in STRING_LIST_SETTINGS:
+        values = out.get(key) or ()
+        if not isinstance(values, (list, tuple)) or not all(
+            isinstance(v, str) for v in values
+        ):
+            out["config_status"] = (
+                "invalid"  # e.g. a string, which would split into letters
+            )
+            values = ()
+        out[key] = tuple(values)
+    owners = tuple(o.strip() for o in out["house_owners"])
+    if not all(GITHUB_LOGIN.fullmatch(o) for o in owners):
+        out["config_status"] = "invalid"  # a pattern or a blank is not an owner
+        owners = ()
+    out["house_owners"] = owners
     return out
+
+
+def ascii_lower(text: str) -> str:
+    """``text`` with ASCII letters lowercased only: a look-alike never folds into a login.
+
+    >>> ascii_lower("Acme"), ascii_lower("\u212aorg") == "korg"
+    ('acme', False)
+    """
+    return text.encode().lower().decode()
 
 
 def text_hash(*texts: str) -> str:
