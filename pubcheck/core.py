@@ -25,6 +25,14 @@ session links, the operator's other private work and paths, @mentions when unatt
 >>> check("token ghp_" + "A1" * 18, repo="o/r", shared=True, unattended=False, log=False).categories
 ['credential']
 
+A **house** target is private and read only by members of the operator's own
+organisations: ``house=True`` checks it as a shared one, but with
+:data:`~pubcheck.detectors.HOUSE_DETECTORS` (credentials, and @mentions when unattended),
+since its readers may see references to the operator's other private work.
+
+>>> check("rationale in o/_r, see the private notes", repo="o/r", house=True, log=False).decision
+'pass'
+
 >>> v = check("A neutral release note.", repo="o/r", public=True, log=False)
 >>> v.decision, v.exit_code
 ('pass', 0)
@@ -45,6 +53,8 @@ import time
 from pubcheck.base import MAX_TEXT, SLOW_CHECK, Budget, log_event, settings, text_hash
 from pubcheck.detectors import (
     DETECTORS,
+    HOUSE_DETECTORS,
+    HOUSE_UNATTENDED_DETECTORS,
     SHARED_DETECTORS,
     SHARED_UNATTENDED_DETECTORS,
     UNATTENDED_DETECTORS,
@@ -82,7 +92,7 @@ class Verdict:
 
     decision: str
     repo: str = ""
-    visibility: str = "unknown"  # public | shared | private | unknown
+    visibility: str = "unknown"  # public | shared | house | private | unknown
     findings: list[Finding] = field(default_factory=list)
     registry: str = "skipped"  # available | unavailable | skipped
     unattended: bool = False
@@ -133,8 +143,14 @@ class Verdict:
             if self.registry == "unavailable":
                 return "Nothing found (the name registry was unavailable, so names were not checked)."
             return "Nothing found."
+        house = self.visibility == "house"
         shared = self.visibility == "shared"
-        if shared:
+        if house:
+            lines = [
+                f"{self.repo or 'this conversation'} is read by members of your own "
+                "organisations, and the text:"
+            ]
+        elif shared:
             lines = [
                 f"{self.repo or 'this conversation'} is read by others than you, and the text:"
             ]
@@ -144,6 +160,12 @@ class Verdict:
         for cat in self.categories:
             found = ", ".join(repr(t) for c, t in self.findings if c == cat)
             lines.append(f"- {HINTS.get(cat, cat)}: {found}")
+        if house:
+            lines.append(
+                "Its readers may see your other private work, not credentials, nor be "
+                "notified unasked. Take those out."
+            )
+            return "\n".join(lines)
         lines.append(
             "Its readers may see the shared work, not credentials, session links, your "
             "other private work or paths, nor be notified unasked. Take those out, or post "
@@ -191,6 +213,7 @@ def check(
     unattended: bool = False,
     public: bool | None = None,
     shared: bool = False,
+    house: bool = False,
     surface: str = "text",
     override: str | None = None,
     repo_dir: str | None = None,
@@ -206,7 +229,12 @@ def check(
     people a post notifies as ``@login``). ``public`` skips the visibility lookup when the
     caller already knows (correspond's audience). ``shared`` says the target is private
     but read by others than the operator (it implies a known, non-public visibility):
-    :data:`~pubcheck.detectors.SHARED_DETECTORS` run, and the registry is not needed. ``repo_dir`` names a checkout whose
+    :data:`~pubcheck.detectors.SHARED_DETECTORS` run, and the registry is not needed.
+    ``house`` says the target is private and read only by members of the operator's own
+    organisations (the caller has made sure of it, as correspond's ``before_send`` does):
+    it is checked as ``shared`` is (and implies it), but with
+    :data:`~pubcheck.detectors.HOUSE_DETECTORS`, and the verdict's visibility is
+    ``"house"``. ``public`` with ``shared`` or ``house`` is a ``ValueError``. ``repo_dir`` names a checkout whose
     ``origin`` is the target when ``repo`` is not given. ``detectors`` defaults by
     ``unattended``. ``override`` is ignored when ``unattended``: nobody is there to give a
     reason. ``context`` adds fields to the log event (a session id, a tool name), never text.
@@ -217,6 +245,9 @@ def check(
     """
     if shared and public:
         raise ValueError("a target is public or shared, not both: pass one")
+    if house and public:
+        raise ValueError("a target is public or house, not both: pass one")
+    shared = shared or house
     started = time.monotonic()
     conf = settings({"budget_seconds": budget})
     b = Budget(conf["budget_seconds"])
@@ -230,6 +261,7 @@ def check(
         unattended=unattended,
         public=public,
         shared=shared,
+        house=house,
         surface=surface,
         override=override,
         repo_dir=repo_dir,
@@ -275,6 +307,7 @@ def _judge(
     unattended,
     public,
     shared,
+    house,
     surface,
     override,
     repo_dir,
@@ -283,7 +316,8 @@ def _judge(
     log,
     context,
 ) -> Verdict:
-    """:func:`check`'s decision, its lookups inside ``b``."""
+    """:func:`check`'s decision, its lookups inside ``b``; ``house`` comes with ``shared``."""
+    audience = "house" if house else "shared" if shared else "public"
     texts = [t for t in (title, text, *more) if t]
     verdict = Verdict(
         "pass", repo=repo or "", unattended=unattended, text_hash=text_hash(*texts)
@@ -325,7 +359,7 @@ def _judge(
             verdict.visibility = "private"
             return verdict
         verdict.visibility = (
-            "shared" if shared else "public" if private is False else "unknown"
+            audience if shared else "public" if private is False else "unknown"
         )
         missing = _unattended_gaps(conf, shared=shared) if unattended else []
         if missing:
@@ -352,11 +386,13 @@ def _judge(
             "private_owner": conf["private_owner"],
             "private_patterns": conf["private_patterns"],
             "unattended": unattended,
-            "audience": "shared" if shared else "public",
+            "audience": audience,
             "settings": conf,
             "budget": b,
         }
-        if detectors is None and shared:
+        if detectors is None and house:
+            detectors = HOUSE_UNATTENDED_DETECTORS if unattended else HOUSE_DETECTORS
+        elif detectors is None and shared:
             detectors = SHARED_UNATTENDED_DETECTORS if unattended else SHARED_DETECTORS
         elif detectors is None:
             detectors = UNATTENDED_DETECTORS if unattended else DETECTORS

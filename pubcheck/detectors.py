@@ -35,6 +35,13 @@ runs in full: any other private repo, even one of the same owner, may have reade
 target's do not (outside collaborators read one repository, not the organisation).
 If the target is later made public, what was posted to it was checked only this far.
 
+A **house** target (a private repository of one of the operator's own organisations, with
+no outside collaborator and no pending invitation) gets :data:`HOUSE_DETECTORS`: only
+credentials, and @mentions when unattended. Its readers are members of the operator's own
+organisations: a reference to the operator's other private work, a session link or a
+private path tells them only that it exists, while a credential still grants access and a
+mention still notifies a person.
+
 >>> findings(["As the owner asked, we fixed it"], {})
 [('owner-relation', 'the owner asked')]
 >>> findings(["ping @octocat about it"], {}, detectors=UNATTENDED_DETECTORS)
@@ -468,6 +475,10 @@ SHARED_DETECTORS: tuple[Detector, ...] = (
     scanner_credential,
 )
 SHARED_UNATTENDED_DETECTORS: tuple[Detector, ...] = SHARED_DETECTORS + (mention,)
+#: For a house target (private, read only by members of the operator's own organisations):
+#: they may see references to the operator's other private work, not a credential.
+HOUSE_DETECTORS: tuple[Detector, ...] = (credential, scanner_credential)
+HOUSE_UNATTENDED_DETECTORS: tuple[Detector, ...] = HOUSE_DETECTORS + (mention,)
 
 
 def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list[Finding]:

@@ -139,7 +139,8 @@ def resolve_target(repo, repo_dir, *, attended, check_kwargs):
     that N chunks make one lookup, not N. A target that cannot be named stays as given
     (``public`` None); an unknown visibility is public, as in :func:`pubcheck.check`.
     """
-    if check_kwargs.get("shared"):  # a known, non-public audience: nothing to ask
+    # a known, non-public audience (shared, or house, which implies it): nothing to ask
+    if check_kwargs.get("shared") or check_kwargs.get("house"):
         return repo, None if repo else repo_dir, None
     budget = Budget(
         settings({"budget_seconds": check_kwargs.get("budget")})["budget_seconds"]

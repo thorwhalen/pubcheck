@@ -75,7 +75,14 @@ DFLT_SETTINGS = {
     # conversations whose every post the owner reads first, e.g. a client's repositories
     # ("github:Some-Client/*"): a correspond write there is always held (config only)
     "review_targets": (),
+    # GitHub owners (organisations or accounts) that are the operator's own: a private
+    # repository of theirs with no outside collaborator and no pending invitation is read
+    # only by their members, and a correspond write there holds only credentials and,
+    # unattended, @mentions (config only; empty: off). See :mod:`pubcheck.correspond`.
+    "house_owners": (),
 }
+#: The settings that must be lists of strings; anything else makes the config "invalid".
+STRING_LIST_SETTINGS = ("review_targets", "house_owners")
 #: The environment variable that overrides each setting (``private_patterns``: config only).
 SETTINGS_ENV = {
     "hold_repo": "PUBCHECK_HOLD_REPO",
@@ -225,6 +232,15 @@ def settings(overrides: Mapping | None = None) -> dict:
     ``"unreadable"``, ``"invalid"``): a setting that fails closed must not read a broken
     file as an empty one. ``"absent"`` (no file anywhere, a user who never configured
     pubcheck) is told apart from the others so a caller can choose.
+
+    ``review_targets`` and ``house_owners`` must be lists of strings: any other value (a
+    string, which would split into letters) makes ``config_status`` ``"invalid"`` and the
+    setting empty, so a caller that fails closed holds everything.
+
+    >>> settings({"house_owners": ["octo"]})["house_owners"]
+    ('octo',)
+    >>> settings({"house_owners": "octo"})["config_status"]
+    'invalid'
     """
     out = dict(DFLT_SETTINGS)
     redirected = os.environ.get(CONFIG_ENV)
@@ -247,13 +263,16 @@ def settings(overrides: Mapping | None = None) -> dict:
     out.update({k: v for k, v in (overrides or {}).items() if v is not None})
     out["budget_seconds"] = float(out["budget_seconds"])
     out["private_patterns"] = tuple(out["private_patterns"] or ())
-    targets = out.get("review_targets") or ()
-    if not isinstance(targets, (list, tuple)) or not all(
-        isinstance(t, str) for t in targets
-    ):
-        out["config_status"] = "invalid"  # e.g. a string, which would split into letters
-        targets = ()
-    out["review_targets"] = tuple(targets)
+    for key in STRING_LIST_SETTINGS:
+        values = out.get(key) or ()
+        if not isinstance(values, (list, tuple)) or not all(
+            isinstance(v, str) for v in values
+        ):
+            out["config_status"] = (
+                "invalid"  # e.g. a string, which would split into letters
+            )
+            values = ()
+        out[key] = tuple(values)
     return out
 
 

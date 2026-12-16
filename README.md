@@ -73,6 +73,12 @@ With `hold_repo` set, a held post is filed as an issue in that private repo with
 | `private_issues` | `PUBCHECK_PRIVATE_ISSUES` | unset: where context with no companion goes |
 | `private_patterns` | (config only) | none: regexes for private references, such as working folders |
 | `credential_scanner` | `PUBCHECK_CREDENTIAL_SCANNER` | unset: a gitleaks-compatible scanner to run beside the built-in patterns, e.g. `betterleaks` |
+| `review_targets` | (config only) | none: correspond conversations whose every write is held for the owner, e.g. `["github:Some-Client/*"]` |
+| `house_owners` | (config only) | none: GitHub owners that are your own organisations, e.g. `["octo"]`; see below |
+
+`review_targets` and `house_owners` must be lists of strings: any other value makes the config invalid, and correspond's check then holds every write.
+
+`house_owners` turns on a fourth audience for correspond writes, besides public, shared and you alone. A private repository owned by one of these organisations, with no outside collaborator and no pending invitation, is read only by its members, who may see references to your other private work: a write there holds only credentials and @mentions. correspond's audience must have scope `org` with every collaborator and invitation listed, and one fresh GitHub GraphQL call (tried twice at most) must confirm private (not internal), owned by an organisation, and zero outside collaborators. Anything less, including a failed call, checks the write as shared. A review target is always held, whatever its owner.
 
 `credential_scanner` adds the long tail of vendor key formats (betterleaks ships several hundred rules) to the built-in patterns, which stay. The text is piped to `<scanner> stdin` with the report redacted, and live validation is never requested, since checking whether a key works means sending it to its vendor. It runs once per check over the whole post, from a neutral folder, and only from an absolute path outside the current folder. A scanner that is missing or fails is logged as a gap: an attended check carries on with the built-in patterns (and says so once on stderr), an unattended one is `unavailable` and holds the text. A held post whose credential only the scanner found is filed without its text, since the redaction patterns cannot find that credential. `credential_scanner_args` (config only) replaces the argument list for a scanner whose flags differ.
 

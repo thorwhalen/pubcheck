@@ -7,6 +7,11 @@ fresh entry is read, whatever its remote spelling. A miss asks ``gh repo view`` 
 the answer in the same format. Unknown (offline, no ``gh``, no such repo) is ``None``,
 which the check treats as public.
 
+**Readership** (:func:`repo_readership`) is one fresh GraphQL call, never cached: a
+repository's visibility, whether an organisation owns it, and how many outside
+collaborators it has. correspond's ``before_send`` asks it before treating a target as a
+house target; any doubt is ``None``, and the target is then checked as shared.
+
 **The registry** is acquaint's Do-not-identify vocabulary for a public audience
 (``acquaint disclosure --audience '{"scope": "public"}' --json``), cached an hour in
 ``~/.cache/public-text-guard/`` (``term`` and ``entity`` only, mode 0600). A stale cache
@@ -103,6 +108,86 @@ def gh_repo_view(slug, *, budget: Budget):
     if r.returncode == 0:
         return {"true": True, "false": False}.get(r.stdout.strip())
     return "missing" if "Could not resolve to a Repository" in r.stderr else None
+
+
+#: One GraphQL query for what makes a house target: visibility, organisation, outsiders.
+READERSHIP_QUERY = (
+    "query($o:String!,$n:String!){repository(owner:$o,name:$n)"
+    "{visibility isInOrganization collaborators(affiliation:OUTSIDE){totalCount}}}"
+)
+#: Tries of the readership lookup (a second only when the first gave no parseable answer).
+READERSHIP_TRIES = 2
+#: Seconds between two tries of the readership lookup.
+READERSHIP_PAUSE = 0.25
+#: The longest pause between two tries, whatever a caller asks: a write is waiting.
+MAX_READERSHIP_PAUSE = 0.5
+
+
+def _readership(data) -> dict | None:
+    """The facts of a parsed ``READERSHIP_QUERY`` answer, or ``None`` when one is missing.
+
+    >>> _readership({"data": {"repository": {"visibility": "PRIVATE", "isInOrganization": True,
+    ...     "collaborators": {"totalCount": 0}}}})
+    {'visibility': 'PRIVATE', 'in_organization': True, 'outside_collaborators': 0}
+    >>> _readership({"data": {"repository": {"visibility": "PRIVATE", "isInOrganization": True,
+    ...     "collaborators": None}}}) is None  # the account may not list them
+    True
+    """
+    inner = data.get("data") if isinstance(data, dict) else None
+    repo = inner.get("repository") if isinstance(inner, dict) else None
+    if not isinstance(repo, dict):
+        return None
+    people = repo.get("collaborators")
+    count = people.get("totalCount") if isinstance(people, dict) else None
+    visibility, in_org = repo.get("visibility"), repo.get("isInOrganization")
+    if not (
+        isinstance(count, int)
+        and not isinstance(count, bool)
+        and isinstance(visibility, str)
+        and isinstance(in_org, bool)
+    ):
+        return None
+    return {
+        "visibility": visibility,
+        "in_organization": in_org,
+        "outside_collaborators": count,
+    }
+
+
+def repo_readership(
+    slug,
+    *,
+    budget: Budget,
+    tries: int = READERSHIP_TRIES,
+    pause: float = READERSHIP_PAUSE,
+) -> dict | None:
+    """Who may read ``slug``, fresh from GitHub: ``{visibility, in_organization, outside_collaborators}``.
+
+    ``None`` when it cannot be known: no ``gh``, a failed or timed-out call, an answer that
+    does not parse, or one missing a fact (``collaborators`` is null when the account may
+    not list them). A call that gave no parseable answer is tried again, up to ``tries``
+    in all, ``pause`` seconds apart (at most ``MAX_READERSHIP_PAUSE``).
+    """
+    if not shutil.which("gh") or str(slug).count("/") != 1:
+        return None
+    owner, name = str(slug).split("/")
+    argv = ["gh", "api", "graphql", "-f", f"query={READERSHIP_QUERY}"]
+    argv += ["-f", f"o={owner}", "-f", f"n={name}"]
+    for attempt in range(max(1, tries)):
+        if attempt:
+            wait = min(pause, MAX_READERSHIP_PAUSE)
+            if budget.left() <= wait:
+                break
+            time.sleep(wait)
+        r = budget.run(argv)
+        if r is None or r.returncode != 0:
+            continue
+        try:
+            data = json.loads(r.stdout)
+        except ValueError:
+            continue
+        return _readership(data)
+    return None
 
 
 def write_visibility(slug, is_private, remote=None):
