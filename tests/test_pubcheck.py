@@ -15,7 +15,7 @@ from pubcheck import check, findings
 from pubcheck import detectors as d
 from pubcheck import sources as s
 from pubcheck.base import STATE_DIR_ENV, CACHE_DIR_ENV, settings
-from pubcheck.correspond import make_before_send
+from pubcheck.correspond import before_send_no_desk, make_before_send
 from pubcheck.hold import file_hold, hold_body
 
 VOCAB = [
@@ -604,6 +604,45 @@ def test_no_desk_item_detail_without_a_hold_repo(env):
     assert "desk_item" not in error.details
     assert set(error.details) == {"check", "decision", "categories", "text_hash"}
     assert error.details["categories"] == "registry"
+
+
+def _run_ready_made(check_, text):
+    """The ``NeedsApproval`` (or ``None``) of ``check_`` on a public post of ``text``."""
+    from correspond.errors import NeedsApproval
+    from correspond.model import ConversationRef, Draft
+
+    ref = ConversationRef.parse(f"github:{PUBLIC}")
+    audience = type("A", (), {"scope": "public", "external": None})()
+    try:
+        check_(ref, Draft(text=text), audience, operation="send", dry_run=False, message_id=None)
+    except NeedsApproval as e:
+        return e
+    return None
+
+
+@needs_correspond
+def test_before_send_no_desk_files_nothing_whatever_hold_repo_says(env, monkeypatch):
+    import pubcheck.correspond as c
+
+    monkeypatch.setenv("PUBCHECK_HOLD_REPO", "octo/_desk")
+    filed = []
+    monkeypatch.setattr(c, "file_hold", lambda v, **kw: filed.append(kw) or {"url": "u"})
+    plain = make_before_send(hold=lambda v, **kw: {"url": "https://desk/1"})
+    for text in (f"use {TOKEN} to log in", "thanks @octocat"):
+        with_desk = _run_ready_made(plain, text)
+        no_desk = _run_ready_made(before_send_no_desk, text)
+        assert "desk_item" not in no_desk.details and "desk_item" in with_desk.details
+        rest = lambda e: {k: v for k, v in e.details.items() if k != "desk_item"}
+        assert rest(no_desk) == rest(with_desk)
+        assert getattr(no_desk, "card_text", None) == getattr(with_desk, "card_text", None)
+    shown = _run_ready_made(before_send_no_desk, f"use {TOKEN}").card_text
+    assert "[credential redacted:" in shown and TOKEN not in shown
+    assert filed == []
+
+
+@needs_correspond
+def test_before_send_no_desk_passes_a_clean_text(env):
+    assert _run_ready_made(before_send_no_desk, "Nothing to see here.") is None
 
 
 @needs_correspond

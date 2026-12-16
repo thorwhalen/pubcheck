@@ -4,6 +4,8 @@ Set it once at the top of correspond's config file (``~/.config/correspond/confi
 
     before_send = "pubcheck.correspond:before_send"
 
+(or ``"pubcheck.correspond:before_send_no_desk"``, the same check without a desk item.)
+
 For a write whose audience is **public** (correspond resolves an unknown audience to
 public), it runs :func:`pubcheck.check` on the draft's title and text, unattended: a
 correspond write has nobody reading it before it goes out, so @mentions are held and an
@@ -57,8 +59,9 @@ approval, as a card with its text. When that text must not be shown as is (a cre
 was found), this check sets ``card_text`` on the raised ``NeedsApproval``: the text as a
 desk item would show it (:func:`pubcheck.hold.shown_text`). It is an attribute of the
 exception, never a key of its details, which are copied into plans and logs. On a machine
-where held writes are shown on an approvals page, leave ``hold_repo`` unset so a hold is
-not filed twice.
+where held writes are shown on an approvals page, name ``pubcheck.correspond:before_send_no_desk``
+as the check there, so a hold is not filed twice (leaving ``hold_repo`` unset also works when
+nothing else on the machine files desk items).
 
 **Review targets.** A conversation listed in the ``review_targets`` setting (fnmatch
 patterns, case-insensitive, e.g. ``"github:Some-Client/*"``: a client's repositories,
@@ -511,3 +514,14 @@ def make_before_send(
 
 #: The check correspond's config names: ``before_send = "pubcheck.correspond:before_send"``.
 before_send = make_before_send()
+
+
+def _no_desk_item(*_args, **_kwargs) -> dict:
+    """The ``hold`` of :data:`before_send_no_desk`: files nothing, as if no ``hold_repo`` were configured."""
+    return {"filed": False, "reason": NO_HOLD_REPO}
+
+
+#: The same check for a caller that shows held writes itself (an approvals page):
+#: ``before_send = "pubcheck.correspond:before_send_no_desk"``. A hold files no desk item,
+#: whatever ``hold_repo`` says, so one hold is in one place.
+before_send_no_desk = make_before_send(hold=_no_desk_item)
