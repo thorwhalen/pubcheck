@@ -52,8 +52,17 @@ as it makes the audience lookup, so that its plan predicts the real verdict.
 
 A held write raises `correspond.errors.NeedsApproval` with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
-item ([`pubcheck.hold.file_hold()`](pubcheck.hold.html.md#pubcheck.hold.file_hold)), whose URL is in the details as `desk_item`.
+item ([`pubcheck.hold.file_hold()`](pubcheck.hold.html.md#pubcheck.hold.file_hold)), whose URL is in the details as `desk_item`
+(left out when no `hold_repo` is configured, since then there is no desk item to point at).
 [`make_before_send()`](#pubcheck.correspond.make_before_send) builds a check with other settings or another `hold`.
+
+**Approval pages.** The caller may keep a held write and show it for the owner’s
+approval, as a card with its text. When that text must not be shown as is (a credential
+was found), this check sets `card_text` on the raised `NeedsApproval`: the text as a
+desk item would show it ([`pubcheck.hold.shown_text()`](pubcheck.hold.html.md#pubcheck.hold.shown_text)). It is an attribute of the
+exception, never a key of its details, which are copied into plans and logs. On a machine
+where held writes are shown on an approvals page, leave `hold_repo` unset so a hold is
+not filed twice.
 
 **Review targets.** A conversation listed in the `review_targets` setting (fnmatch
 patterns, case-insensitive, e.g. `"github:Some-Client/*"`: a client’s repositories,
@@ -82,15 +91,21 @@ Not covered: the contents of attached files (the check reads prose, not files).
 | [`UNLISTED_INVITES`](#pubcheck.correspond.UNLISTED_INVITES)                             | The same for invitations it could not list (an invited person reads once they accept).                                                                           |
 | [`PENDING`](#pubcheck.correspond.PENDING)                                      | correspond's `authority` of a reader who was invited and has not accepted yet.                                                                                   |
 | [`HOUSE_LOOKUP_SECONDS`](#pubcheck.correspond.HOUSE_LOOKUP_SECONDS)                         | Seconds the house readership lookup may take (at most the configured budget); the check that follows keeps its own full budget, whatever the lookup did.         |
+| [`CREDENTIAL`](#pubcheck.correspond.CREDENTIAL)                                   | The category of a credential finding, the built-in patterns' or the external scanner's.                                                                          |
 | [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...]) | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                          |
 
 ### Functions
 
 | [`before_send`](#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])     | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                                                                                                                                                                                         |
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`card_text`](#pubcheck.correspond.card_text)(verdict, text[, title])                | What an approvals card may show in place of a held draft's text, or `None` when the text may be shown as is (no credential was found).                                                                                                                                                                                          |
 | [`is_house_readership`](#pubcheck.correspond.is_house_readership)(facts, slug)                 | Whether a [`pubcheck.sources.repo_readership()`](pubcheck.sources.html.md#pubcheck.sources.repo_readership) answer for `slug` makes a house target: about `slug` itself (GitHub follows a transfer or a rename to another owner), private (not internal), owned by an organisation, no outside collaborator. |
 | [`make_before_send`](#pubcheck.correspond.make_before_send)(\*[, config, hold, check, ...]) | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).                                                                                                                                                                                                                                        |
 | [`review_target`](#pubcheck.correspond.review_target)(target, patterns)                  | The first of `patterns` that `target` (a correspond reference) matches, or `""`.                                                                                                                                                                                                                                                |
+
+### pubcheck.correspond.CREDENTIAL *= 'credential'*
+
+The category of a credential finding, the built-in patterns’ or the external scanner’s.
 
 ### pubcheck.correspond.HOUSE_LOOKUP_SECONDS *= 4.0*
 
@@ -113,6 +128,31 @@ The same for invitations it could not list (an invited person reads once they ac
 ### pubcheck.correspond.before_send(ref, draft, audience, `*`, operation='send', dry_run=False, message_id=None, \*\*context)
 
 The check correspond’s config names: `before_send = "pubcheck.correspond:before_send"`.
+
+### pubcheck.correspond.card_text(verdict, text, title=None)
+
+What an approvals card may show in place of a held draft’s text, or `None` when
+the text may be shown as is (no credential was found).
+
+With a credential found, it is the text as a desk item would show it
+([`pubcheck.hold.shown_text()`](pubcheck.hold.html.md#pubcheck.hold.shown_text): redacted, or withheld whole when the external
+scanner found it). The title is not part of it (the caller shows the title itself),
+but a credential-shaped title withholds the whole text too, rather than trusting what
+else the patterns would have found.
+
+```pycon
+>>> token = "ghp_" + "A1" * 18
+>>> v = Verdict("flag", findings=[("credential", "github_token")])
+>>> card_text(v, "use " + token)
+'use [credential redacted: github_token]'
+>>> card_text(v, "fine", title="about " + token) == WITHHELD
+True
+>>> card_text(Verdict("flag", findings=[("mention", "@octocat")]), "hi @octocat") is None
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### pubcheck.correspond.is_house_readership(facts, slug)
 

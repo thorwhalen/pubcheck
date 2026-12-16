@@ -12,6 +12,7 @@ pubcheck.correspond
       UNLISTED_INVITES
       PENDING
       HOUSE_LOOKUP_SECONDS
+      CREDENTIAL
       before_send
    
    .. rubric:: Functions
@@ -19,6 +20,7 @@ pubcheck.correspond
    .. autosummary::
    
       before_send
+      card_text
       is_house_readership
       make_before_send
       review_target

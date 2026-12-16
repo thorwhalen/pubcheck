@@ -3,7 +3,8 @@
 What a desk item says: the redacted text, its title, the key two holds share, the body.
 
 Pure text in, text out: nothing here reads state or asks GitHub. [`redact()`](#pubcheck.hold.render.redact) replaces
-credential-shaped strings; [`hold_key()`](#pubcheck.hold.render.hold_key) is what makes two holds the same desk item;
+credential-shaped strings, and [`shown_text()`](#pubcheck.hold.render.shown_text) is a text as a desk item (or an
+approvals card) may show it; [`hold_key()`](#pubcheck.hold.render.hold_key) is what makes two holds the same desk item;
 [`hold_body()`](#pubcheck.hold.render.hold_body) is the issue body.
 
 ```pycon
@@ -21,11 +22,13 @@ credential-shaped strings; [`hold_key()`](#pubcheck.hold.render.hold_key) is wha
 
 ### Functions
 
-| [`hold_body`](#pubcheck.hold.render.hold_body)(verdict, \*, target, text, title[, ...])   | The desk item's body: why it was held, what would have been published, and the key.   |
-|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`hold_key`](#pubcheck.hold.render.hold_key)(verdict, target)                            | What makes two holds the same desk item: the same text to the same target.            |
-| [`hold_title`](#pubcheck.hold.render.hold_title)(target, title)                            | `held: <target>: <title>`, short enough for a desk card.                              |
-| [`redact`](#pubcheck.hold.render.redact)(text)                                         | `text` with every credential-shaped string replaced by its pattern's name.            |
+| [`hold_body`](#pubcheck.hold.render.hold_body)(verdict, \*, target, text, title[, ...])   | The desk item's body: why it was held, what would have been published, and the key.                                                                                                                                                                                                                                                               |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`hold_key`](#pubcheck.hold.render.hold_key)(verdict, target)                            | What makes two holds the same desk item: the same text to the same target.                                                                                                                                                                                                                                                                        |
+| [`hold_title`](#pubcheck.hold.render.hold_title)(target, title)                            | `held: <target>: <title>`, short enough for a desk card.                                                                                                                                                                                                                                                                                          |
+| [`redact`](#pubcheck.hold.render.redact)(text)                                         | `text` with every credential-shaped string replaced by its pattern's name.                                                                                                                                                                                                                                                                        |
+| [`scanner_found`](#pubcheck.hold.render.scanner_found)(verdict)                               | Whether the external secret scanner found a credential in the post, one that [`redact()`](#pubcheck.hold.render.redact) may not be able to locate.                                                                                                                                                                                 |
+| [`shown_text`](#pubcheck.hold.render.shown_text)(verdict, text)                            | `text` as a desk item may show it: [`redact()`](#pubcheck.hold.render.redact)-ed, or [`WITHHELD`](#pubcheck.hold.render.WITHHELD) whole when the external scanner found a credential ([`scanner_found()`](#pubcheck.hold.render.scanner_found)), since the redaction patterns cannot be relied on to find it. |
 
 ### pubcheck.hold.render.LOCAL_ONLY *= '[not copied: the hold repo is shared, so the text stays in the local store]'*
 
@@ -79,6 +82,37 @@ What makes two holds the same desk item: the same text to the same target.
 ```pycon
 >>> redact("a -----BEGIN RSA PRIVATE KEY-----\nMIIE\nxyz\n-----END RSA PRIVATE KEY----- b")
 'a [credential redacted: private_key_block] b'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.hold.render.scanner_found(verdict)
+
+Whether the external secret scanner found a credential in the post, one that
+[`redact()`](#pubcheck.hold.render.redact) may not be able to locate.
+
+```pycon
+>>> scanner_found(Verdict("flag", findings=[("credential", "betterleaks:aws")]))
+True
+>>> scanner_found(Verdict("flag", findings=[("credential", "github_token")]))
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### pubcheck.hold.render.shown_text(verdict, text)
+
+`text` as a desk item may show it: [`redact()`](#pubcheck.hold.render.redact)-ed, or [`WITHHELD`](#pubcheck.hold.render.WITHHELD) whole
+when the external scanner found a credential ([`scanner_found()`](#pubcheck.hold.render.scanner_found)), since the
+redaction patterns cannot be relied on to find it.
+
+```pycon
+>>> shown_text(Verdict("flag"), "token: ghp_" + "A1" * 18)
+'token: [credential redacted: github_token]'
+>>> shown_text(Verdict("flag", findings=[("credential", "x:y")]), "x") == WITHHELD
+True
 ```
 
 * **Return type:**

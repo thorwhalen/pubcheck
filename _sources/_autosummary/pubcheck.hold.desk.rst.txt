@@ -4,6 +4,12 @@ pubcheck.hold.desk
 .. automodule:: pubcheck.hold.desk
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      NO_HOLD_REPO
+   
    .. rubric:: Functions
 
    .. autosummary::

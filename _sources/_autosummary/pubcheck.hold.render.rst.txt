@@ -21,4 +21,6 @@ pubcheck.hold.render
       hold_key
       hold_title
       redact
+      scanner_found
+      shown_text
    

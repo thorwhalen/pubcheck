@@ -17,6 +17,8 @@ pubcheck.hold
       hold_title
       redact
       resolve_hold
+      scanner_found
+      shown_text
    
 .. rubric:: Modules
 

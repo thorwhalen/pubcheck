@@ -15,16 +15,18 @@ Three modules, one public surface (everything here is importable from `pubcheck.
 
 ### Functions
 
-| [`approve`](#pubcheck.hold.approve)(key, \*[, now])                            | Approve, once, the post held under `key`: the next send of the same text to the same target passes.                                                           |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`consume_approval`](#pubcheck.hold.consume_approval)(key, \*[, now])                   | Whether `key` was approved (and not expired); the approval is used up either way.                                                                             |
-| [`file_hold`](#pubcheck.hold.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                           |
-| [`grant_approval`](#pubcheck.hold.grant_approval)(key, \*[, now])                     | Record an approval for `key` (see [`pubcheck.hold.approve()`](#pubcheck.hold.approve)).                                                  |
-| [`hold_body`](#pubcheck.hold.hold_body)(verdict, \*, target, text, title[, ...]) | The desk item's body: why it was held, what would have been published, and the key.                                                                           |
-| [`hold_key`](#pubcheck.hold.hold_key)(verdict, target)                          | What makes two holds the same desk item: the same text to the same target.                                                                                    |
-| [`hold_title`](#pubcheck.hold.hold_title)(target, title)                          | `held: <target>: <title>`, short enough for a desk card.                                                                                                      |
-| [`redact`](#pubcheck.hold.redact)(text)                                       | `text` with every credential-shaped string replaced by its pattern's name.                                                                                    |
-| [`resolve_hold`](#pubcheck.hold.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
+| [`approve`](#pubcheck.hold.approve)(key, \*[, now])                            | Approve, once, the post held under `key`: the next send of the same text to the same target passes.                                                                                                                                                                                                |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`consume_approval`](#pubcheck.hold.consume_approval)(key, \*[, now])                   | Whether `key` was approved (and not expired); the approval is used up either way.                                                                                                                                                                                                                  |
+| [`file_hold`](#pubcheck.hold.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                                                                                                                                                                |
+| [`grant_approval`](#pubcheck.hold.grant_approval)(key, \*[, now])                     | Record an approval for `key` (see [`pubcheck.hold.approve()`](#pubcheck.hold.approve)).                                                                                                                                                                                       |
+| [`hold_body`](#pubcheck.hold.hold_body)(verdict, \*, target, text, title[, ...]) | The desk item's body: why it was held, what would have been published, and the key.                                                                                                                                                                                                                |
+| [`hold_key`](#pubcheck.hold.hold_key)(verdict, target)                          | What makes two holds the same desk item: the same text to the same target.                                                                                                                                                                                                                         |
+| [`hold_title`](#pubcheck.hold.hold_title)(target, title)                          | `held: <target>: <title>`, short enough for a desk card.                                                                                                                                                                                                                                           |
+| [`redact`](#pubcheck.hold.redact)(text)                                       | `text` with every credential-shaped string replaced by its pattern's name.                                                                                                                                                                                                                         |
+| [`resolve_hold`](#pubcheck.hold.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too.                                                                                                                                      |
+| [`scanner_found`](#pubcheck.hold.scanner_found)(verdict)                             | Whether the external secret scanner found a credential in the post, one that [`redact()`](#pubcheck.hold.redact) may not be able to locate.                                                                                                                                  |
+| [`shown_text`](#pubcheck.hold.shown_text)(verdict, text)                          | `text` as a desk item may show it: [`redact()`](#pubcheck.hold.redact)-ed, or `WITHHELD` whole when the external scanner found a credential ([`scanner_found()`](#pubcheck.hold.scanner_found)), since the redaction patterns cannot be relied on to find it. |
 
 ### pubcheck.hold.approve(key, `*`, now=None)
 
@@ -114,6 +116,37 @@ Never raises. Returns `{"resolved": bool, "reason"?}`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### pubcheck.hold.scanner_found(verdict)
+
+Whether the external secret scanner found a credential in the post, one that
+[`redact()`](#pubcheck.hold.redact) may not be able to locate.
+
+```pycon
+>>> scanner_found(Verdict("flag", findings=[("credential", "betterleaks:aws")]))
+True
+>>> scanner_found(Verdict("flag", findings=[("credential", "github_token")]))
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### pubcheck.hold.shown_text(verdict, text)
+
+`text` as a desk item may show it: [`redact()`](#pubcheck.hold.redact)-ed, or `WITHHELD` whole
+when the external scanner found a credential ([`scanner_found()`](#pubcheck.hold.scanner_found)), since the
+redaction patterns cannot be relied on to find it.
+
+```pycon
+>>> shown_text(Verdict("flag"), "token: ghp_" + "A1" * 18)
+'token: [credential redacted: github_token]'
+>>> shown_text(Verdict("flag", findings=[("credential", "x:y")]), "x") == WITHHELD
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### Modules
 

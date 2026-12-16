@@ -96,11 +96,13 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#pubcheck.correspond.CREDENTIAL"><code class="docutils literal notranslate"><span class="pre">CREDENTIAL</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.HOUSE_LOOKUP_SECONDS"><code class="docutils literal notranslate"><span class="pre">HOUSE_LOOKUP_SECONDS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.PENDING"><code class="docutils literal notranslate"><span class="pre">PENDING</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.UNLISTED"><code class="docutils literal notranslate"><span class="pre">UNLISTED</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.UNLISTED_INVITES"><code class="docutils literal notranslate"><span class="pre">UNLISTED_INVITES</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.before_send"><code class="docutils literal notranslate"><span class="pre">before_send()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.correspond.card_text"><code class="docutils literal notranslate"><span class="pre">card_text()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.is_house_readership"><code class="docutils literal notranslate"><span class="pre">is_house_readership()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.make_before_send"><code class="docutils literal notranslate"><span class="pre">make_before_send()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.review_target"><code class="docutils literal notranslate"><span class="pre">review_target()</span></code></a></li>
@@ -190,8 +192,16 @@ the write checked as shared, with the check’s full budget. A dry run makes thi
 as it makes the audience lookup, so that its plan predicts the real verdict.</p>
 <p>A held write raises <code class="docutils literal notranslate"><span class="pre">correspond.errors.NeedsApproval</span></code> with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
-item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_hold" title="pubcheck.hold.file_hold"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.hold.file_hold()</span></code></a>), whose URL is in the details as <code class="docutils literal notranslate"><span class="pre">desk_item</span></code>.
+item (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.file_hold" title="pubcheck.hold.file_hold"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.hold.file_hold()</span></code></a>), whose URL is in the details as <code class="docutils literal notranslate"><span class="pre">desk_item</span></code>
+(left out when no <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code> is configured, since then there is no desk item to point at).
 <a class="reference internal" href="#pubcheck.correspond.make_before_send" title="pubcheck.correspond.make_before_send"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_before_send()</span></code></a> builds a check with other settings or another <code class="docutils literal notranslate"><span class="pre">hold</span></code>.</p>
+<p><strong>Approval pages.</strong> The caller may keep a held write and show it for the owner’s
+approval, as a card with its text. When that text must not be shown as is (a credential
+was found), this check sets <code class="docutils literal notranslate"><span class="pre">card_text</span></code> on the raised <code class="docutils literal notranslate"><span class="pre">NeedsApproval</span></code>: the text as a
+desk item would show it (<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.shown_text" title="pubcheck.hold.shown_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.hold.shown_text()</span></code></a>). It is an attribute of the
+exception, never a key of its details, which are copied into plans and logs. On a machine
+where held writes are shown on an approvals page, leave <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code> unset so a hold is
+not filed twice.</p>
 <p><strong>Review targets.</strong> A conversation listed in the <code class="docutils literal notranslate"><span class="pre">review_targets</span></code> setting (fnmatch
 patterns, case-insensitive, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;github:Some-Client/*&quot;</span></code>: a client’s repositories,
 whose issues are a channel to the client) has every write held for the owner, whatever
@@ -225,7 +235,10 @@ user with a pseudo-terminal could still run it; a signed approval would close th
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.HOUSE_LOOKUP_SECONDS" title="pubcheck.correspond.HOUSE_LOOKUP_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HOUSE_LOOKUP_SECONDS</span></code></a></p></td>
 <td><p>Seconds the house readership lookup may take (at most the configured budget); the check that follows keeps its own full budget, whatever the lookup did.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.before_send" title="pubcheck.correspond.before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">before_send</span></code></a>(ref, draft, audience, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.CREDENTIAL" title="pubcheck.correspond.CREDENTIAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CREDENTIAL</span></code></a></p></td>
+<td><p>The category of a credential finding, the built-in patterns' or the external scanner's.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.before_send" title="pubcheck.correspond.before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">before_send</span></code></a>(ref, draft, audience, *[, ...])</p></td>
 <td><p>The check correspond's config names: <code class="docutils literal notranslate"><span class="pre">before_send</span> <span class="pre">=</span> <span class="pre">&quot;pubcheck.correspond:before_send&quot;</span></code>.</p></td>
 </tr>
 </tbody>
@@ -238,18 +251,27 @@ user with a pseudo-terminal could still run it; a signed approval would close th
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.before_send" title="pubcheck.correspond.before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">before_send</span></code></a>(ref, draft, audience, *[, ...])</p></td>
 <td><p>The check correspond's config names: <code class="docutils literal notranslate"><span class="pre">before_send</span> <span class="pre">=</span> <span class="pre">&quot;pubcheck.correspond:before_send&quot;</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.is_house_readership" title="pubcheck.correspond.is_house_readership"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_house_readership</span></code></a>(facts, slug)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.card_text" title="pubcheck.correspond.card_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">card_text</span></code></a>(verdict, text[, title])</p></td>
+<td><p>What an approvals card may show in place of a held draft's text, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the text may be shown as is (no credential was found).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.is_house_readership" title="pubcheck.correspond.is_house_readership"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_house_readership</span></code></a>(facts, slug)</p></td>
 <td><p>Whether a <a class="reference internal" href="pubcheck.sources.html#pubcheck.sources.repo_readership" title="pubcheck.sources.repo_readership"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.sources.repo_readership()</span></code></a> answer for <code class="docutils literal notranslate"><span class="pre">slug</span></code> makes a house target: about <code class="docutils literal notranslate"><span class="pre">slug</span></code> itself (GitHub follows a transfer or a rename to another owner), private (not internal), owned by an organisation, no outside collaborator.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.make_before_send" title="pubcheck.correspond.make_before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_before_send</span></code></a>(*[, config, hold, check, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.make_before_send" title="pubcheck.correspond.make_before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_before_send</span></code></a>(*[, config, hold, check, ...])</p></td>
 <td><p>A correspond <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check; <code class="docutils literal notranslate"><span class="pre">config</span></code> overrides pubcheck's settings (<code class="docutils literal notranslate"><span class="pre">hold_repo</span></code>…).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.review_target" title="pubcheck.correspond.review_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review_target</span></code></a>(target, patterns)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.review_target" title="pubcheck.correspond.review_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review_target</span></code></a>(target, patterns)</p></td>
 <td><p>The first of <code class="docutils literal notranslate"><span class="pre">patterns</span></code> that <code class="docutils literal notranslate"><span class="pre">target</span></code> (a correspond reference) matches, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.correspond.CREDENTIAL">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">CREDENTIAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'credential'</span></span><a class="headerlink" href="#pubcheck.correspond.CREDENTIAL" title="Link to this definition">#</a></dt>
+<dd><p>The category of a credential finding, the built-in patterns’ or the external scanner’s.</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.correspond.HOUSE_LOOKUP_SECONDS">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">HOUSE_LOOKUP_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4.0</span></span><a class="headerlink" href="#pubcheck.correspond.HOUSE_LOOKUP_SECONDS" title="Link to this definition">#</a></dt>
@@ -280,6 +302,33 @@ list (its own constant when correspond is importable, this copy otherwise).</p>
 <dt class="sig sig-object py" id="pubcheck.correspond.before_send">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">before_send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">operation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'send'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">context</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pubcheck.correspond.before_send" title="Link to this definition">#</a></dt>
 <dd><p>The check correspond’s config names: <code class="docutils literal notranslate"><span class="pre">before_send</span> <span class="pre">=</span> <span class="pre">&quot;pubcheck.correspond:before_send&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.correspond.card_text">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">card_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/correspond.html#card_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.correspond.card_text" title="Link to this definition">#</a></dt>
+<dd><p>What an approvals card may show in place of a held draft’s text, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when
+the text may be shown as is (no credential was found).</p>
+<p>With a credential found, it is the text as a desk item would show it
+(<a class="reference internal" href="pubcheck.hold.html#pubcheck.hold.shown_text" title="pubcheck.hold.shown_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.hold.shown_text()</span></code></a>: redacted, or withheld whole when the external
+scanner found it). The title is not part of it (the caller shows the title itself),
+but a credential-shaped title withholds the whole text too, rather than trusting what
+else the patterns would have found.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">token</span> <span class="o">=</span> <span class="s2">"ghp_"</span> <span class="o">+</span> <span class="s2">"A1"</span> <span class="o">*</span> <span class="mi">18</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">v</span> <span class="o">=</span> <span class="n">Verdict</span><span class="p">(</span><span class="s2">"flag"</span><span class="p">,</span> <span class="n">findings</span><span class="o">=</span><span class="p">[(</span><span class="s2">"credential"</span><span class="p">,</span> <span class="s2">"github_token"</span><span class="p">)])</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">card_text</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="s2">"use "</span> <span class="o">+</span> <span class="n">token</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">'use [credential redacted: github_token]'</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">card_text</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="s2">"fine"</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"about "</span> <span class="o">+</span> <span class="n">token</span><span class="p">)</span> <span class="o">==</span> <span class="n">WITHHELD</span>
+</span><span data-line="6"><span class="go">True</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">card_text</span><span class="p">(</span><span class="n">Verdict</span><span class="p">(</span><span class="s2">"flag"</span><span class="p">,</span> <span class="n">findings</span><span class="o">=</span><span class="p">[(</span><span class="s2">"mention"</span><span class="p">,</span> <span class="s2">"@octocat"</span><span class="p">)]),</span> <span class="s2">"hi @octocat"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="8"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -378,7 +427,7 @@ asked only for a would-be house target, dry run or not, within its own
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f0357c94"></script>
+      <script src="../_static/documentation_options.js?v=c7cdf6fe"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

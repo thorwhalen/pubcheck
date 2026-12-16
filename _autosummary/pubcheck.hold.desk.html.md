@@ -10,9 +10,14 @@ and the categories, so the owner can publish it as is, edit it, or drop it.
 
 The hold repo receives the text, so it must be private: [`file_hold()`](#pubcheck.hold.desk.file_hold) asks GitHub
 (never a cache) just before filing, and files nothing when it is public or unknown, or
-when no `hold_repo` is configured. Credential-shaped strings are redacted from the copy
+when no `hold_repo` is configured (its reason is then [`NO_HOLD_REPO`](#pubcheck.hold.desk.NO_HOLD_REPO)). Credential-shaped strings are redacted from the copy
 ([`redact()`](pubcheck.hold.render.html.md#pubcheck.hold.render.redact)). The same text held twice (a retry) is filed once:
 the body carries the text’s hash, and an open issue with that hash is reused.
+
+### Module Attributes
+
+| [`NO_HOLD_REPO`](#pubcheck.hold.desk.NO_HOLD_REPO)   | [`file_hold()`](#pubcheck.hold.desk.file_hold)'s `reason` when no `hold_repo` is configured (a hold that is kept and shown elsewhere, such as on an approvals page, needs no desk item).   |
+|-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### Functions
 
@@ -20,6 +25,11 @@ the body carries the text’s hash, and an open issue with that hash is reused.
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`file_hold`](#pubcheck.hold.desk.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                           |
 | [`resolve_hold`](#pubcheck.hold.desk.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
+
+### pubcheck.hold.desk.NO_HOLD_REPO *= 'no hold_repo is configured'*
+
+[`file_hold()`](#pubcheck.hold.desk.file_hold)’s `reason` when no `hold_repo` is configured (a hold that is
+kept and shown elsewhere, such as on an approvals page, needs no desk item).
 
 ### pubcheck.hold.desk.approve(key, `*`, now=None)
 

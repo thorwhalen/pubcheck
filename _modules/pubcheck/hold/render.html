@@ -129,153 +129,187 @@ data-aria-dark="Switch to auto color mode">
 <span></span><span data-line="1"><span class="sd">"""What a desk item says: the redacted text, its title, the key two holds share, the body.</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="sd">Pure text in, text out: nothing here reads state or asks GitHub. :func:`redact` replaces</span>
-</span><span data-line="4"><span class="sd">credential-shaped strings; :func:`hold_key` is what makes two holds the same desk item;</span>
-</span><span data-line="5"><span class="sd">:func:`hold_body` is the issue body.</span>
-</span><span data-line="6">
-</span><span data-line="7"><span class="sd">&gt;&gt;&gt; redact("token: ghp_" + "A1" * 18)</span>
-</span><span data-line="8"><span class="sd">'token: [credential redacted: github_token]'</span>
-</span><span data-line="9"><span class="sd">"""</span>
-</span><span data-line="10">
-</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span data-line="12">
-</span><span data-line="13"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="14"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
-</span><span data-line="15">
-</span><span data-line="16"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_hash</span>
-</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">HINTS</span><span class="p">,</span> <span class="n">Verdict</span>
-</span><span data-line="18"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.detectors</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_scanner_finding</span>
-</span><span data-line="19">
-</span><span data-line="20"><span class="c1">#: The comment in a desk item's body that carries its :func:`hold_key`.</span>
-</span><span data-line="21"><span class="n">MARKER</span> <span class="o">=</span> <span class="s2">"pubcheck-hold"</span>
-</span><span data-line="22"><span class="c1">#: What a desk item shows in place of the text when the hold repo is shared.</span>
-</span><span data-line="23"><span class="n">LOCAL_ONLY</span> <span class="o">=</span> <span class="s2">"[not copied: the hold repo is shared, so the text stays in the local store]"</span>
-</span><span data-line="24">
-</span><span data-line="25"><span class="c1">#: A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).</span>
-</span><span data-line="26"><span class="n">PEM_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="27">    <span class="sa">r</span><span class="s2">"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">S</span>
-</span><span data-line="28"><span class="p">)</span>
-</span><span data-line="29">
+</span><span data-line="4"><span class="sd">credential-shaped strings, and :func:`shown_text` is a text as a desk item (or an</span>
+</span><span data-line="5"><span class="sd">approvals card) may show it; :func:`hold_key` is what makes two holds the same desk item;</span>
+</span><span data-line="6"><span class="sd">:func:`hold_body` is the issue body.</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="sd">&gt;&gt;&gt; redact("token: ghp_" + "A1" * 18)</span>
+</span><span data-line="9"><span class="sd">'token: [credential redacted: github_token]'</span>
+</span><span data-line="10"><span class="sd">"""</span>
+</span><span data-line="11">
+</span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="13">
+</span><span data-line="14"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="15"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+</span><span data-line="16">
+</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_hash</span>
+</span><span data-line="18"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">HINTS</span><span class="p">,</span> <span class="n">Verdict</span>
+</span><span data-line="19"><span class="kn">from</span><span class="w"> </span><span class="nn">pubcheck.detectors</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_scanner_finding</span>
+</span><span data-line="20">
+</span><span data-line="21"><span class="c1">#: The comment in a desk item's body that carries its :func:`hold_key`.</span>
+</span><span data-line="22"><span class="n">MARKER</span> <span class="o">=</span> <span class="s2">"pubcheck-hold"</span>
+</span><span data-line="23"><span class="c1">#: What a desk item shows in place of the text when the hold repo is shared.</span>
+</span><span data-line="24"><span class="n">LOCAL_ONLY</span> <span class="o">=</span> <span class="s2">"[not copied: the hold repo is shared, so the text stays in the local store]"</span>
+</span><span data-line="25">
+</span><span data-line="26"><span class="c1">#: A whole PEM private key, BEGIN to END (the shared patterns match only the BEGIN line).</span>
+</span><span data-line="27"><span class="n">PEM_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="28">    <span class="sa">r</span><span class="s2">"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">S</span>
+</span><span data-line="29"><span class="p">)</span>
 </span><span data-line="30">
-</span><span data-line="31"><span class="c1">#: What a desk item shows instead of a text whose credential only the scanner found.</span>
-</span><span data-line="32"><span class="n">WITHHELD</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="33">    <span class="s2">"[withheld: a secret scanner found a credential here; read the post at its source]"</span>
-</span><span data-line="34"><span class="p">)</span>
-</span><span data-line="35">
+</span><span data-line="31">
+</span><span data-line="32"><span class="c1">#: What a desk item shows instead of a text whose credential only the scanner found.</span>
+</span><span data-line="33"><span class="n">WITHHELD</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="34">    <span class="s2">"[withheld: a secret scanner found a credential here; read the post at its source]"</span>
+</span><span data-line="35"><span class="p">)</span>
 </span><span data-line="36">
+</span><span data-line="37">
 <div class="viewcode-block" id="redact">
 <a class="viewcode-back" href="../../../_autosummary/pubcheck.hold.render.html#pubcheck.hold.redact">[docs]</a>
-</span><span data-line="37"><span class="k">def</span><span class="w"> </span><span class="nf">redact</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="38"><span class="w">    </span><span class="sa">r</span><span class="sd">"""``text`` with every credential-shaped string replaced by its pattern's name.</span>
-</span><span data-line="39">
-</span><span data-line="40"><span class="sd">    &gt;&gt;&gt; redact("a -----BEGIN RSA PRIVATE KEY-----\nMIIE\nxyz\n-----END RSA PRIVATE KEY----- b")</span>
-</span><span data-line="41"><span class="sd">    'a [credential redacted: private_key_block] b'</span>
-</span><span data-line="42"><span class="sd">    """</span>
-</span><span data-line="43">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CREDENTIAL_PATTERNS</span>
-</span><span data-line="44">
-</span><span data-line="45">    <span class="n">text</span> <span class="o">=</span> <span class="n">PEM_BLOCK</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[credential redacted: private_key_block]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="46">    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">CREDENTIAL_PATTERNS</span><span class="p">:</span>
-</span><span data-line="47">        <span class="n">text</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[credential redacted: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="48">    <span class="k">return</span> <span class="n">text</span></div>
+</span><span data-line="38"><span class="k">def</span><span class="w"> </span><span class="nf">redact</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="39"><span class="w">    </span><span class="sa">r</span><span class="sd">"""``text`` with every credential-shaped string replaced by its pattern's name.</span>
+</span><span data-line="40">
+</span><span data-line="41"><span class="sd">    &gt;&gt;&gt; redact("a -----BEGIN RSA PRIVATE KEY-----\nMIIE\nxyz\n-----END RSA PRIVATE KEY----- b")</span>
+</span><span data-line="42"><span class="sd">    'a [credential redacted: private_key_block] b'</span>
+</span><span data-line="43"><span class="sd">    """</span>
+</span><span data-line="44">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CREDENTIAL_PATTERNS</span>
+</span><span data-line="45">
+</span><span data-line="46">    <span class="n">text</span> <span class="o">=</span> <span class="n">PEM_BLOCK</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[credential redacted: private_key_block]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="47">    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">CREDENTIAL_PATTERNS</span><span class="p">:</span>
+</span><span data-line="48">        <span class="n">text</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[credential redacted: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="49">    <span class="k">return</span> <span class="n">text</span></div>
 
-</span><span data-line="49">
 </span><span data-line="50">
+</span><span data-line="51">
+<div class="viewcode-block" id="scanner_found">
+<a class="viewcode-back" href="../../../_autosummary/pubcheck.hold.render.html#pubcheck.hold.scanner_found">[docs]</a>
+</span><span data-line="52"><span class="k">def</span><span class="w"> </span><span class="nf">scanner_found</span><span class="p">(</span><span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="53"><span class="w">    </span><span class="sd">"""Whether the external secret scanner found a credential in the post, one that</span>
+</span><span data-line="54"><span class="sd">    :func:`redact` may not be able to locate.</span>
+</span><span data-line="55">
+</span><span data-line="56"><span class="sd">    &gt;&gt;&gt; scanner_found(Verdict("flag", findings=[("credential", "betterleaks:aws")]))</span>
+</span><span data-line="57"><span class="sd">    True</span>
+</span><span data-line="58"><span class="sd">    &gt;&gt;&gt; scanner_found(Verdict("flag", findings=[("credential", "github_token")]))</span>
+</span><span data-line="59"><span class="sd">    False</span>
+</span><span data-line="60"><span class="sd">    """</span>
+</span><span data-line="61">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">is_scanner_finding</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span><span class="p">)</span></div>
+
+</span><span data-line="62">
+</span><span data-line="63">
+<div class="viewcode-block" id="shown_text">
+<a class="viewcode-back" href="../../../_autosummary/pubcheck.hold.render.html#pubcheck.hold.shown_text">[docs]</a>
+</span><span data-line="64"><span class="k">def</span><span class="w"> </span><span class="nf">shown_text</span><span class="p">(</span><span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="65"><span class="w">    </span><span class="sd">"""``text`` as a desk item may show it: :func:`redact`-ed, or :data:`WITHHELD` whole</span>
+</span><span data-line="66"><span class="sd">    when the external scanner found a credential (:func:`scanner_found`), since the</span>
+</span><span data-line="67"><span class="sd">    redaction patterns cannot be relied on to find it.</span>
+</span><span data-line="68">
+</span><span data-line="69"><span class="sd">    &gt;&gt;&gt; shown_text(Verdict("flag"), "token: ghp_" + "A1" * 18)</span>
+</span><span data-line="70"><span class="sd">    'token: [credential redacted: github_token]'</span>
+</span><span data-line="71"><span class="sd">    &gt;&gt;&gt; shown_text(Verdict("flag", findings=[("credential", "x:y")]), "x") == WITHHELD</span>
+</span><span data-line="72"><span class="sd">    True</span>
+</span><span data-line="73"><span class="sd">    """</span>
+</span><span data-line="74">    <span class="k">return</span> <span class="n">WITHHELD</span> <span class="k">if</span> <span class="n">scanner_found</span><span class="p">(</span><span class="n">verdict</span><span class="p">)</span> <span class="k">else</span> <span class="n">redact</span><span class="p">(</span><span class="n">text</span><span class="p">)</span></div>
+
+</span><span data-line="75">
+</span><span data-line="76">
 <div class="viewcode-block" id="hold_title">
 <a class="viewcode-back" href="../../../_autosummary/pubcheck.hold.render.html#pubcheck.hold.hold_title">[docs]</a>
-</span><span data-line="51"><span class="k">def</span><span class="w"> </span><span class="nf">hold_title</span><span class="p">(</span><span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="52"><span class="w">    </span><span class="sd">"""``held: &lt;target&gt;: &lt;title&gt;``, short enough for a desk card.</span>
-</span><span data-line="53">
-</span><span data-line="54"><span class="sd">    &gt;&gt;&gt; hold_title("github:o/r", "Fix the thing")</span>
-</span><span data-line="55"><span class="sd">    'held: github:o/r: Fix the thing'</span>
-</span><span data-line="56"><span class="sd">    """</span>
-</span><span data-line="57">    <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"held: </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="58">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">redact</span><span class="p">(</span><span class="n">title</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">[:</span><span class="mi">200</span><span class="p">]</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="n">head</span></div>
+</span><span data-line="77"><span class="k">def</span><span class="w"> </span><span class="nf">hold_title</span><span class="p">(</span><span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="78"><span class="w">    </span><span class="sd">"""``held: &lt;target&gt;: &lt;title&gt;``, short enough for a desk card.</span>
+</span><span data-line="79">
+</span><span data-line="80"><span class="sd">    &gt;&gt;&gt; hold_title("github:o/r", "Fix the thing")</span>
+</span><span data-line="81"><span class="sd">    'held: github:o/r: Fix the thing'</span>
+</span><span data-line="82"><span class="sd">    """</span>
+</span><span data-line="83">    <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"held: </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="84">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">redact</span><span class="p">(</span><span class="n">title</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">[:</span><span class="mi">200</span><span class="p">]</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="n">head</span></div>
 
-</span><span data-line="59">
-</span><span data-line="60">
+</span><span data-line="85">
+</span><span data-line="86">
 <div class="viewcode-block" id="hold_key">
 <a class="viewcode-back" href="../../../_autosummary/pubcheck.hold.render.html#pubcheck.hold.hold_key">[docs]</a>
-</span><span data-line="61"><span class="k">def</span><span class="w"> </span><span class="nf">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="62"><span class="w">    </span><span class="sd">"""What makes two holds the same desk item: the same text to the same target."""</span>
-</span><span data-line="63">    <span class="k">return</span> <span class="n">text_hash</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">verdict</span><span class="o">.</span><span class="n">text_hash</span><span class="p">)</span></div>
+</span><span data-line="87"><span class="k">def</span><span class="w"> </span><span class="nf">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="88"><span class="w">    </span><span class="sd">"""What makes two holds the same desk item: the same text to the same target."""</span>
+</span><span data-line="89">    <span class="k">return</span> <span class="n">text_hash</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">verdict</span><span class="o">.</span><span class="n">text_hash</span><span class="p">)</span></div>
 
-</span><span data-line="64">
-</span><span data-line="65">
+</span><span data-line="90">
+</span><span data-line="91">
 <div class="viewcode-block" id="hold_body">
 <a class="viewcode-back" href="../../../_autosummary/pubcheck.hold.render.html#pubcheck.hold.hold_body">[docs]</a>
-</span><span data-line="66"><span class="k">def</span><span class="w"> </span><span class="nf">hold_body</span><span class="p">(</span>
-</span><span data-line="67">    <span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span><span class="p">,</span>
-</span><span data-line="68">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="69">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="70">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="71">    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="72">    <span class="n">more</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="73">    <span class="n">local_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="74">    <span class="n">accept</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="75"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="76"><span class="w">    </span><span class="sd">"""The desk item's body: why it was held, what would have been published, and the key.</span>
-</span><span data-line="77">
-</span><span data-line="78"><span class="sd">    ``local_only`` leaves the text, the title and what is published with it out (the hold</span>
-</span><span data-line="79"><span class="sd">    repo is shared): the body names only the target, the reasons and the key.</span>
-</span><span data-line="80"><span class="sd">    """</span>
-</span><span data-line="81">    <span class="n">why</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="82">        <span class="p">[</span><span class="sa">f</span><span class="s2">"- </span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">HINTS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">categories</span><span class="p">]</span>
-</span><span data-line="83">        <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">decision</span> <span class="o">==</span> <span class="s2">"flag"</span>
-</span><span data-line="84">        <span class="k">else</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"- the check was unavailable: </span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
-</span><span data-line="85">    <span class="p">)</span>
-</span><span data-line="86">    <span class="k">if</span> <span class="n">local_only</span><span class="p">:</span>
-</span><span data-line="87">        <span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">more</span> <span class="o">=</span> <span class="n">LOCAL_ONLY</span><span class="p">,</span> <span class="p">(</span><span class="n">LOCAL_ONLY</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="n">title</span><span class="p">),</span> <span class="p">()</span>
-</span><span data-line="88">    <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="n">is_scanner_finding</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span><span class="p">):</span>
-</span><span data-line="89">        <span class="c1"># a credential only the external scanner knows: redact() cannot find it, so the</span>
-</span><span data-line="90">        <span class="c1"># text is not copied at all</span>
-</span><span data-line="91">        <span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">more</span> <span class="o">=</span> <span class="n">WITHHELD</span><span class="p">,</span> <span class="p">(</span><span class="n">WITHHELD</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="n">title</span><span class="p">),</span> <span class="p">()</span>
-</span><span data-line="92">    <span class="n">text</span><span class="p">,</span> <span class="n">title</span> <span class="o">=</span> <span class="n">redact</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">redact</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="n">title</span>
-</span><span data-line="93">    <span class="n">also</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="94">        <span class="c1"># fenced, so an @login in it renders as text and notifies nobody</span>
-</span><span data-line="95">        <span class="p">[</span>
-</span><span data-line="96">            <span class="s2">"**Also published with it:**"</span><span class="p">,</span>
-</span><span data-line="97">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="98">            <span class="s2">"````"</span><span class="p">,</span>
-</span><span data-line="99">            <span class="o">*</span><span class="p">(</span><span class="n">redact</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">more</span><span class="p">),</span>
-</span><span data-line="100">            <span class="s2">"````"</span><span class="p">,</span>
-</span><span data-line="101">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="102">        <span class="p">]</span>
-</span><span data-line="103">        <span class="k">if</span> <span class="n">more</span>
-</span><span data-line="104">        <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="105">    <span class="p">)</span>
-</span><span data-line="106">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="107">        <span class="p">[</span>
-</span><span data-line="108">            <span class="sa">f</span><span class="s2">"A post to `</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">` (</span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">visibility</span><span class="si">}</span><span class="s2">) was held by the publication check, "</span>
-</span><span data-line="109">            <span class="s2">"and nothing was published."</span><span class="p">,</span>
-</span><span data-line="110">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="111">            <span class="s2">"**Why:**"</span><span class="p">,</span>
-</span><span data-line="112">            <span class="o">*</span><span class="n">why</span><span class="p">,</span>
-</span><span data-line="113">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="114">            <span class="o">*</span><span class="p">(</span>
-</span><span data-line="115">                <span class="p">[</span>
-</span><span data-line="116">                    <span class="s2">"**Accept** (`public-text-guard accept "</span>
-</span><span data-line="117">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2">` in a terminal, then send the same post "</span>
-</span><span data-line="118">                    <span class="s2">"again), **edit** (reword, then send again) or **ignore** "</span>
-</span><span data-line="119">                    <span class="sa">f</span><span class="s2">"(`public-text-guard ignore </span><span class="si">{</span><span class="n">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2">`)."</span>
-</span><span data-line="120">                <span class="p">]</span>
-</span><span data-line="121">                <span class="k">if</span> <span class="n">accept</span>
-</span><span data-line="122">                <span class="k">else</span> <span class="p">[</span>
-</span><span data-line="123">                    <span class="s2">"**Accept** (publish as is, after reading it), **edit** (reword, then "</span>
-</span><span data-line="124">                    <span class="s2">"send again) or **ignore** (close this issue)."</span>
-</span><span data-line="125">                <span class="p">]</span>
-</span><span data-line="126">            <span class="p">),</span>
-</span><span data-line="127">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="128">            <span class="sa">f</span><span class="s2">"**Title:** </span><span class="si">{</span><span class="n">title</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(none)'</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="92"><span class="k">def</span><span class="w"> </span><span class="nf">hold_body</span><span class="p">(</span>
+</span><span data-line="93">    <span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span><span class="p">,</span>
+</span><span data-line="94">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="95">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="96">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="97">    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="98">    <span class="n">more</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="99">    <span class="n">local_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="100">    <span class="n">accept</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="101"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="102"><span class="w">    </span><span class="sd">"""The desk item's body: why it was held, what would have been published, and the key.</span>
+</span><span data-line="103">
+</span><span data-line="104"><span class="sd">    ``local_only`` leaves the text, the title and what is published with it out (the hold</span>
+</span><span data-line="105"><span class="sd">    repo is shared): the body names only the target, the reasons and the key.</span>
+</span><span data-line="106"><span class="sd">    """</span>
+</span><span data-line="107">    <span class="n">why</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="108">        <span class="p">[</span><span class="sa">f</span><span class="s2">"- </span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">HINTS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">categories</span><span class="p">]</span>
+</span><span data-line="109">        <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">decision</span> <span class="o">==</span> <span class="s2">"flag"</span>
+</span><span data-line="110">        <span class="k">else</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"- the check was unavailable: </span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+</span><span data-line="111">    <span class="p">)</span>
+</span><span data-line="112">    <span class="k">if</span> <span class="n">local_only</span><span class="p">:</span>
+</span><span data-line="113">        <span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">more</span> <span class="o">=</span> <span class="n">LOCAL_ONLY</span><span class="p">,</span> <span class="p">(</span><span class="n">LOCAL_ONLY</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="n">title</span><span class="p">),</span> <span class="p">()</span>
+</span><span data-line="114">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="115">        <span class="k">if</span> <span class="n">scanner_found</span><span class="p">(</span><span class="n">verdict</span><span class="p">):</span>
+</span><span data-line="116">            <span class="c1"># a credential only the external scanner knows may be in any of them:</span>
+</span><span data-line="117">            <span class="c1"># redact() cannot find it, so nothing is copied (shown_text withholds the rest)</span>
+</span><span data-line="118">            <span class="n">more</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="119">        <span class="n">text</span> <span class="o">=</span> <span class="n">shown_text</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="120">        <span class="n">title</span> <span class="o">=</span> <span class="n">shown_text</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span> <span class="n">title</span><span class="p">)</span> <span class="k">if</span> <span class="n">title</span> <span class="k">else</span> <span class="n">title</span>
+</span><span data-line="121">    <span class="n">also</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="122">        <span class="c1"># fenced, so an @login in it renders as text and notifies nobody</span>
+</span><span data-line="123">        <span class="p">[</span>
+</span><span data-line="124">            <span class="s2">"**Also published with it:**"</span><span class="p">,</span>
+</span><span data-line="125">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="126">            <span class="s2">"````"</span><span class="p">,</span>
+</span><span data-line="127">            <span class="o">*</span><span class="p">(</span><span class="n">redact</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">more</span><span class="p">),</span>
+</span><span data-line="128">            <span class="s2">"````"</span><span class="p">,</span>
 </span><span data-line="129">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="130">            <span class="o">*</span><span class="n">also</span><span class="p">,</span>
-</span><span data-line="131">            <span class="s2">"**Text:**"</span><span class="p">,</span>
-</span><span data-line="132">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="133">            <span class="s2">"````"</span><span class="p">,</span>
-</span><span data-line="134">            <span class="n">text</span><span class="p">,</span>
-</span><span data-line="135">            <span class="s2">"````"</span><span class="p">,</span>
-</span><span data-line="136">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="137">            <span class="sa">f</span><span class="s2">"&lt;!-- </span><span class="si">{</span><span class="n">MARKER</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2"> --&gt;"</span><span class="p">,</span>
-</span><span data-line="138">        <span class="p">]</span>
-</span><span data-line="139">    <span class="p">)</span></div>
+</span><span data-line="130">        <span class="p">]</span>
+</span><span data-line="131">        <span class="k">if</span> <span class="n">more</span>
+</span><span data-line="132">        <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="133">    <span class="p">)</span>
+</span><span data-line="134">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="135">        <span class="p">[</span>
+</span><span data-line="136">            <span class="sa">f</span><span class="s2">"A post to `</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">` (</span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">visibility</span><span class="si">}</span><span class="s2">) was held by the publication check, "</span>
+</span><span data-line="137">            <span class="s2">"and nothing was published."</span><span class="p">,</span>
+</span><span data-line="138">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="139">            <span class="s2">"**Why:**"</span><span class="p">,</span>
+</span><span data-line="140">            <span class="o">*</span><span class="n">why</span><span class="p">,</span>
+</span><span data-line="141">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="142">            <span class="o">*</span><span class="p">(</span>
+</span><span data-line="143">                <span class="p">[</span>
+</span><span data-line="144">                    <span class="s2">"**Accept** (`public-text-guard accept "</span>
+</span><span data-line="145">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2">` in a terminal, then send the same post "</span>
+</span><span data-line="146">                    <span class="s2">"again), **edit** (reword, then send again) or **ignore** "</span>
+</span><span data-line="147">                    <span class="sa">f</span><span class="s2">"(`public-text-guard ignore </span><span class="si">{</span><span class="n">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2">`)."</span>
+</span><span data-line="148">                <span class="p">]</span>
+</span><span data-line="149">                <span class="k">if</span> <span class="n">accept</span>
+</span><span data-line="150">                <span class="k">else</span> <span class="p">[</span>
+</span><span data-line="151">                    <span class="s2">"**Accept** (publish as is, after reading it), **edit** (reword, then "</span>
+</span><span data-line="152">                    <span class="s2">"send again) or **ignore** (close this issue)."</span>
+</span><span data-line="153">                <span class="p">]</span>
+</span><span data-line="154">            <span class="p">),</span>
+</span><span data-line="155">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="156">            <span class="sa">f</span><span class="s2">"**Title:** </span><span class="si">{</span><span class="n">title</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(none)'</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="157">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="158">            <span class="o">*</span><span class="n">also</span><span class="p">,</span>
+</span><span data-line="159">            <span class="s2">"**Text:**"</span><span class="p">,</span>
+</span><span data-line="160">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="161">            <span class="s2">"````"</span><span class="p">,</span>
+</span><span data-line="162">            <span class="n">text</span><span class="p">,</span>
+</span><span data-line="163">            <span class="s2">"````"</span><span class="p">,</span>
+</span><span data-line="164">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="165">            <span class="sa">f</span><span class="s2">"&lt;!-- </span><span class="si">{</span><span class="n">MARKER</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">hold_key</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2"> --&gt;"</span><span class="p">,</span>
+</span><span data-line="166">        <span class="p">]</span>
+</span><span data-line="167">    <span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -304,7 +338,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../../_static/documentation_options.js?v=f0357c94"></script>
+      <script src="../../../_static/documentation_options.js?v=c7cdf6fe"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
