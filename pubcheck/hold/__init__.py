@@ -10,7 +10,7 @@ Three modules, one public surface (everything here is importable from ``pubcheck
 'token: [credential redacted: github_token]'
 """
 
-from pubcheck.hold.desk import approve, file_hold, resolve_hold
+from pubcheck.hold.desk import NO_HOLD_REPO, approve, file_hold, resolve_hold
 from pubcheck.hold.render import (
     LOCAL_ONLY,
     MARKER,
@@ -20,6 +20,8 @@ from pubcheck.hold.render import (
     hold_key,
     hold_title,
     redact,
+    scanner_found,
+    shown_text,
 )
 from pubcheck.hold.store import (
     APPROVAL_SECONDS,
@@ -32,6 +34,7 @@ __all__ = [
     "APPROVAL_SECONDS",
     "LOCAL_ONLY",
     "MARKER",
+    "NO_HOLD_REPO",
     "PEM_BLOCK",
     "WITHHELD",
     "approve",
@@ -43,4 +46,6 @@ __all__ = [
     "hold_title",
     "redact",
     "resolve_hold",
+    "scanner_found",
+    "shown_text",
 ]

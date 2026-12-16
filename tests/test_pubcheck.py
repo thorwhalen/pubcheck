@@ -542,6 +542,80 @@ def test_before_send(env):
     )
 
 
+def _held(text, **kw):
+    """The ``NeedsApproval`` that ``send`` raises for ``text``."""
+    from correspond.errors import NeedsApproval
+
+    with pytest.raises(NeedsApproval) as e:
+        send(text, **kw)
+    return e.value
+
+
+@needs_correspond
+def test_a_held_credential_gets_a_masked_card_text(env):
+    error = _held(f"use {TOKEN} to log in")
+    assert error.details["categories"] == "credential"
+    assert "[credential redacted:" in error.card_text and TOKEN not in error.card_text
+    assert "use " in error.card_text and "card_text" not in error.details
+    assert error.card_text not in json.dumps(error.details)
+
+
+@needs_correspond
+def test_a_hold_without_a_credential_has_no_card_text(env):
+    error = _held("thanks @octocat")
+    assert error.details["categories"] == "mention"
+    assert getattr(error, "card_text", None) is None and "card_text" not in error.details
+
+
+@needs_correspond
+def test_a_credential_only_the_scanner_found_withholds_the_card_text(env):
+    from pubcheck.core import Verdict
+    from pubcheck.hold import WITHHELD
+    from correspond.errors import NeedsApproval
+    from correspond.model import ConversationRef, Draft
+
+    def scanned(text, **kw):
+        return Verdict("flag", findings=[("credential", "fakescan:vendor-key")])
+
+    check_ = make_before_send(check=scanned, hold=lambda v, **kw: {"url": "x"})
+    audience = type("A", (), {"scope": "public", "external": None})()
+    with pytest.raises(NeedsApproval) as e:
+        check_(
+            ConversationRef.parse(f"github:{PUBLIC}"),
+            Draft(text="the key is vk-unknown-format-123"),
+            audience,
+            dry_run=True,
+        )
+    assert e.value.card_text == WITHHELD and "card_text" not in e.value.details
+
+
+@needs_correspond
+def test_a_credential_shaped_title_withholds_the_card_text(env):
+    from pubcheck.hold import WITHHELD
+
+    error = _held("Nothing secret in the text.", title=f"about {TOKEN}")
+    assert error.card_text == WITHHELD and TOKEN not in json.dumps(error.details)
+
+
+@needs_correspond
+def test_no_desk_item_detail_without_a_hold_repo(env):
+    """The real ``file_hold`` with no ``hold_repo``: no ``desk_item`` key, the rest as before."""
+    error = _held("Ada Quill asked", dry_run=False, hold=file_hold)
+    assert "desk_item" not in error.details
+    assert set(error.details) == {"check", "decision", "categories", "text_hash"}
+    assert error.details["categories"] == "registry"
+
+
+@needs_correspond
+def test_another_not_filed_reason_keeps_the_desk_item_detail(env):
+    error = _held(
+        "Ada Quill asked",
+        dry_run=False,
+        hold=lambda v, **kw: {"filed": False, "reason": "gh is not installed"},
+    )
+    assert error.details["desk_item"] == "not filed: gh is not installed"
+
+
 @needs_correspond
 def test_before_send_shared_audience(env, monkeypatch):
     """A private repo others read (an org, outside collaborators) is checked with the shared detectors."""

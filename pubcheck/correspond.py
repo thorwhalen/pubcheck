@@ -48,8 +48,17 @@ as it makes the audience lookup, so that its plan predicts the real verdict.
 
 A held write raises ``correspond.errors.NeedsApproval`` with the categories (never the
 text) in its details. On a real send, not a dry run, the held post also becomes a desk
-item (:func:`pubcheck.hold.file_hold`), whose URL is in the details as ``desk_item``.
+item (:func:`pubcheck.hold.file_hold`), whose URL is in the details as ``desk_item``
+(left out when no ``hold_repo`` is configured, since then there is no desk item to point at).
 :func:`make_before_send` builds a check with other settings or another ``hold``.
+
+**Approval pages.** The caller may keep a held write and show it for the owner's
+approval, as a card with its text. When that text must not be shown as is (a credential
+was found), this check sets ``card_text`` on the raised ``NeedsApproval``: the text as a
+desk item would show it (:func:`pubcheck.hold.shown_text`). It is an attribute of the
+exception, never a key of its details, which are copied into plans and logs. On a machine
+where held writes are shown on an approvals page, leave ``hold_repo`` unset so a hold is
+not filed twice.
 
 **Review targets.** A conversation listed in the ``review_targets`` setting (fnmatch
 patterns, case-insensitive, e.g. ``"github:Some-Client/*"``: a client's repositories,
@@ -83,7 +92,15 @@ from pubcheck.base import GITHUB_LOGIN, Budget, ascii_lower, log_event, text_has
 from pubcheck.base import settings as _settings
 from pubcheck.core import Verdict
 from pubcheck.core import check as _check
-from pubcheck.hold import consume_approval, file_hold, hold_key
+from pubcheck.hold import (
+    NO_HOLD_REPO,
+    WITHHELD,
+    consume_approval,
+    file_hold,
+    hold_key,
+    redact,
+    shown_text,
+)
 from pubcheck.sources import repo_readership
 
 WRITER = "correspond"
@@ -100,6 +117,8 @@ HOUSE_WORDS = "a private repository of the operator's own organisations"
 #: Seconds the house readership lookup may take (at most the configured budget); the check
 #: that follows keeps its own full budget, whatever the lookup did.
 HOUSE_LOOKUP_SECONDS = 4.0
+#: The category of a credential finding, the built-in patterns' or the external scanner's.
+CREDENTIAL = "credential"
 
 
 def _github_constant(name: str, fallback: str) -> str:
@@ -286,6 +305,48 @@ def is_house_readership(facts: Mapping | None, slug: str) -> bool:
     )
 
 
+def card_text(verdict: Verdict, text: str, title: str | None = None) -> str | None:
+    """What an approvals card may show in place of a held draft's text, or ``None`` when
+    the text may be shown as is (no credential was found).
+
+    With a credential found, it is the text as a desk item would show it
+    (:func:`pubcheck.hold.shown_text`: redacted, or withheld whole when the external
+    scanner found it). The title is not part of it (the caller shows the title itself),
+    but a credential-shaped title withholds the whole text too, rather than trusting what
+    else the patterns would have found.
+
+    >>> token = "ghp_" + "A1" * 18
+    >>> v = Verdict("flag", findings=[("credential", "github_token")])
+    >>> card_text(v, "use " + token)
+    'use [credential redacted: github_token]'
+    >>> card_text(v, "fine", title="about " + token) == WITHHELD
+    True
+    >>> card_text(Verdict("flag", findings=[("mention", "@octocat")]), "hi @octocat") is None
+    True
+    """
+    if CREDENTIAL not in verdict.categories:
+        return None
+    if title and redact(title) != title:
+        return WITHHELD
+    return shown_text(verdict, text)
+
+
+def _desk_item(filed: Mapping) -> str | None:
+    """The ``desk_item`` detail for :func:`pubcheck.hold.file_hold`'s answer, or ``None``
+    when there is no desk item to speak of (no ``hold_repo`` is configured).
+
+    >>> _desk_item({"filed": True, "url": "https://desk/1"})
+    'https://desk/1'
+    >>> _desk_item({"filed": False, "reason": "gh is not installed"})
+    'not filed: gh is not installed'
+    >>> _desk_item({"filed": False, "reason": NO_HOLD_REPO}) is None
+    True
+    """
+    if filed.get("filed") is False and filed.get("reason") == NO_HOLD_REPO:
+        return None
+    return filed.get("url") or f"not filed: {filed.get('reason')}"
+
+
 def make_before_send(
     *,
     config: Mapping | None = None,
@@ -425,7 +486,9 @@ def make_before_send(
                 config=config,
                 **extra,
             )
-            details["desk_item"] = filed.get("url") or f"not filed: {filed.get('reason')}"
+            desk_item = _desk_item(filed)
+            if desk_item is not None:
+                details["desk_item"] = desk_item
         audience_words = "a shared audience" if shared else "a public audience"
         if house:
             audience_words = HOUSE_WORDS
@@ -436,7 +499,12 @@ def make_before_send(
             if verdict.decision == "flag"
             else f"held: the publication check is unavailable ({verdict.reason})"
         )
-        raise NeedsApproval(why, **details)
+        error = NeedsApproval(why, **details)
+        shown = card_text(verdict, text, title)
+        # an attribute, never a detail: details are copied into plans and logs
+        if shown is not None:
+            error.card_text = shown
+        raise error
 
     return before_send
 
