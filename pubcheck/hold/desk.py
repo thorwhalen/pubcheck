@@ -8,7 +8,7 @@ and the categories, so the owner can publish it as is, edit it, or drop it.
 
 The hold repo receives the text, so it must be private: :func:`file_hold` asks GitHub
 (never a cache) just before filing, and files nothing when it is public or unknown, or
-when no ``hold_repo`` is configured. Credential-shaped strings are redacted from the copy
+when no ``hold_repo`` is configured (its reason is then :data:`NO_HOLD_REPO`). Credential-shaped strings are redacted from the copy
 (:func:`~pubcheck.hold.render.redact`). The same text held twice (a retry) is filed once:
 the body carries the text's hash, and an open issue with that hash is reused.
 """
@@ -23,6 +23,10 @@ from pubcheck.core import Verdict
 from pubcheck.hold.render import MARKER, hold_body, hold_key, hold_title
 from pubcheck.hold.store import _forget, _ledger_read, _ledger_write, grant_approval
 from pubcheck.sources import gh_repo_view
+
+#: :func:`file_hold`'s ``reason`` when no ``hold_repo`` is configured (a hold that is
+#: kept and shown elsewhere, such as on an approvals page, needs no desk item).
+NO_HOLD_REPO = "no hold_repo is configured"
 
 
 def _existing(repo: str, key: str, budget: Budget):
@@ -104,7 +108,7 @@ def file_hold(
     repo, label = s["hold_repo"], s["hold_label"]
     budget = budget or Budget(s["budget_seconds"])
     if not repo:
-        return {"filed": False, "reason": "no hold_repo is configured"}
+        return {"filed": False, "reason": NO_HOLD_REPO}
     if not shutil.which("gh"):
         return {"filed": False, "reason": "gh is not installed"}
     try:

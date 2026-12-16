@@ -1,7 +1,8 @@
 """What a desk item says: the redacted text, its title, the key two holds share, the body.
 
 Pure text in, text out: nothing here reads state or asks GitHub. :func:`redact` replaces
-credential-shaped strings; :func:`hold_key` is what makes two holds the same desk item;
+credential-shaped strings, and :func:`shown_text` is a text as a desk item (or an
+approvals card) may show it; :func:`hold_key` is what makes two holds the same desk item;
 :func:`hold_body` is the issue body.
 
 >>> redact("token: ghp_" + "A1" * 18)
@@ -48,6 +49,31 @@ def redact(text: str) -> str:
     return text
 
 
+def scanner_found(verdict: Verdict) -> bool:
+    """Whether the external secret scanner found a credential in the post, one that
+    :func:`redact` may not be able to locate.
+
+    >>> scanner_found(Verdict("flag", findings=[("credential", "betterleaks:aws")]))
+    True
+    >>> scanner_found(Verdict("flag", findings=[("credential", "github_token")]))
+    False
+    """
+    return any(is_scanner_finding(f) for f in verdict.findings)
+
+
+def shown_text(verdict: Verdict, text: str) -> str:
+    """``text`` as a desk item may show it: :func:`redact`-ed, or :data:`WITHHELD` whole
+    when the external scanner found a credential (:func:`scanner_found`), since the
+    redaction patterns cannot be relied on to find it.
+
+    >>> shown_text(Verdict("flag"), "token: ghp_" + "A1" * 18)
+    'token: [credential redacted: github_token]'
+    >>> shown_text(Verdict("flag", findings=[("credential", "x:y")]), "x") == WITHHELD
+    True
+    """
+    return WITHHELD if scanner_found(verdict) else redact(text)
+
+
 def hold_title(target: str, title: str | None) -> str:
     """``held: <target>: <title>``, short enough for a desk card.
 
@@ -85,11 +111,13 @@ def hold_body(
     )
     if local_only:
         text, title, more = LOCAL_ONLY, (LOCAL_ONLY if title else title), ()
-    elif any(is_scanner_finding(f) for f in verdict.findings):
-        # a credential only the external scanner knows: redact() cannot find it, so the
-        # text is not copied at all
-        text, title, more = WITHHELD, (WITHHELD if title else title), ()
-    text, title = redact(text), redact(title) if title else title
+    else:
+        if scanner_found(verdict):
+            # a credential only the external scanner knows may be in any of them:
+            # redact() cannot find it, so nothing is copied (shown_text withholds the rest)
+            more = ()
+        text = shown_text(verdict, text)
+        title = shown_text(verdict, title) if title else title
     also = (
         # fenced, so an @login in it renders as text and notifies nobody
         [
