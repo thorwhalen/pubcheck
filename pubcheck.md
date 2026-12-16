@@ -1,4 +1,4 @@
-> built 2026-12-16 17:32 UTC from 67dc618 (main) · pubcheck 0.0.16. Details: build_info.json
+> built 2026-12-16 18:24 UTC from d35cd8d (main) · pubcheck 0.0.17. Details: build_info.json
 
 # index.html.md
 
@@ -62,7 +62,7 @@ It checks unattended (fails closed) unless `--attended` says somebody reads the 
 
 ## Held posts become desk items
 
-With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo’s visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the `card_text` this check gives it), leave `hold_repo` unset so a hold is not filed twice.
+With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo’s visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the `card_text` this check gives it), name `pubcheck.correspond:before_send_no_desk` as the check there so a hold is not filed twice (leaving `hold_repo` unset also works when nothing else on the machine files desk items).
 
 ## Settings
 
@@ -614,6 +614,8 @@ Set it once at the top of correspond’s config file (`~/.config/correspond/conf
 before_send = "pubcheck.correspond:before_send"
 ```
 
+(or `"pubcheck.correspond:before_send_no_desk"`, the same check without a desk item.)
+
 For a write whose audience is **public** (correspond resolves an unknown audience to
 public), it runs [`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check) on the draft’s title and text, unattended: a
 correspond write has nobody reading it before it goes out, so @mentions are held and an
@@ -667,8 +669,9 @@ approval, as a card with its text. When that text must not be shown as is (a cre
 was found), this check sets `card_text` on the raised `NeedsApproval`: the text as a
 desk item would show it ([`pubcheck.hold.shown_text()`](_autosummary/pubcheck.hold.html.md#pubcheck.hold.shown_text)). It is an attribute of the
 exception, never a key of its details, which are copied into plans and logs. On a machine
-where held writes are shown on an approvals page, leave `hold_repo` unset so a hold is
-not filed twice.
+where held writes are shown on an approvals page, name `pubcheck.correspond:before_send_no_desk`
+as the check there, so a hold is not filed twice (leaving `hold_repo` unset also works when
+nothing else on the machine files desk items).
 
 **Review targets.** A conversation listed in the `review_targets` setting (fnmatch
 patterns, case-insensitive, e.g. `"github:Some-Client/*"`: a client’s repositories,
@@ -692,18 +695,20 @@ Not covered: the contents of attached files (the check reads prose, not files).
 
 ### Module Attributes
 
-| [`UNLISTED`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.UNLISTED)                                     | correspond's reader class for a GitHub repository whose collaborators it could not list (its own constant when correspond is importable, this copy otherwise).   |
-|-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`UNLISTED_INVITES`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.UNLISTED_INVITES)                             | The same for invitations it could not list (an invited person reads once they accept).                                                                           |
-| [`PENDING`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.PENDING)                                      | correspond's `authority` of a reader who was invited and has not accepted yet.                                                                                   |
-| [`HOUSE_LOOKUP_SECONDS`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.HOUSE_LOOKUP_SECONDS)                         | Seconds the house readership lookup may take (at most the configured budget); the check that follows keeps its own full budget, whatever the lookup did.         |
-| [`CREDENTIAL`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.CREDENTIAL)                                   | The category of a credential finding, the built-in patterns' or the external scanner's.                                                                          |
-| [`before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...]) | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                          |
+| [`UNLISTED`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.UNLISTED)                                      | correspond's reader class for a GitHub repository whose collaborators it could not list (its own constant when correspond is importable, this copy otherwise).   |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`UNLISTED_INVITES`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.UNLISTED_INVITES)                              | The same for invitations it could not list (an invited person reads once they accept).                                                                           |
+| [`PENDING`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.PENDING)                                       | correspond's `authority` of a reader who was invited and has not accepted yet.                                                                                   |
+| [`HOUSE_LOOKUP_SECONDS`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.HOUSE_LOOKUP_SECONDS)                          | Seconds the house readership lookup may take (at most the configured budget); the check that follows keeps its own full budget, whatever the lookup did.         |
+| [`CREDENTIAL`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.CREDENTIAL)                                    | The category of a credential finding, the built-in patterns' or the external scanner's.                                                                          |
+| [`before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])  | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                          |
+| [`before_send_no_desk`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send_no_desk)(ref, draft, audience, \*) | The same check for a caller that shows held writes itself (an approvals page): `before_send = "pubcheck.correspond:before_send_no_desk"`.                        |
 
 ### Functions
 
 | [`before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send)(ref, draft, audience, \*[, ...])     | The check correspond's config names: `before_send = "pubcheck.correspond:before_send"`.                                                                                                                                                                                                                                         |
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`before_send_no_desk`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.before_send_no_desk)(ref, draft, audience, \*)    | The same check for a caller that shows held writes itself (an approvals page): `before_send = "pubcheck.correspond:before_send_no_desk"`.                                                                                                                                                                                       |
 | [`card_text`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.card_text)(verdict, text[, title])                | What an approvals card may show in place of a held draft's text, or `None` when the text may be shown as is (no credential was found).                                                                                                                                                                                          |
 | [`is_house_readership`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.is_house_readership)(facts, slug)                 | Whether a [`pubcheck.sources.repo_readership()`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.repo_readership) answer for `slug` makes a house target: about `slug` itself (GitHub follows a transfer or a rename to another owner), private (not internal), owned by an organisation, no outside collaborator. |
 | [`make_before_send`](_autosummary/pubcheck.correspond.html.md#pubcheck.correspond.make_before_send)(\*[, config, hold, check, ...]) | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).                                                                                                                                                                                                                                        |
@@ -734,6 +739,12 @@ The same for invitations it could not list (an invited person reads once they ac
 ### pubcheck.correspond.before_send(ref, draft, audience, `*`, operation='send', dry_run=False, message_id=None, \*\*context)
 
 The check correspond’s config names: `before_send = "pubcheck.correspond:before_send"`.
+
+### pubcheck.correspond.before_send_no_desk(ref, draft, audience, `*`, operation='send', dry_run=False, message_id=None, \*\*context)
+
+The same check for a caller that shows held writes itself (an approvals page):
+`before_send = "pubcheck.correspond:before_send_no_desk"`. A hold files no desk item,
+whatever `hold_repo` says, so one hold is in one place.
 
 ### pubcheck.correspond.card_text(verdict, text, title=None)
 
@@ -1965,18 +1976,16 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-16 17:32 UTC** from commit 67dc618 on branch main, for **pubcheck 0.0.16** (from pyproject.toml).
+This documentation was built on **2026-12-16 18:24 UTC** from commit d35cd8d on branch main, for **pubcheck 0.0.17** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.16) is behind the latest release on PyPI (0.0.17): `pip install pubcheck` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 67dc618aacf66d09c82f25a3ec424c94766b4dfb |
+| Commit              | d35cd8d5a66eb3dce4e8be7625fee798dadbb85c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -1987,9 +1996,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 49859980626                                                                   |
+| Run          | 49871094606                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 67dc618aacf66d09c82f25a3ec424c94766b4dfb (in the history of the built commit) |
+| Event commit | d35cd8d5a66eb3dce4e8be7625fee798dadbb85c (in the history of the built commit) |
 
 ## Tools
 
@@ -2014,13 +2023,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.17, newer than the documented version (0.0.16).
+Latest release: 0.0.17, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 67dc618aacf66d09c82f25a3ec424c94766b4dfb
+git checkout d35cd8d5a66eb3dce4e8be7625fee798dadbb85c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

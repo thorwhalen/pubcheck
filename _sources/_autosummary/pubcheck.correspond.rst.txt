@@ -14,12 +14,14 @@ pubcheck.correspond
       HOUSE_LOOKUP_SECONDS
       CREDENTIAL
       before_send
+      before_send_no_desk
    
    .. rubric:: Functions
 
    .. autosummary::
    
       before_send
+      before_send_no_desk
       card_text
       is_house_readership
       make_before_send
