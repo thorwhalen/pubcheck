@@ -32,11 +32,12 @@ For a shared target the same question is asked about its own readers
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -404,28 +405,30 @@ def _acquaint():
     return None
 
 
-def _disclosure(audience: str, budget: Budget) -> dict | None:
-    """acquaint's disclosure answer for ``audience`` (JSON), or ``None`` when it has none
-    (not installed, out of time, a failure, an answer without a vocabulary, or with a row
-    that does not say which term of which record it withholds)."""
+def _disclosure(audience: str, budget: Budget) -> tuple[dict | None, bool]:
+    """``(answer, whole)``: acquaint's disclosure answer for ``audience`` (JSON), ``None``
+    when it has none (not installed, out of time, a failure, an answer without a vocabulary,
+    or with a row that does not say which term of which record it withholds). It is not
+    ``whole`` when acquaint could not read a record, whose names are then a best effort."""
     exe = _acquaint()
     if not exe:
-        return None
+        return None, False
     r = budget.run([exe, "disclosure", "--audience", audience, "--json"])
     if r is None or r.returncode != 0:
-        return None
+        return None, False
     try:
         answer = json.loads(r.stdout)
     except ValueError:
-        return None
+        return None, False
     if not isinstance(answer, dict) or not isinstance(answer.get("vocabulary"), list):
-        return None
+        return None, False
     for row in answer["vocabulary"]:
         if not isinstance(row, dict):
-            return None
+            return None, False
         if not all(isinstance(row.get(k), str) for k in ("term", "entity")):
-            return None
-    return answer
+            return None, False
+    gaps = answer.get("gaps")
+    return answer, isinstance(gaps, dict) and not gaps.get("unreadable")
 
 
 def _record_of(address: str, budget: Budget) -> str | None:
@@ -449,9 +452,9 @@ def _rows(answer: Mapping) -> list[dict]:
     return [{"term": v["term"], "entity": v["entity"]} for v in answer["vocabulary"]]
 
 
-def _fetch_vocabulary(budget: Budget):
-    answer = _disclosure(PUBLIC_AUDIENCE, budget)
-    return None if answer is None else _rows(answer)
+def _fetch_vocabulary(budget: Budget) -> tuple[list[dict] | None, bool]:
+    answer, whole = _disclosure(PUBLIC_AUDIENCE, budget)
+    return (None if answer is None else _rows(answer)), whole
 
 
 def _vocabulary_file() -> tuple[list, bool] | None:
@@ -466,7 +469,41 @@ def _vocabulary_file() -> tuple[list, bool] | None:
     return rows, bool(rows)
 
 
-def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
+def own_logins(audience: Mapping | None) -> list[str]:
+    """The operator's GitHub logins among the readers of ``audience``."""
+    readers = (audience or {}).get("readers") or ()
+    return [
+        str(r["handle"])
+        for r in readers
+        if isinstance(r, Mapping)
+        and r.get("is_self") is True
+        and r.get("channel") == "github"
+        and r.get("handle")
+    ]
+
+
+def own_repositories(audience: Mapping | None, cache: Mapping, target: str | None):
+    """The repositories of the operator (:func:`own_logins`) that are known to exist: the
+    ``target``, those of the visibility ``cache``, and the public ones looked up lately."""
+    logins = {login.lower() for login in own_logins(audience)}
+    if not logins:
+        return []
+    known = {(target or "").lower(), *cache}
+    known |= {slug for slug, hit in _existence().items() if hit.get("private") is False}
+    return sorted(slug for slug in known if slug.partition("/")[0] in logins)
+
+
+def _bare(term: str) -> str:
+    """A term as an address is compared: ``@Octo`` is ``octo``."""
+    return term.lower().lstrip("@")
+
+
+def audience_vocabulary(
+    audience: Mapping | None,
+    *,
+    budget: Budget,
+    named: Callable[[str], bool] = lambda term: True,
+):
     """``(rows, available)``: the names that at least one of ``audience``'s readers may not see.
 
     ``audience`` is the record :func:`pubcheck.correspond.disclosure_audience` makes of a
@@ -483,7 +520,8 @@ def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
     match to that person. Without it a reader's name is withheld from the others. It is the
     operator's post, so the handle of a reader marked ``is_self`` is always left out as a
     person's name, and so is the record acquaint says that address belongs to (never one
-    that only shares the handle).
+    that only shares the handle). acquaint is asked whose address it is only when
+    ``named(term)`` says that the text has another term of a record with that handle.
 
     An answer about an audience is asked fresh and never cached: tiers and seals change, and
     a copy made for other readers, even the public one, may lack a name sealed from one of
@@ -507,21 +545,32 @@ def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
     from_file = _vocabulary_file()
     if from_file is not None:
         return from_file
-    answer = _disclosure(json.dumps(dict(audience)), budget)
+    answer, whole = _disclosure(json.dumps(dict(audience)), budget)
     if answer is None or not answer.get("entities"):
         return [], False
     entities, people, gaps = (answer.get(k) for k in ("entities", "people", "gaps"))
     if not all(isinstance(part, dict) for part in (entities, people, gaps)):
         return [], False
     rows = answer["vocabulary"]
-    own = {
-        str(r["handle"]).lower(): f"{r.get('channel')}:{r['handle']}"
-        for r in readers
-        if r.get("is_self") is True and r.get("handle")
-    }
-    # asked only when a withheld term is the operator's handle
-    withheld = {v["term"].lower().lstrip("@") for v in rows} & set(own)
-    operator = {_record_of(own[handle], budget) for handle in withheld} - {None}
+    own: dict[str, list[str]] = {}  # the operator's handles, and the addresses with each
+    for r in readers:
+        if r.get("is_self") is True and r.get("handle"):
+            address = f"{r.get('channel')}:{r['handle']}"
+            own.setdefault(_bare(str(r["handle"])), []).append(address)
+
+    def is_own_handle(row) -> bool:
+        return row["entity"].startswith("person:") and _bare(row["term"]) in own
+
+    rows_of: dict[str, list[dict]] = {}
+    for v in rows:
+        rows_of.setdefault(v["entity"], []).append(v)
+    operator = set()
+    for entity, terms in rows_of.items():
+        handles = {_bare(v["term"]) for v in terms if is_own_handle(v)}
+        if handles and any(named(v["term"]) for v in terms if not is_own_handle(v)):
+            addresses = [a for handle in sorted(handles) for a in own[handle]]
+            if any(_record_of(a, budget) == entity for a in addresses):
+                operator.add(entity)
     present = set()
     if audience["readers_know_each_other"] is True:
         present = {f"person:{slug}" for slug in people}
@@ -531,42 +580,53 @@ def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
     kept = [
         v
         for v in rows
-        if not (v["term"].lower() in own and v["entity"].startswith("person:"))
+        if not is_own_handle(v)
         and v["entity"] not in operator
         and (v["entity"] not in present or v.get("sealed_from"))
     ]
-    return _rows({"vocabulary": kept}), not gaps.get("unreadable")
+    return _rows({"vocabulary": kept}), whole
+
+
+def _cached_vocabulary(cache: Path) -> tuple[list[dict], bool, float]:
+    """``(rows, whole, age)`` of the copy kept in ``cache``; no rows when there is none
+    younger than ``VOCAB_MAX_AGE``, or when it is damaged."""
+    try:
+        old = json.loads(cache.read_text())
+        rows, age = old["vocabulary"], time.time() - old["checked_at"]
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        return [], False, math.inf
+    ok = isinstance(rows, list) and all(isinstance(row, dict) for row in rows)
+    if not ok or not 0 <= age < VOCAB_MAX_AGE:
+        return [], False, math.inf
+    return rows, old.get("whole") is True, age
 
 
 def vocabulary(*, budget: Budget):
     """``(rows, available)``: acquaint's public-audience vocabulary ``[{term, entity}]``, cached ``VOCAB_TTL``.
 
-    When acquaint cannot answer, a copy up to ``VOCAB_MAX_AGE`` old serves. ``available``
+    When acquaint cannot answer, or could not read one of its records, a copy up to
+    ``VOCAB_MAX_AGE`` old serves (with the names acquaint did give). ``available``
     is False when there is nothing usable: no answer, no copy young enough, or an empty
-    vocabulary (records not synced to this machine check no name at all).
+    vocabulary (records not synced to this machine check no name at all). It is False too
+    when a record could not be read and no copy serves; the names acquaint did give are
+    still returned.
     """
     from_file = _vocabulary_file()
     if from_file is not None:
         return from_file
     cache = cache_dir() / "vocabulary.json"
-    old = None
-    try:
-        old = json.loads(cache.read_text())
-        if 0 <= time.time() - old["checked_at"] < VOCAB_TTL and old["vocabulary"]:
-            return old["vocabulary"], True
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    fresh = _fetch_vocabulary(budget)
-    if fresh is None:
-        try:
-            young = 0 <= time.time() - old["checked_at"] < VOCAB_MAX_AGE
-            rows = old["vocabulary"] if young else None
-        except (KeyError, TypeError):
-            rows = None
-        return (rows, True) if rows else ([], False)
+    rows, was_whole, age = _cached_vocabulary(cache)
+    if rows and was_whole and age < VOCAB_TTL:
+        return rows, True
+    fresh, whole = _fetch_vocabulary(budget)
+    if not whole:  # never cached
+        # A copy that does not say it is whole is one of an earlier version, which kept
+        # partial answers too: its names are looked for, and it is no registry.
+        return [*rows, *(fresh or ())], bool(rows) and was_whole
     if not fresh:
         return [], False  # never cached: an empty answer is no registry
-    write_private(cache, json.dumps({"checked_at": time.time(), "vocabulary": fresh}))
+    copy = {"checked_at": time.time(), "whole": True, "vocabulary": fresh}
+    write_private(cache, json.dumps(copy))
     return fresh, True
 
 

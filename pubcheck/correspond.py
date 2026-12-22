@@ -91,7 +91,7 @@ from __future__ import annotations
 
 import dataclasses
 import fnmatch
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from email.utils import parseaddr
 from typing import Any
 from urllib.parse import unquote
@@ -157,12 +157,45 @@ def _is_public(audience: Any) -> bool:
     return scope is None or str(getattr(scope, "value", scope)) == PUBLIC
 
 
-def _is_shared(audience: Any) -> bool:
+def _at(reader: Any, own: Iterable[str]) -> bool:
+    """Whether the address of ``reader`` is one of ``own`` (``channel:address``, as the
+    ``own_identities`` setting lists the operator's). GitHub is compared by login and an
+    email by its address, whatever the case of ASCII letters; another channel by its own
+    id for the account exactly, never by a handle, which somebody else may have taken.
+
+    >>> R = lambda channel, id, handle: type("R", (), {
+    ...     "channel": channel, "native_id": id, "handle": handle})()
+    >>> own = ["github:octo", "email:octo@example.org", "slack:U01"]
+    >>> [_at(r, own) for r in (R("github", "7", "Octo"), R("slack", "U01", "o"),
+    ...     R("email", "Octo@Example.org", None))]
+    [True, True, True]
+    >>> [_at(r, own) for r in (R("github", "octo", "ada"), R("slack", "U02", "U01"),
+    ...     R("telegram", "octo", "octo"))]
+    [False, False, False]
+    """
+    channel = str(getattr(reader, "channel", "") or "")
+    native, handle = (getattr(reader, k, None) for k in ("native_id", "handle"))
+    address = {"github": handle, "email": native or handle}.get(channel, native)
+    if not address:
+        return False
+    fold = ascii_lower if channel in ("github", "email") else str
+    return fold(f"{channel}:{address}") in {
+        fold(o) for o in own if o.startswith(f"{channel}:")
+    }
+
+
+def _is_own(reader: Any, own: Iterable[str]) -> bool:
+    """Whether ``reader`` is the operator: correspond says so, or their address does."""
+    return getattr(reader, "is_self", False) is True or _at(reader, own)
+
+
+def _is_shared(audience: Any, own: Iterable[str] = ()) -> bool:
     """Read by others than the operator, but not public. Only ``operator`` is the operator
     alone for sure; ``named`` is too when correspond says nobody else reads it
-    (``external is False``), or when it is a GitHub repository whose readers were all
+    (``external is False``), when it is a GitHub repository whose readers were all
     listed, invitations included, and are one account (its owner, the operator writing to
-    their own repository).
+    their own repository), or when all its readers were listed and are the operator's
+    ``own`` addresses.
     Anything else, including named readers it could not list, is shared: fail closed.
 
     >>> A = lambda scope, external=None, readers=(), classes=(): type(
@@ -176,6 +209,9 @@ def _is_shared(audience: Any) -> bool:
     False
     >>> [_is_shared(A("named", readers=[R()], classes=[c])) for c in (UNLISTED, UNLISTED_INVITES)]
     [True, True]
+    >>> M = type("M", (), {"channel": "email", "native_id": "me@example.org"})
+    >>> [_is_shared(A("named", True, [M()]), own) for own in ((), ["email:me@example.org"])]
+    [True, False]
     """
     scope = _scope(audience)
     if scope == OPERATOR:
@@ -183,9 +219,12 @@ def _is_shared(audience: Any) -> bool:
     if scope != NAMED:
         return True
     external = getattr(audience, "external", None)
+    readers = _readers(audience)
+    own = tuple(own)
+    if readers and _readers_listed(audience) and all(_is_own(r, own) for r in readers):
+        return False
     if external is not None:
         return bool(external)
-    readers = list(getattr(audience, "readers", ()) or ())
     listed = not _unlisted_classes(audience)
     github = all(str(getattr(r, "channel", "")) == "github" for r in readers)
     accounts = {str(getattr(r, "native_id", None) or r) for r in readers}
@@ -334,72 +373,96 @@ def _unlisted_classes(audience: Any) -> set[str]:
 
 def _addresses(reader: Any) -> set[str]:
     values = (getattr(reader, "native_id", None), getattr(reader, "handle", None))
-    return {str(v).lower() for v in values if v}
+    return {ascii_lower(str(v)) for v in values if v}
 
 
 def _copied(draft: Any) -> set[str]:
     """The email addresses ``draft`` is copied to (Cc, Bcc, and those it notifies)."""
     named = [a for k in ("cc", "bcc", "notify") for a in getattr(draft, k, ()) or ()]
-    return {parseaddr(str(a))[1].lower() for a in named if "@" in str(a)[1:]}
+    return {ascii_lower(parseaddr(str(a))[1]) for a in named if "@" in str(a)[1:]}
+
+
+def _recipients(target: str, draft: Any) -> set[str] | None:
+    """The addresses an email ``draft`` to ``target`` goes to, which are all its readers;
+    ``None`` for another channel, or with no draft to say.
+
+    >>> D = lambda **kw: type("D", (), kw)()
+    >>> sorted(_recipients("email:ada%2Bx@example.org?folder=x", D(cc=["Bram <bram@example.org>"])))
+    ['ada+x@example.org', 'bram@example.org']
+    >>> _recipients("github:a/b", D()), _recipients("email:ada@example.org", None)
+    (None, None)
+    """
+    channel, _, place = target.partition(":")
+    if channel != "email" or draft is None:
+        return None
+    return {ascii_lower(unquote(place.partition("?")[0]))} | _copied(draft)
+
+
+def _may_be_a_list(address: str) -> bool:
+    """Whether correspond would say that ``address`` may be a mailing list: then others
+    may read it, whoever owns it. An answer it cannot give is a yes."""
+    try:
+        from correspond.channels import mail
+
+        lists = mail._csv(mail.value(mail.NAME, "lists"))
+        return bool(mail._list_reason(address, lists))
+    except Exception:  # noqa: BLE001 - fail closed
+        return True
 
 
 # correspond reuses a conversation's audience for a while, whatever the next draft's
 # copies are, so an audience may lack a reader of this draft, or have one it does not go to.
 
 
-def _unjudged(draft: Any, audience: Any) -> bool:
-    """Whether ``draft`` goes to an email address that is not among the audience's readers.
+def _unjudged(target: str, draft: Any, audience: Any, own: Iterable[str] = ()) -> bool:
+    """Whether ``draft`` goes to an email address that is not among the audience's readers,
+    nor one of the operator's ``own`` that nobody else can be behind.
 
     >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
     >>> A = lambda *handles: type("A", (), {"readers": [R(h) for h in handles]})()
     >>> D = lambda **kw: type("D", (), kw)()
-    >>> _unjudged(D(cc=["Ada <Ada@example.org>"]), A("ada@example.org"))
+    >>> ada = "email:ada@example.org"
+    >>> _unjudged(ada, D(cc=["Ada <Ada@example.org>"]), A("ada@example.org"))
     False
-    >>> _unjudged(D(bcc=["bram@example.org"]), A("ada@example.org")), _unjudged(None, A())
+    >>> _unjudged(ada, D(bcc=["bram@example.org"]), A("ada@example.org"))
+    True
+    >>> _unjudged(ada, D(), A("bram@example.org")), _unjudged(ada, None, A())
     (True, False)
     """
     known = {a for r in _readers(audience) for a in _addresses(r)}
-    return bool(_copied(draft) - known)
+    goes_to = _recipients(target, draft)
+    missing = (_copied(draft) if goes_to is None else goes_to) - known
+    return any(a not in _own_mail(own) or _may_be_a_list(a) for a in missing)
 
 
-def _not_a_reader(target: str, draft: Any, audience: Any) -> bool:
-    """Whether the audience of an email has a reader this ``draft`` does not go to.
-
-    >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
-    >>> A = lambda *handles: type("A", (), {"readers": [R(h) for h in handles]})()
-    >>> D = lambda **kw: type("D", (), kw)()
-    >>> both = A("Ada@example.org", "bram@example.org")
-    >>> _not_a_reader("email:ada@example.org?folder=x", D(cc=["bram@example.org"]), both)
-    False
-    >>> _not_a_reader("email:ada@example.org", D(), both), _not_a_reader("github:a/b", D(), both)
-    (True, False)
-    """
-    channel, _, place = target.partition(":")
-    if channel != "email" or draft is None:
-        return False
-    to = {unquote(place.partition("?")[0]).lower()} | _copied(draft)
-    return any(
-        not (_addresses(r) & to)
-        for r in _readers(audience)
-        if getattr(r, "is_self", False) is not True
-    )
+def _own_mail(own: Iterable[str]) -> set[str]:
+    """The email addresses among ``own``."""
+    return {ascii_lower(o.partition(":")[2]) for o in own if o.startswith("email:")}
 
 
 def disclosure_audience(
-    target: str, audience: Any, *, draft: Any = None, operator: str | None = None
+    target: str,
+    audience: Any,
+    *,
+    draft: Any = None,
+    operator: str | None = None,
+    own_identities: Iterable[str] = (),
 ) -> dict:
     """``audience`` as the record :func:`pubcheck.check` takes, so that a reader nobody
     could list, or may not know, is never assumed cleared.
 
     - The scope is kept, except that it becomes ``public`` (every unlisted reader a
       stranger) when a ``named`` audience, or a GitHub repository, has readers correspond
-      could not list, or the draft goes to an address the audience does not have. A group's or an organisation's unlisted members are judged at the
-      clearance recorded for it.
-    - ``operator`` (the GitHub login of ``private_owner``) is marked ``is_self``, listed or
+      could not list, or the draft goes to an address the audience does not have. A
+      group's or an organisation's unlisted members are judged at the clearance recorded
+      for it.
+    - A reader of an email this draft does not go to (an earlier draft's copy) is left out.
+    - ``operator`` (the GitHub login of ``private_owner``) and ``own_identities``
+      (``channel:address``, the setting) are marked ``is_self``, listed or
       not: nothing is held back from them, and their own name is on the post anyway.
     - ``readers_know_each_other`` lets the readers' own names through. It is false when one
-      is hidden from the others (a Bcc address, an invitation not accepted yet), when the
-      audience of an email has a reader this draft does not go to, or when
+      is hidden from the others (a Bcc address but the operator's, an invitation not
+      accepted yet), or when
       the scope became ``public``: a reader nobody could list may not know them either.
 
     >>> R = lambda **kw: type("R", (), {"channel": "github", "native_id": "1", **kw})()
@@ -413,42 +476,42 @@ def disclosure_audience(
     >>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada", authority=PENDING)]))
     >>> d["readers_know_each_other"]
     False
+    >>> mail = [R(channel="email", native_id=f"{n}@example.org") for n in ("ada", "me")]
+    >>> d = disclosure_audience("email:ada@example.org", A(scope="named", readers=mail),
+    ...     own_identities=["email:me@example.org"])
+    >>> [(r["native_id"], r["is_self"]) for r in d["readers"]]
+    [('ada@example.org', False), ('me@example.org', True)]
     """
+    own = [f"github:{operator}"] if operator else []
+    own += [o for o in own_identities if ascii_lower(o) not in map(ascii_lower, own)]
     readers, scope = _readers(audience), _scope(audience)
+    goes_to = _recipients(target, draft)
+    if goes_to is not None:
+        readers = [r for r in readers if _addresses(r) & goes_to]
     on_github = target.startswith("github:")
     unlisted = (scope == NAMED or on_github) and not _readers_listed(audience)
-    if unlisted or _unjudged(draft, audience):
+    if unlisted or _unjudged(target, draft, audience, own):
         scope = PUBLIC
-    hidden = (
-        scope == PUBLIC
-        or bool(getattr(draft, "bcc", ()) or ())
-        or _has_pending(audience)
-        or _not_a_reader(target, draft, audience)
-    )
-
-    def is_operator(reader, channel, handle) -> bool:
-        if getattr(reader, "is_self", False) is True:
-            return True
-        return bool(
-            operator
-            and handle
-            and channel == "github"
-            and ascii_lower(handle) == ascii_lower(str(operator))
-        )
+    blind = {ascii_lower(parseaddr(str(a))[1]) for a in getattr(draft, "bcc", ()) or ()}
+    hidden = scope == PUBLIC or bool(blind - _own_mail(own)) or _has_pending(audience)
 
     def record(reader) -> dict:
-        channel = str(getattr(reader, "channel", "") or "")
-        handle = str(getattr(reader, "handle", None) or "")
         return {
-            "channel": channel,
-            "handle": handle or None,
+            "channel": str(getattr(reader, "channel", "") or ""),
+            "handle": str(getattr(reader, "handle", None) or "") or None,
             "native_id": str(getattr(reader, "native_id", None) or "") or None,
-            "is_self": is_operator(reader, channel, handle),
+            "is_self": _is_own(reader, own),
         }
 
     listed = [record(r) for r in readers]
-    if operator and not any(r["is_self"] and r["channel"] == "github" for r in listed):
-        listed.append({"channel": "github", "handle": str(operator), "is_self": True})
+    for identity in own:
+        if not any(_at(r, [identity]) for r in readers):
+            channel, _, address = identity.partition(":")
+            who = {"handle": address}
+            if channel not in ("github", "email"):
+                # an id: as a handle it would let that name through in a text
+                who = {"handle": None, "native_id": address}
+            listed.append({"channel": channel, **who, "is_self": True})
     return {
         "ref": target,
         "scope": scope,
@@ -573,8 +636,11 @@ def make_before_send(
         # one is not an empty setting: what it would say is unknown, so everything is held
         unknown = conf["config_status"] not in ("ok", "absent")
         review = "" if unknown else review_target(target, conf["review_targets"])
+        own = conf["own_identities"]
         shared = not _is_public(audience) and (
-            _is_shared(audience) or _unjudged(draft, audience) or bool(review)
+            _is_shared(audience, own)
+            or _unjudged(target, draft, audience, own)
+            or bool(review)
         )
         if not unknown and not _is_public(audience) and not shared:
             return None
@@ -617,7 +683,11 @@ def make_before_send(
                 writer=WRITER,
                 budget=(config or {}).get("budget_seconds"),  # whatever the lookup did
                 audience=disclosure_audience(
-                    target, audience, draft=draft, operator=conf["private_owner"]
+                    target,
+                    audience,
+                    draft=draft,
+                    operator=conf["private_owner"],
+                    own_identities=own,
                 )
                 if shared
                 else None,

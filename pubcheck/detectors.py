@@ -184,11 +184,53 @@ def _term_pattern(term):
     return re.compile(rf"(?<![\w-]){body}(?![\w-])", flags)
 
 
+def names_term(text: str, term: str) -> bool:
+    """Whether ``text`` has ``term`` as :func:`registry` looks for it."""
+    return bool(_term_pattern(term).search(text))
+
+
 def registry(text, ctx):
-    """The registry's terms for this repo (``ctx["terms"]``) found in the text."""
+    """The registry's terms for this repo (``ctx["terms"]``) found in the text.
+
+    An organisation or a project may be named like the operator's own GitHub login: that
+    term is not looked for in the name of a repository of theirs that is known to exist
+    (``ctx["own_repositories"]``), alone or in its GitHub address.
+
+    >>> ctx = {"terms": ["Octo"], "own_repositories": ["octo/app"]}
+    >>> [registry(t, ctx) for t in ("see octo/app#2.", "https://github.com/octo/app.git")]
+    [[], []]
+    >>> [bool(registry(t, ctx)) for t in ("the Octo launch", "octo/wren", "octo/app2",
+    ...     "clients/octo/app", "https://gitlab.com/octo/app", "octo/app.xlsx")]
+    [True, True, True, True, True, True]
+    """
+    own: dict[str, list[str]] = {}
+    for slug in ctx.get("own_repositories", ()):
+        own.setdefault(slug.lower().partition("/")[0], []).append(slug.lower())
+
+    def without_own_repositories(term):
+        slugs = own.get(term.lower())
+        return _repositories_pattern(tuple(slugs)).sub(" ", text) if slugs else text
+
     return [
-        ("registry", t) for t in ctx.get("terms", ()) if _term_pattern(t).search(text)
+        ("registry", t)
+        for t in ctx.get("terms", ())
+        if names_term(without_own_repositories(t), t)
     ]
+
+
+@lru_cache(maxsize=64)
+def _repositories_pattern(slugs: tuple):
+    """Any of ``slugs`` where it can only be the repository: not a longer path or name."""
+    names = "|".join(re.escape(s) for s in sorted(slugs, key=len, reverse=True))
+    # The name in ASCII only (no look-alike letter), what stands around it in any script:
+    # an accented letter goes on with the word, written as one character or as two.
+    return re.compile(
+        r"(?:(?<![\w./:@-])(?:(?:www\.)?github\.com/|repo:)?"
+        r"|(?<=//github\.com/)|(?<=//www\.github\.com/)|(?<=api\.github\.com/repos/)"
+        r"|(?<=git@github\.com[:/]))"
+        rf"(?a:(?:{names})(?:\.git)?)(?![\w\u0300-\u036f-]|\.\w)",
+        re.I,
+    )
 
 
 def owner_relation(text, ctx):
