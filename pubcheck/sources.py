@@ -31,18 +31,21 @@ For a shared target the same question is asked about its own readers
 
 from __future__ import annotations
 
+import html
 import json
 import math
 import os
 import re
 import shutil
 import time
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import unquote
 
 from pubcheck.base import Budget, cache_dir, write_private
-from pubcheck.detectors import MIN_TERM_LEN, is_common
+from pubcheck.detectors import MIN_TERM_LEN, is_common, names_term
 from pubcheck.named import named_slugs
 
 VISIBILITY_CACHE_ENV = "PRIV_VISIBILITY_CACHE_DIR"  # the shared cache's own name
@@ -457,8 +460,9 @@ def _disclosure(audience: str, budget: Budget) -> tuple[dict | None, bool]:
 
 
 def _record_of(address: str, budget: Budget) -> str | None:
-    """The one record acquaint says owns ``address`` (``github:octocat``), as its vocabulary
-    names it (``person:ada``); ``None`` when there is none, several, or no answer."""
+    """The one person or organisation acquaint says owns ``address`` (``github:octocat``),
+    as its vocabulary names it (``person:ada``); ``None`` when there is none, several, or
+    no answer."""
     exe = _acquaint()
     r = budget.run([exe, "resolve", address, "--json"]) if exe else None
     if r is None or r.returncode != 0:
@@ -468,8 +472,29 @@ def _record_of(address: str, budget: Budget) -> str | None:
         owners = {m["key"] for m in answer["matches"]} if answer["ok"] is True else set()
     except (ValueError, KeyError, TypeError):
         return None
-    kind, _, slug = str(owners.pop()).partition("/") if len(owners) == 1 else ("",) * 3
-    return f"person:{slug}" if kind == "people" and slug else None
+    folder, _, slug = str(owners.pop()).partition("/") if len(owners) == 1 else ("",) * 3
+    kind = {"people": "person", "orgs": "org"}.get(folder)
+    return f"{kind}:{slug}" if kind and slug else None
+
+
+def _is_unsealed(organisation: str, budget: Budget) -> bool:
+    """Whether acquaint reads the whole record of ``organisation`` (``org:acme``) and finds
+    no seal in it. Asked for by itself: a disclosure answer lists the people a seal
+    reaches, so one given to an organisation nobody is linked to reads there as none."""
+    exe = _acquaint()
+    argv = [exe, "who", organisation, "-f", "sealed_from", "--json"]
+    r = budget.run(argv) if exe else None
+    try:
+        answer = json.loads(r.stdout) if r is not None else None
+    except ValueError:
+        return False
+    return (
+        isinstance(answer, dict)
+        and answer.get("key") == f"orgs/{organisation.partition(':')[2]}"
+        and answer.get("field") == "sealed_from"
+        and not answer.get("warnings")
+        and answer.get("value") in (None, [])
+    )
 
 
 def _rows(answer: Mapping) -> list[dict]:
@@ -610,6 +635,122 @@ def audience_vocabulary(
         and (v["entity"] not in present or v.get("sealed_from"))
     ]
     return _rows({"vocabulary": kept}), whole
+
+
+#: What acquaint says of readers it does not know: any of these is a stranger.
+_STRANGERS = ("unrecorded", "ambiguous", "not_a_person")
+#: The labels of a record whose names its operator may let out by declaring it: not red.
+_NAMED_ONCE_DECLARED = ("clear", "green", "amber")
+
+
+#: What markup puts around a name, or hides in it.
+_MARKUP = re.compile(r"[*_`~\[\](){}<>\"'|\u00ad\u200b-\u200f\u2060\ufeff]")
+
+
+def _bared(text: str) -> str:
+    """*text* in lower case, decoded, without markup: how a reader puts it together."""
+    text = unicodedata.normalize("NFKC", html.unescape(unquote(text)))
+    return _MARKUP.sub("", text).lower()
+
+
+def _names_a_repository(text: str, names: Iterable[str], *, target: str) -> bool:
+    """Whether *text* (:func:`_bared`) has one of *names* as the owner of something, in
+    whatever form of path or address; *target* (``owner/repo``) apart.
+
+    >>> says = lambda t: _names_a_repository(_bared(t), ["acme"], target="acme/app")
+    >>> [says(t) for t in ("acme/app#3", "ask acme", "Acme: yes", "in clients/acme.")]
+    [False, False, False, False]
+    >>> [says(t) for t in ("~/q/acme/x", "`acme`/**x**", "acme.github.io/x", "a...acme:x")]
+    [True, True, True, True]
+    """
+    if target:
+        its_own = rf"(?<![\w.-]){re.escape(target)}(?:\.git)?(?![\w-]|\.\w|/\.\.)"
+        text = re.sub(its_own, " ", text)
+    owner = "|".join(re.escape(_bared(name)) for name in names)
+    return re.search(rf"(?<!\w)(?:{owner})[\w.-]*(?:\s*[/\\⁄∕]|:\S)", text) is not None
+
+
+def _is_an_address(term: str) -> bool:
+    """An email address or a number: a way to reach somebody, which is no name.
+
+    >>> [_is_an_address(t) for t in ("Acme Labs", "@acme", "ceo@acme.io", "+33 612 345")]
+    [False, False, True, True]
+    """
+    return "@" in term.lstrip("@") or sum(map(str.isdigit, term)) >= 6
+
+
+def without_own_organisations(
+    rows: list[dict],
+    audience: Mapping | None,
+    *,
+    logins: Iterable[str],
+    texts: Iterable[str],
+    budget: Budget,
+) -> list[dict]:
+    """``rows`` (of :func:`audience_vocabulary`) without the names of the operator's own
+    organisations: those whose GitHub ``logins`` they declared (``own_organisations``).
+
+    This lets names out, so all of it must be said, and nothing assumed:
+
+    - everybody who reads the post is listed, and acquaint has a record of each: an email
+      or a direct message, or a GitHub repository whose readers correspond could list.
+      Never a group or a channel, whose members nobody lists;
+    - acquaint read all its records, and says that the login is that one record's, that
+      the record is not labelled red, and that nothing is sealed in it;
+    - ``texts`` name no repository of that organisation, under any of its names, but the
+      one the post goes to: its name could be private.
+
+    Only names go: an email address or a number in the record is still withheld.
+
+    acquaint is asked only when ``texts`` have a name of a declared organisation, and last:
+    without an answer in what is left of ``budget``, the names stay.
+    """
+    texts, declared = list(texts), {_bare(login) for login in logins}
+    if not declared or not isinstance(audience, Mapping):
+        return rows
+    terms: dict[str, set[str]] = {}
+    for v in rows:
+        if v["entity"].startswith("org:") and not _is_an_address(v["term"]):
+            terms.setdefault(v["entity"], set()).add(v["term"])
+    logins_of = {ref: declared & set(map(_bare, names)) for ref, names in terms.items()}
+    asked = [
+        ref
+        for ref, names in terms.items()
+        if logins_of[ref] and any(names_term(t, name) for t in texts for name in names)
+    ]
+    ref = str(audience.get("ref") or "")
+    target = ref.partition(":")[2].partition("#")[0].lower()
+    read = _bared("\n".join(texts))
+    asked = [
+        ref for ref in asked if not _names_a_repository(read, terms[ref], target=target)
+    ]
+    if (
+        not asked
+        or not audience.get("readers")
+        or not isinstance(audience.get("readers_know_each_other"), bool)
+        or audience.get("defaulted")
+    ):
+        return rows
+    answer, whole = _disclosure(json.dumps(dict(audience)), budget)
+    if answer is None or not whole or answer.get("warnings") != []:
+        return rows  # a reader without any address is told of in the warnings only
+    judged, gaps, entities = (answer.get(k) for k in ("audience", "gaps", "entities"))
+    scopes = ("named", "org") if ref.startswith("github:") else ("named",)
+    if (
+        not isinstance(judged, Mapping)
+        or judged.get("scope") not in scopes  # as acquaint read it
+        or any(gaps.get(kind) != [] for kind in _STRANGERS)
+        or not isinstance(entities, Mapping)
+    ):
+        return rows
+    own = {
+        ref
+        for ref in asked
+        if (entities.get(ref) or {}).get("label") in _NAMED_ONCE_DECLARED
+        and any(_record_of(f"github:{x}", budget) == ref for x in logins_of[ref])
+        and _is_unsealed(ref, budget)
+    }
+    return [v for v in rows if v["entity"] not in own or _is_an_address(v["term"])]
 
 
 def _cached_vocabulary(cache: Path) -> tuple[list[dict], bool, float]:

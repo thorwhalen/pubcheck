@@ -79,6 +79,7 @@ from pubcheck.sources import (
     origin,
     own_repositories,
     terms_for,
+    without_own_organisations,
 )
 
 EXIT_CODES = {"pass": 0, "override": 0, "flag": 1, "unavailable": 2}
@@ -428,6 +429,14 @@ def _judge(
                     surface=surface,
                     unanswered=unanswered,
                 )
+        if shared and vocab and available:  # after the lookup, whose time it may not take
+            vocab = without_own_organisations(
+                vocab,
+                readers,
+                logins=conf["own_organisations"],
+                texts=texts,
+                budget=b,
+            )
         ctx = {
             "repo": repo or "",
             "surface": surface,

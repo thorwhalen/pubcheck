@@ -88,11 +88,19 @@ DFLT_SETTINGS = {
     # them is the operator. On GitHub the login, in an email the address, elsewhere the
     # channel's own id for the account ("signal:<uuid>"), never a name anyone can take.
     "own_identities": (),
+    # GitHub organisations that are the operator's own, whose names may be written to
+    # people with a record (config only). Not readers: nothing else follows.
+    "own_organisations": (),
 }
 #: The settings that must be lists of strings; anything else makes the config "invalid".
-STRING_LIST_SETTINGS = ("review_targets", "house_owners", "own_identities")
-#: A GitHub login (ASCII letters, digits, inner hyphens): what a ``house_owners`` entry
-#: and a house target's owner must be before they are compared.
+STRING_LIST_SETTINGS = (
+    "review_targets",
+    "house_owners",
+    "own_identities",
+    "own_organisations",
+)
+#: A GitHub login (ASCII letters, digits, inner hyphens): what a ``house_owners`` or
+#: ``own_organisations`` entry and a house target's owner must be before they are compared.
 GITHUB_LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", re.ASCII)
 #: The operator's own login may also be an enterprise's (``octo_acme``) or an app's
 #: (``octo-app[bot]``).
@@ -251,11 +259,12 @@ def settings(overrides: Mapping | None = None) -> dict:
     file as an empty one. ``"absent"`` (no file anywhere, a user who never configured
     pubcheck) is told apart from the others so a caller can choose.
 
-    ``review_targets``, ``house_owners`` and ``own_identities`` must be lists of strings:
-    any other value (a string, which would split into letters) makes ``config_status``
+    The settings of :data:`STRING_LIST_SETTINGS` must be lists of strings: any other
+    value (a string, which would split into letters) makes ``config_status``
     ``"invalid"`` and the setting empty, so a caller that fails closed holds everything.
-    The entries of the last two are stripped, and must then be GitHub logins
-    (:data:`GITHUB_LOGIN`) and addresses with their channel (:func:`is_own_identity`).
+    All but ``review_targets`` are stripped; the entries of ``house_owners`` and
+    ``own_organisations`` must then be GitHub logins (:data:`GITHUB_LOGIN`), those of
+    ``own_identities`` addresses with their channel (:func:`is_own_identity`).
 
     >>> settings({"house_owners": [" octo "]})["house_owners"]
     ('octo',)
@@ -300,6 +309,7 @@ def settings(overrides: Mapping | None = None) -> dict:
     for key, valid in (
         ("house_owners", GITHUB_LOGIN.fullmatch),
         ("own_identities", is_own_identity),
+        ("own_organisations", GITHUB_LOGIN.fullmatch),
     ):
         entries = tuple(entry.strip() for entry in out[key])
         if not all(map(valid, entries)):
