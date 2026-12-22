@@ -40,7 +40,7 @@ _CREDENTIALS = r"(?:(?!://)[^\s\"'<>`,;|()\[\]{}]){0,500}"
 #: The user name an address starts with, up to the ``@`` before its host: GitHub's, else
 #: the first dotted one, else the last. Only after a ``:`` may it hold a slash.
 _USER = re.compile(
-    rf"://(?!{_GITHUB}[:/])(?!(?:[\w-]+\.)+[\w-]+:\d+(?![\w@:]))"
+    rf"://(?!{_GITHUB}[:/]|localhost[:/])(?!(?:[\w-]+\.)+[\w-]+:\d+(?![\w@:]))"
     r"(?:[^\s\"'<>`,;|()\[\]{}/:@?#]{0,100}@"
     r"|[^\s\"'<>`,;|()\[\]{}/:@?#]{0,100}:(?!//)(?:"
     rf"{_CREDENTIALS}?@(?={_GITHUB}[:/])"

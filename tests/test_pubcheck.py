@@ -2620,6 +2620,7 @@ PASSWORDS = [
     "postgres://ada:s3cr/etPass@db.example.org/app",
     "postgres://ada:1234/etPass@db.example.org:5432/app",
     "postgres://ada:s3!cr/et+Pa/ss@localhost/app",
+    "postgres://ada:s3cr/etPass@localhost:5432/app",
     "redis://:s3cr/etPass@cache:6379/0",
     "mysql://ada:s3cr/et",
     "https://ada@git.example.org/etc/pass",
@@ -2696,6 +2697,13 @@ def test_nothing_of_a_password_leaves(env, github, text):
 )
 def test_a_repository_by_a_password_or_an_address_is_offered(env, text):
     assert named_slugs([text]) == ["clientco/merger"]
+
+
+@pytest.mark.parametrize(
+    "query", ["repo=clientco/merger@main", "repo=clientco/merger&user=ada@example.org"]
+)
+def test_a_repository_in_the_query_of_a_local_address_is_offered(env, query):
+    assert "clientco/merger" in named_slugs([f"curl 'http://localhost:8080/api?{query}'"])
 
 
 def test_few_random_keys_are_offered(env):
