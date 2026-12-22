@@ -9,6 +9,7 @@ pubcheck.sources
    .. autosummary::
    
       NAMED_LOOKUPS
+      NAMED_ROUNDS
       READERSHIP_QUERY
       READERSHIP_TRIES
       READERSHIP_PAUSE

@@ -99,6 +99,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#pubcheck.sources.MAX_READERSHIP_PAUSE"><code class="docutils literal notranslate"><span class="pre">MAX_READERSHIP_PAUSE</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.NAMED_LOOKUPS"><code class="docutils literal notranslate"><span class="pre">NAMED_LOOKUPS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.sources.NAMED_ROUNDS"><code class="docutils literal notranslate"><span class="pre">NAMED_ROUNDS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.READERSHIP_PAUSE"><code class="docutils literal notranslate"><span class="pre">READERSHIP_PAUSE</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.READERSHIP_QUERY"><code class="docutils literal notranslate"><span class="pre">READERSHIP_QUERY</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.READERSHIP_TRIES"><code class="docutils literal notranslate"><span class="pre">READERSHIP_TRIES</span></code></a></li>
@@ -190,16 +191,19 @@ to use instead, whatever the audience (tests).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.NAMED_LOOKUPS" title="pubcheck.sources.NAMED_LOOKUPS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAMED_LOOKUPS</span></code></a></p></td>
 <td><p>The most lookups one check makes for the repositories its text names, and their seconds.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_QUERY" title="pubcheck.sources.READERSHIP_QUERY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_QUERY</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.NAMED_ROUNDS" title="pubcheck.sources.NAMED_ROUNDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAMED_ROUNDS</span></code></a></p></td>
+<td><p>How many times its limit a lookup may ask in all, when what it finds is public.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_QUERY" title="pubcheck.sources.READERSHIP_QUERY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_QUERY</span></code></a></p></td>
 <td><p>the name GitHub answers for (a transferred or renamed repository is followed to its new name), visibility, organisation, outsiders.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_TRIES" title="pubcheck.sources.READERSHIP_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_TRIES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_TRIES" title="pubcheck.sources.READERSHIP_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_TRIES</span></code></a></p></td>
 <td><p>Tries of the readership lookup (a second only when the first returned no JSON).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_PAUSE" title="pubcheck.sources.READERSHIP_PAUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_PAUSE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.READERSHIP_PAUSE" title="pubcheck.sources.READERSHIP_PAUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">READERSHIP_PAUSE</span></code></a></p></td>
 <td><p>Seconds between two tries of the readership lookup.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.MAX_READERSHIP_PAUSE" title="pubcheck.sources.MAX_READERSHIP_PAUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_READERSHIP_PAUSE</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.MAX_READERSHIP_PAUSE" title="pubcheck.sources.MAX_READERSHIP_PAUSE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_READERSHIP_PAUSE</span></code></a></p></td>
 <td><p>a write is waiting.</p></td>
 </tr>
 </tbody>
@@ -216,7 +220,7 @@ to use instead, whatever the audience (tests).</p>
 <td><p>The cache's file name for a remote.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.cached_visibility" title="pubcheck.sources.cached_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cached_visibility</span></code></a>(*[, now, directory])</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">{slug</span> <span class="pre">(lowercase):</span> <span class="pre">is_private}</span></code> from every fresh entry of the shared visibility cache.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{slug</span> <span class="pre">(lowercase):</span> <span class="pre">is_private}</span></code> from every fresh entry of the shared visibility cache; a damaged file is passed over.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.companion_exists" title="pubcheck.sources.companion_exists"><code class="xref py py-obj docutils literal notranslate"><span class="pre">companion_exists</span></code></a>(slug, cache, *, budget)</p></td>
 <td><p>Whether <code class="docutils literal notranslate"><span class="pre">slug</span></code> exists (remembered a day); <code class="docutils literal notranslate"><span class="pre">None</span></code> when it cannot be asked.</p></td>
@@ -272,6 +276,12 @@ to use instead, whatever the audience (tests).</p>
 <dt class="sig sig-object py" id="pubcheck.sources.NAMED_LOOKUPS">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">NAMED_LOOKUPS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a class="headerlink" href="#pubcheck.sources.NAMED_LOOKUPS" title="Link to this definition">#</a></dt>
 <dd><p>The most lookups one check makes for the repositories its text names, and their seconds.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.sources.NAMED_ROUNDS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">NAMED_ROUNDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#pubcheck.sources.NAMED_ROUNDS" title="Link to this definition">#</a></dt>
+<dd><p>How many times its limit a lookup may ask in all, when what it finds is public.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -335,7 +345,8 @@ them, <code class="docutils literal notranslate"><span class="pre">available</sp
 <dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.sources.cached_visibility">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">cached_visibility</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">directory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#cached_visibility"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.cached_visibility" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">{slug</span> <span class="pre">(lowercase):</span> <span class="pre">is_private}</span></code> from every fresh entry of the shared visibility cache.</p>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{slug</span> <span class="pre">(lowercase):</span> <span class="pre">is_private}</span></code> from every fresh entry of the shared visibility
+cache; a damaged file is passed over.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -359,8 +370,10 @@ them, <code class="docutils literal notranslate"><span class="pre">available</sp
 <span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">look_up_named</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">texts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_owners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reserve</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#look_up_named"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.look_up_named" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(private,</span> <span class="pre">unanswered)</span></code>: the private repositories <code class="docutils literal notranslate"><span class="pre">texts</span></code> name that <code class="docutils literal notranslate"><span class="pre">cache</span></code>
 does not know, and how many could not be asked about.</p>
-<p>At most <code class="docutils literal notranslate"><span class="pre">limit</span></code> are looked up (<a class="reference internal" href="pubcheck.named.html#pubcheck.named.named_slugs" title="pubcheck.named.named_slugs"><code class="xref py py-func docutils literal notranslate"><span class="pre">named_slugs()</span></code></a>’ first),
-<a class="reference internal" href="#pubcheck.sources.NAMED_LOOKUPS" title="pubcheck.sources.NAMED_LOOKUPS"><code class="xref py py-data docutils literal notranslate"><span class="pre">NAMED_LOOKUPS</span></code></a> at a time, within <code class="docutils literal notranslate"><span class="pre">seconds</span></code> and leaving <code class="docutils literal notranslate"><span class="pre">reserve</span></code> seconds of
+<p>At most <code class="docutils literal notranslate"><span class="pre">limit</span></code> are looked up (<a class="reference internal" href="pubcheck.named.html#pubcheck.named.named_slugs" title="pubcheck.named.named_slugs"><code class="xref py py-func docutils literal notranslate"><span class="pre">named_slugs()</span></code></a>’ first), not
+counting those that prove public (a list of requirements would take every place), nor
+more than <a class="reference internal" href="#pubcheck.sources.NAMED_ROUNDS" title="pubcheck.sources.NAMED_ROUNDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">NAMED_ROUNDS</span></code></a> times that in all; <a class="reference internal" href="#pubcheck.sources.NAMED_LOOKUPS" title="pubcheck.sources.NAMED_LOOKUPS"><code class="xref py py-data docutils literal notranslate"><span class="pre">NAMED_LOOKUPS</span></code></a> at a time, within
+<code class="docutils literal notranslate"><span class="pre">seconds</span></code> and leaving <code class="docutils literal notranslate"><span class="pre">reserve</span></code> seconds of
 <code class="docutils literal notranslate"><span class="pre">budget</span></code> for what comes after. Neither <code class="docutils literal notranslate"><span class="pre">target</span></code> nor those of <code class="docutils literal notranslate"><span class="pre">skip_owners</span></code> are
 asked about, and a text with a credential in it (held for that) is not read at all. A
 former name of <code class="docutils literal notranslate"><span class="pre">target</span></code>, which GitHub answers for with the target, is not private.</p>
@@ -509,7 +522,7 @@ still returned.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a11416ff"></script>
+      <script src="../_static/documentation_options.js?v=96ec9c95"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

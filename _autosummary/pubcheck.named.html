@@ -148,7 +148,9 @@ left out, since asking about it sends it away: the user name and password of an 
 and, but for what surely is a repository (a GitHub address, an API path, an issue number),
 what is written as a password (<code class="docutils literal notranslate"><span class="pre">password:</span> <span class="pre">a/b</span></code>, a plain repository there too) and what
 reads like random characters (a key, a checksum). These are rules of thumb: they miss a
-password with a comma in it or a short piece of a key, and drop a name that looks like
+password with a comma in it, a short piece of a key, on the web a password that reads
+like a port, a path and a query (<code class="docutils literal notranslate"><span class="pre">http://ada:1234/x?y=s&#64;db</span></code>), and one after an ssh
+host with no <code class="docutils literal notranslate"><span class="pre">&#64;</span></code> behind it (<code class="docutils literal notranslate"><span class="pre">ssh://git&#64;db:s3/cr</span></code>), and drop a name that looks like
 one, or that a short code follows (<code class="docutils literal notranslate"><span class="pre">owner/repo/v2/B3/2026Q1/x9</span></code>).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">named_slugs</span><span class="p">([</span><span class="s2">"see src/main.py, clientco/merger and acme/vault#12. 3/4"</span><span class="p">])</span>
 </span><span data-line="2"><span class="go">['acme/vault', 'clientco/merger', 'src/main.py']</span>
@@ -227,7 +229,7 @@ or a package scope.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a11416ff"></script>
+      <script src="../_static/documentation_options.js?v=96ec9c95"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

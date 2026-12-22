@@ -11,7 +11,9 @@ left out, since asking about it sends it away: the user name and password of an 
 and, but for what surely is a repository (a GitHub address, an API path, an issue number),
 what is written as a password (`password: a/b`, a plain repository there too) and what
 reads like random characters (a key, a checksum). These are rules of thumb: they miss a
-password with a comma in it or a short piece of a key, and drop a name that looks like
+password with a comma in it, a short piece of a key, on the web a password that reads
+like a port, a path and a query (`http://ada:1234/x?y=s@db`), and one after an ssh
+host with no `@` behind it (`ssh://git@db:s3/cr`), and drop a name that looks like
 one, or that a short code follows (`owner/repo/v2/B3/2026Q1/x9`).
 
 ```pycon
