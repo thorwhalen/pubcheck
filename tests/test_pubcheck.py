@@ -2588,6 +2588,29 @@ def test_the_surest_repositories_are_asked_about_first(env, github):
     assert [x for x in github.asked() if x != PUBLIC] == asked
 
 
+def test_public_repositories_take_nobody_s_place(env, github):
+    script = env.bin / "gh"
+    script.write_text(script.read_text().replace("octo/open|", "octo/open|pub/*|"))
+    listed = " ".join(f"git+https://github.com/pub/r{i}" for i in range(7))
+    text = f"{listed} and clientco/merger"
+    assert check(text, log=False, **UNATTENDED).findings == FOUND
+    assert len(github.asked()) == 8
+    # but there is an end to it, and what is no repository does take a place
+    many = " ".join(f"https://github.com/pub/m{i}" for i in range(40))
+    check(many, log=False, **UNATTENDED)
+    assert len(github.asked()) == s.NAMED_LOOKUPS * s.NAMED_ROUNDS
+    check(" ".join(f"x{i}/y{i}" for i in range(9)), log=False, **UNATTENDED)
+    assert len(github.asked()) == s.NAMED_LOOKUPS
+
+
+def test_what_there_was_no_time_to_ask_is_counted(env, github):
+    script = env.bin / "gh"
+    script.write_text(script.read_text().replace("octo/open|", "octo/open|pub/*|"))
+    text = "pub/a#1 pub/b#1 pub/c#1 pub/d#1 o/slow#1 x1/y1 x2/y2 clientco/merger"
+    found = s.look_up_named([text], {}, budget=s.Budget(9), seconds=1.0)
+    assert found == ([], 4)  # the slow one, and the three that no time was left for
+
+
 def test_a_slow_answer_costs_its_share_and_holds_nothing(env, github, monkeypatch):
     monkeypatch.setattr(
         s.look_up_named,
@@ -2788,10 +2811,36 @@ def test_a_change_has_its_own_limits(env, github, monkeypatch):
     assert [(e["surface"], e["unanswered"]) for e in gaps] == [("diff", 2)]
 
 
-def test_a_lookup_that_fails_is_reported_by_each_check(env, github):
-    (env.root / "vis" / "odd.json").write_text(
-        json.dumps({"slug": 3, "is_private": True, "checked_at": time.time()})
-    )
+DAMAGED = {
+    "huge": '{"slug": "o/r", "is_private": true, "checked_at": 1' + "0" * 400 + "}",
+    "nan": '{"slug": "o/r", "is_private": true, "checked_at": NaN}',
+    "deep": "[" * 100_000,
+    "list": "[1]",
+    "text": '"o/r"',
+    "number slug": '{"slug": 3, "is_private": true, "checked_at": 1}',
+    "number remote": '{"remote": 3, "is_private": true, "checked_at": 1}',
+    "bytes": "\udcff",
+    "true": '{"slug": "o/r", "is_private": true, "checked_at": true}',
+}
+
+
+@pytest.mark.parametrize("kind", DAMAGED)
+def test_a_damaged_file_in_the_visibility_cache_is_passed_over(env, github, kind):
+    text = DAMAGED[kind].replace('"checked_at": 1}', f'"checked_at": {time.time()}}}')
+    (env.root / "vis" / "odd.json").write_bytes(text.encode(errors="surrogateescape"))
+    env.set_visibility("acme/vault", True)
+    known = s.cached_visibility()
+    assert known["acme/vault"] is True and "o/r" not in known
+    assert check("Fixed.", log=False, **UNATTENDED).decision == "pass"
+    assert check("see acme/vault#1", log=False, **UNATTENDED).decision != "pass"
+
+
+def test_a_lookup_that_fails_is_reported_by_each_check(env, github, monkeypatch):
+    def fails():
+        raise OSError("no such disk")
+
+    for module in ("diff", "core"):
+        monkeypatch.setattr(f"pubcheck.{module}.cached_visibility", fails)
     found = check_texts({"a.txt": ["Fixed."], "b.txt": ["Done."]}, repo=PUBLIC)
     assert [(f.where, f.decision) for f in found] == [
         ("a.txt", "unavailable"),
@@ -2999,6 +3048,30 @@ PASSWORDS = [
     "tool --password s3cr/etPass",
     "password: s3cr/etPass|",
     "password: s3cr/etPass#1r3",
+    "postgres://ada:1234/etPass?x=s3/cr@db/app",
+    "http://ada:1234/etPass@db/app",
+    "http://ada:123456/etPass?x=s3/cr@db/app",
+    "http://ada:portal/etPass@db/app",
+    "http://ada:1234/etPass?x=s3/cr@db/app",
+    "http://ada:1234/etPass?x=s3/cr@db.example.org",
+    "http://web:8080/login?dsn=ada:s3cr/etPass@db/app",
+    "https://example.org:PORT/cb?dsn=ada:s3cr/etPass@db/app",
+    "postgres://ada:PORT/etPass@db/app",
+    "https://git@corp:s3cr/etPass@db/app",
+    "https://git@corp:s3cr/etPass",
+    "postgres://git@corp:s3cr/etPass@db/app",
+    "ssh://git@corp:s3cr/etPass@db/app",
+    "ssh://git@corp:s3cr/etPass@db",
+    *(
+        f"http://web:8080/login?dsn=ada:s3cr/etPass@{host}/app"
+        for host in ("$DB_HOST", "${DB_HOST}", "{host}", "<host>", "[::1]")
+    ),
+    "https://example.org:PORT/cb?dsn=ada:s3cr/etPass@$DB_HOST/app",
+    "http://ada:1234/x?y=s3cr/etPass@$DB_HOST/app",
+    "http://web:8080/login?dsn=ada:s3cr/etPass@db",
+    "http://web:8080/login?dsn=ada:s3cr/etPass@db?ssl=1",
+    "http://web:8080/login?dsn=ada:s3cr/etPass@db&next=1",
+    "http://web:8080/login?dsn=ada:s3cr/et@Pass@db",
 ]
 
 
@@ -3066,6 +3139,27 @@ def test_a_repository_by_a_password_or_an_address_is_offered(env, text):
 )
 def test_a_repository_in_the_query_of_a_local_address_is_offered(env, query):
     assert "clientco/merger" in named_slugs([f"curl 'http://localhost:8080/api?{query}'"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "http://web:8080/api?repo=clientco/merger@main",
+        "https://web:443/api/v1?a=b&repo=clientco/merger@main",
+        "https://example.org:PORT/api?repo=clientco/merger",
+        "https://example.org:PORT/api?repo=clientco/merger@main",
+        "ssh://git@github-work:clientco/merger.git",
+        "git clone ssh://git@work:clientco/merger",
+    ],
+)
+def test_a_rare_address_that_names_a_repository_is_offered(env, text):
+    assert "clientco/merger" in named_slugs([text])
+
+
+def test_a_host_with_a_port_after_a_user_name_is_no_owner(env):
+    assert named_slugs(["ssh://git@gitlab:2222/clientco/merger.git"]) == []
+    assert named_slugs(["ssh://git@gitlab:PORT/clientco/merger.git"]) == []
+    assert named_slugs(["ssh://ada@work:s3cr/etPass"]) == []
 
 
 def test_few_random_keys_are_offered(env):

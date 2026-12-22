@@ -9,7 +9,9 @@ left out, since asking about it sends it away: the user name and password of an 
 and, but for what surely is a repository (a GitHub address, an API path, an issue number),
 what is written as a password (``password: a/b``, a plain repository there too) and what
 reads like random characters (a key, a checksum). These are rules of thumb: they miss a
-password with a comma in it or a short piece of a key, and drop a name that looks like
+password with a comma in it, a short piece of a key, on the web a password that reads
+like a port, a path and a query (``http://ada:1234/x?y=s@db``), and one after an ssh
+host with no ``@`` behind it (``ssh://git@db:s3/cr``), and drop a name that looks like
 one, or that a short code follows (``owner/repo/v2/B3/2026Q1/x9``).
 
 >>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
@@ -34,6 +36,11 @@ _GITHUB = (
     r"|raw\.githubusercontent\.com|ghcr\.io|\w+\.pkg\.github\.com)"
 )
 _GITHUB_HOST = re.compile(_GITHUB, re.ASCII | re.I)
+#: A host's name in an ssh configuration, before a path (a number there is a port), with
+#: nothing after it that may be a host: then what precedes that is a password.
+_ALIAS = re.compile(
+    r"[\w-]+:(?!(?:\d+|port)(?:/|$))(?![^\s\"'<>`]{0,500}@)", re.ASCII | re.I
+)
 #: What a user name and a password in an address are written with: none of what ends an
 #: address in a list, a table, a link or a quote, nor the start of another address.
 _CREDENTIALS = r"(?:(?!://)[^\s\"'<>`,;|()\[\]{}]){0,500}"
@@ -41,6 +48,11 @@ _CREDENTIALS = r"(?:(?!://)[^\s\"'<>`,;|()\[\]{}]){0,500}"
 #: the first dotted one, else the last. Only after a ``:`` may it hold a slash.
 _USER = re.compile(
     rf"://(?!{_GITHUB}[:/]|localhost[:/])(?!(?:[\w-]+\.)+[\w-]+:\d+(?![\w@:]))"
+    # nor, on the web, a port or a placeholder for one, then a path and a query, unless an
+    # "@" follows that has more than one last word after it, or a ":" before it
+    r"(?!(?:(?<=http://)|(?<=https://))"
+    r"(?:[\w-]+:\d{1,5}|(?:[\w-]+\.)+[\w-]+:port)/[^\s@?]{0,200}\?[\w.-]+="
+    r"(?![^\s\"'<>`]{0,500}(?:@(?![\w-]+(?![\w@:/.?%-]))|:[^\s\"'<>`&:]{0,500}@)))"
     r"(?:[^\s\"'<>`,;|()\[\]{}/:@?#]{0,100}@"
     r"|[^\s\"'<>`,;|()\[\]{}/:@?#]{0,100}:(?!//)(?:"
     rf"{_CREDENTIALS}?@(?={_GITHUB}[:/])"
@@ -143,8 +155,12 @@ def _without_users(text: str) -> str:
     """
 
     def host_only(m):
-        at_github = _GITHUB_HOST.match(text, m.end())
-        return "://" if at_github else "://user."
+        bare = _GITHUB_HOST.match(text, m.end())
+        # an ssh alias and a path, as git writes them: "git@work:owner/repo"
+        scheme = text[max(0, m.start() - 3) : m.start()].lower()
+        ssh = m[0] == "://git@" and scheme == "ssh"
+        bare = bare or (ssh and _ALIAS.match(text, m.end()))
+        return "://" if bare else "://user."
 
     return _USER.sub(host_only, text)
 
