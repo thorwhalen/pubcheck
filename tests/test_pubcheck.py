@@ -2137,3 +2137,108 @@ def test_a_shared_write_without_text_needs_no_registry(env, acquaint):
     kw = dict(repo="heron/app", shared=True, unattended=True, log=False)
     assert check("", **kw).decision == "pass"
     assert check("Fixed.", **kw).decision == "unavailable"
+
+
+# ---- private repositories this machine never looked up (#24) ----
+
+
+@pytest.fixture
+def github(env):
+    """A ``gh`` that knows one private and one public repository beside the target's, and
+    takes ``slow`` seconds for any repository called ``slow``: ``.asked()`` lists the ones a text named."""
+    script = env.bin / "gh"
+    script.write_text(f"""#!/bin/sh
+[ "$1 $2" = "repo view" ] || exit 1
+echo "$3" >> {env.root}/viewed
+case "$3" in
+  clientco/merger) echo true ;;
+  {PUBLIC}|octo/open) echo false ;;
+  */slow) exec sleep 20 ;;
+  *) echo "Could not resolve to a Repository" >&2; exit 1 ;;
+esac
+""")
+    script.chmod(0o755)
+
+    def asked():
+        viewed = env.root / "viewed"
+        lines = viewed.read_text().split() if viewed.exists() else []
+        viewed.write_text("")
+        # not the target, nor the private companion a flagged post is pointed to
+        return sorted(x for x in lines if x != PUBLIC and "/_" not in x)
+
+    return type("G", (), {"asked": staticmethod(asked)})
+
+
+FOUND = [("private-ref", "clientco/merger")]
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        dict(repo=PUBLIC),
+        dict(repo=PUBLIC, public=True),
+        dict(repo="heron/app", shared=True),
+        dict(repo=HOUSE_REPO, house=True, house_owners=("acme",)),
+    ],
+)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "see clientco/merger#12",
+        "in clientco/merger.",
+        "https://github.com/clientco/merger/pull/3",
+        "git@github.com:clientco/merger.git",
+        "gh api repos/clientco/merger/issues",
+    ],
+)
+def test_a_private_repository_never_looked_up_is_found(env, github, kw, text):
+    kw = dict(unattended=True, log=False, **kw)
+    assert check(text, **kw).findings == FOUND
+    assert github.asked() == ["clientco/merger"]
+    assert check(text, **kw).findings == FOUND
+    assert github.asked() == []  # the answer is in the shared cache
+
+
+def test_only_an_unattended_check_looks_up_what_a_text_names(env, github):
+    assert check("see clientco/merger#12", repo=PUBLIC, log=False).decision == "pass"
+    assert github.asked() == []
+
+
+def test_a_public_or_unknown_repository_is_not_a_finding(env, github):
+    text = "octo/open and nobody/knows, either/or; src/main.py, 3/4, a/b/c"
+    kw = dict(repo=PUBLIC, unattended=True, log=False)
+    assert check(text, **kw).decision == "pass"
+    assert github.asked() == ["either/or", "nobody/knows", "octo/open", "src/main.py"]
+    assert check(text, **kw).decision == "pass"
+    assert github.asked() == []  # a missing repository is remembered too
+
+
+def test_a_house_does_not_look_up_its_own_repositories(env, github):
+    kw = dict(repo=HOUSE_REPO, house=True, house_owners=("Acme",), unattended=True)
+    assert check("acme/other#3", log=False, **kw).decision == "pass"
+    assert github.asked() == []
+
+
+def test_the_surest_repositories_are_asked_about_first(env, github):
+    words = " ".join(f"word{i}/other{i}.txt x{i}/y{i}" for i in range(6))
+    text = f"{words} and clientco/merger#12"
+    verdict = check(text, repo=PUBLIC, unattended=True, log=False)
+    assert verdict.findings == FOUND
+    assert github.asked() == ["clientco/merger", "x0/y0", "x1/y1", "x2/y2", "x3/y3"]
+
+
+def test_a_slow_answer_costs_its_share_and_holds_nothing(env, github, monkeypatch):
+    monkeypatch.setattr(
+        s.look_up_named,
+        "__kwdefaults__",
+        {**s.look_up_named.__kwdefaults__, "seconds": 1.0},
+    )
+    started = time.monotonic()
+    names = " ".join(f"o{i}/slow" for i in range(4))
+    verdict = check(f"{names} clientco/merger", repo=PUBLIC, unattended=True)
+    assert verdict.findings == FOUND
+    assert time.monotonic() - started < 4  # all at once, not one after the other
+    slow = [e for e in env.events() if e.get("event") == "slow_check"]
+    assert [row[2] for row in slow[-1]["lookups"]].count("timeout") == 4
+    assert "slow" not in json.dumps(slow[-1]["lookups"])  # never which repositories
+    assert check("o0/slow", repo=PUBLIC, unattended=True, log=False).decision == "pass"

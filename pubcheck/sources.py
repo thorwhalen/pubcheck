@@ -5,7 +5,9 @@
 24 h; one JSON file per remote: ``remote``, ``slug``, ``is_private``, ``checked_at``). Every
 fresh entry is read, whatever its remote spelling. A miss asks ``gh repo view`` and records
 the answer in the same format. Unknown (offline, no ``gh``, no such repo) is ``None``,
-which the check treats as public.
+which the check treats as public. An unattended check also asks about the repositories
+its text names and the cache does not know (:func:`look_up_named`), so that one nobody
+worked in on this machine is not published by its name.
 
 **Readership** (:func:`repo_readership`) is one fresh GraphQL call, never cached: a
 repository's visibility, whether an organisation owns it, and how many outside
@@ -34,7 +36,8 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pubcheck.base import Budget, cache_dir, write_private
@@ -240,31 +243,143 @@ def lookup_visibility(slug, cache, *, budget: Budget, remote=None):
     return None
 
 
+def _existence() -> dict:
+    """``{slug (lowercase): {exists, checked_at}}``: the answers of the last day."""
+    try:
+        known = json.loads((cache_dir() / "companions.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(known, dict):
+        return {}
+    now = time.time()
+    return {
+        slug: hit
+        for slug, hit in known.items()
+        if isinstance(hit, dict) and 0 <= now - hit.get("checked_at", 0) < COMPANION_TTL
+    }
+
+
+def _remember(answers: Mapping, cache) -> None:
+    """Record :func:`gh_repo_view` answers by slug: visibility in ``cache`` and the shared
+    cache, existence (a missing repository included) for a day. ``None`` is no answer."""
+    known, now = _existence(), time.time()
+    for slug, answer in answers.items():
+        if answer is None:
+            continue
+        if isinstance(answer, bool):
+            cache[slug.lower()] = answer
+            write_visibility(slug, answer)
+        known[slug.lower()] = {"exists": answer != "missing", "checked_at": now}
+    write_private(cache_dir() / "companions.json", json.dumps(known))
+
+
 def companion_exists(slug, cache, *, budget: Budget):
     """Whether ``slug`` exists (remembered a day); ``None`` when it cannot be asked."""
     if slug.lower() in cache:
         return True
-    store = cache_dir() / "companions.json"
-    try:
-        known = json.loads(store.read_text())
-    except (OSError, ValueError):
-        known = {}
-    hit = known.get(slug.lower())
-    if (
-        isinstance(hit, dict)
-        and 0 <= time.time() - hit.get("checked_at", 0) < COMPANION_TTL
-    ):
+    hit = _existence().get(slug.lower())
+    if hit is not None:
         return hit.get("exists")
     answer = gh_repo_view(slug, budget=budget)
     if answer is None:
         return None
-    exists = answer != "missing"
-    if isinstance(answer, bool):
-        cache[slug.lower()] = answer
-        write_visibility(slug, answer)
-    known[slug.lower()] = {"exists": exists, "checked_at": time.time()}
-    write_private(store, json.dumps(known))
-    return exists
+    _remember({slug: answer}, cache)
+    return answer != "missing"
+
+
+# ---- the repositories a text names ----
+
+_OWNER = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
+_SLUG = rf"(?P<slug>{_OWNER}/[\w.-]{{1,100}})"
+#: A slug that can only be a repository: in a GitHub address, or with an issue or a commit.
+_SURE_SLUG = re.compile(
+    rf"(?:github\.com(?::|/repos/|/)|githubusercontent\.com/|ghcr\.io/|(?<![\w./-])repos/)"
+    rf"{_SLUG}(?![\w.-])"
+    rf"|(?<![\w./-]){_SLUG.replace('slug', 'marked')}(?![\w.-])"
+    r"(?=[#@]\w|/(?:issues|pull|discussions|commit|tree|blob|actions|releases|wiki)\b)",
+    re.ASCII | re.I,
+)
+#: Any other ``a/b`` that is not a piece of a longer path: a repository, a file, "and/or".
+_MAYBE_SLUG = re.compile(rf"(?<![\w./~$-])@?{_SLUG}(?![\w.-]|/\w)", re.ASCII)
+#: What a file's name ends with, and a repository's seldom does.
+_FILE_ENDING = re.compile(r"\.(?!git$|js$|io$)[a-z]{1,5}$", re.I)
+#: The most lookups one check makes for the repositories its text names, and their seconds.
+NAMED_LOOKUPS = 5
+NAMED_SECONDS = 4.0
+
+
+def named_slugs(texts: Iterable[str], *, owners: Iterable[str] = ()) -> list[str]:
+    """The ``owner/repo`` slugs ``texts`` name, each once, the surest to be a repository
+    first: in a GitHub address or with an issue number, then by one of ``owners`` (those
+    already known to have repositories), then any other, and last what reads like a file, a
+    package scope or two plain words.
+
+    >>> named_slugs(["either/or, see src/main.py, clientco/merger and acme/vault#12. 3/4"])
+    ['acme/vault', 'clientco/merger', 'either/or', 'src/main.py']
+    >>> named_slugs(["https://github.com/acme/vault.git, x/y/z and me/notes."], owners=["Me"])
+    ['acme/vault', 'me/notes']
+    """
+    owners = {o.lower() for o in owners}
+    found: dict[str, tuple[int, str]] = {}
+
+    def add(slug, rank):
+        slug = slug.rstrip(".")
+        slug = slug[:-4] if slug.lower().endswith(".git") else slug
+        owner, _, name = slug.partition("/")
+        if not name.strip(".") or (owner.isdigit() and name.isdigit()):
+            return
+        if rank and owner.lower() in owners:
+            rank = 1
+        if slug.lower() not in found or rank < found[slug.lower()][0]:
+            found[slug.lower()] = (rank, slug)
+
+    for text in texts:
+        for m in _SURE_SLUG.finditer(text):
+            add(m["slug"] or m["marked"], 0)
+        for m in _MAYBE_SLUG.finditer(text):
+            owner, _, name = m["slug"].rstrip(".").partition("/")
+            unlikely = (
+                m.group(0).startswith("@")
+                or _FILE_ENDING.search(name)
+                or (is_common(owner) and is_common(name))
+            )
+            add(m["slug"], 3 if unlikely else 2)
+    return [slug for _, slug in sorted(found.values(), key=lambda pair: pair[0])]
+
+
+def look_up_named(
+    texts: Iterable[str],
+    cache,
+    *,
+    budget: Budget,
+    owners: Iterable[str] = (),
+    skip_owners: Iterable[str] = (),
+    limit: int = NAMED_LOOKUPS,
+    seconds: float = NAMED_SECONDS,
+) -> None:
+    """Add to ``cache`` the visibility of the repositories ``texts`` name and it does not
+    know: at most ``limit`` of them (:func:`named_slugs`' first), asked at once, within
+    ``seconds`` of ``budget``. Those of ``skip_owners`` are not asked about.
+
+    A repository GitHub does not show this account is remembered as missing for a day; one
+    that could not be asked in time stays unknown, and the budget's report says so.
+    """
+    known, skipped = _existence(), {o.lower() for o in skip_owners}
+    owners = {*owners, *(slug.partition("/")[0] for slug in cache)}
+    asked = [
+        slug
+        for slug in named_slugs(texts, owners=owners)
+        if slug.lower() not in cache
+        and slug.partition("/")[0].lower() not in skipped
+        and known.get(slug.lower(), {}).get("exists") is not False
+    ][:limit]
+    if not asked:
+        return
+    share = Budget(budget.left(seconds))
+    with ThreadPoolExecutor(len(asked)) as pool:
+        answers = pool.map(lambda slug: gh_repo_view(slug, budget=share), asked)
+        _remember(dict(zip(asked, answers)), cache)
+    budget.lookups += share.lookups
 
 
 def origin(directory, *, budget: Budget):

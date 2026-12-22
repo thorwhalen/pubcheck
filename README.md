@@ -19,7 +19,7 @@ A private target passes untouched. A public one, or one whose visibility is unkn
 
 - `registry`: names from the owner's acquaint records that its readers may not see (`acquaint disclosure --audience '{"scope": "public"}'`, or the shared conversation's own audience);
 - `owner-relation`: the owner's own preferences, corrections or relations ("the operator stated", "my agents");
-- `private-ref`: repos known to be private, private companions, this machine's home folder, and your own `private_patterns`;
+- `private-ref`: repos known to be private, private companions, this machine's home folder, and your own `private_patterns`. An **unattended** check also asks GitHub about up to five repositories the text names that this machine never looked up, within four seconds; one it could not ask about in time does not hold the post;
 - `session-link`: Claude session links;
 - `credential`: credential-shaped strings (the patterns of `openloops.egress`), plus what an external secret scanner finds when you set `credential_scanner`;
 - `mention`: `@login` and `@org/team` outside code, for an **unattended** writer only, since a mention notifies a person.

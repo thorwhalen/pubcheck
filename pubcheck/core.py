@@ -72,6 +72,7 @@ from pubcheck.sources import (
     cached_visibility,
     companion_exists,
     gh_repo_view,
+    look_up_named,
     lookup_visibility,
     origin,
     terms_for,
@@ -255,8 +256,10 @@ def check(
     reason. ``context`` adds fields to the log event (a session id, a tool name), never text.
 
     An unattended check asks GitHub for the visibility instead of trusting a cached
-    "private" (a repo made public today must not pass unscanned), and holds a text longer
-    than ``MAX_TEXT`` as unavailable.
+    "private" (a repo made public today must not pass unscanned), asks about the
+    repositories the text names that this machine never looked up (a few, see
+    :func:`~pubcheck.sources.look_up_named`), and holds a text longer than ``MAX_TEXT`` as
+    unavailable.
     """
     if shared and public:
         raise ValueError("a target is public or shared, not both: pass one")
@@ -396,6 +399,14 @@ def _judge(
         else:
             vocab, available = audience_vocabulary(readers if shared else None, budget=b)
             verdict.registry = "available" if available else "unavailable"
+        if unattended:  # a private repository this machine never looked up is private too
+            look_up_named(
+                texts,
+                cache,
+                budget=b,
+                owners=[conf["private_owner"]] if conf["private_owner"] else (),
+                skip_owners=house_owners,
+            )
         ctx = {
             "repo": repo or "",
             "surface": surface,
