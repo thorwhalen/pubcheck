@@ -277,8 +277,9 @@ def _bare_names_pattern(names: tuple):
 
 
 #: What may follow a repository slug for it to be that slug: not a name character, nor a
-#: dot that goes on into a longer name; a sentence's final dot and ``.git`` end it.
-_SLUG_END = r"(?![\w-]|\.(?!git\b)[\w-])"
+#: dot that goes on into a longer name; a sentence's final dot and ``.git`` end it, and
+#: so does the ``_`` that ends an emphasis.
+_SLUG_END = r"_*(?![\w-]|\.(?!git_*\b|_+(?!\w))[\w-])"
 
 
 def _house_owners(ctx) -> frozenset:
@@ -311,7 +312,8 @@ def private_ref(text, ctx):
     patterns = [] if house else [_compiled(p) for p in ctx.get("private_patterns", ())]
     own = ctx.get("private_owner")
     if own and ascii_lower(str(own)) not in owners:
-        patterns.append(_compiled(rf"(?i)\b{re.escape(own)}/_[\w.-]+"))
+        # after a "_" too: it may start an emphasis
+        patterns.append(_compiled(rf"(?i)(?<![^\W_]){re.escape(own)}/_[\w.-]+"))
     if not house and ctx.get("surface") != "unparsed command":
         patterns += _local_paths()
     out = [("private-ref", m.group(0)) for p in patterns for m in p.finditer(text)]
@@ -321,7 +323,7 @@ def private_ref(text, ctx):
         if ascii_lower(slug.split("/")[0]) in owners:
             continue  # the house's own private work
         if slug.lower() != target and re.search(
-            rf"(?<![\w.-]){re.escape(slug)}{_SLUG_END}", text, re.I
+            rf"(?<![\w.-])_*{re.escape(slug)}{_SLUG_END}", text, re.I
         ):
             out.append(("private-ref", slug))
     if (

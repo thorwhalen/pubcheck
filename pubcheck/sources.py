@@ -108,18 +108,26 @@ def cached_visibility(*, now=None, directory=None):
     return out
 
 
+def _view(slug, *, budget: Budget):
+    """``(answer, name)``: :func:`gh_repo_view`'s answer, and the name of the repository it
+    is about, which is not ``slug`` when GitHub followed a rename or a transfer."""
+    if not shutil.which("gh"):
+        return None, slug
+    fields = ["--json", "isPrivate,nameWithOwner"]
+    fields += ["-q", '"\\(.isPrivate) \\(.nameWithOwner)"']
+    r = budget.run(["gh", "repo", "view", slug, *fields])
+    if r is None:
+        return None, slug
+    if r.returncode == 0:
+        private, _, name = r.stdout.strip().partition(" ")
+        return {"true": True, "false": False}.get(private), name or slug
+    missing = "Could not resolve to a Repository" in r.stderr
+    return "missing" if missing else None, slug
+
+
 def gh_repo_view(slug, *, budget: Budget):
     """``True`` private, ``False`` public, ``"missing"`` no such repo, ``None`` unknown."""
-    if not shutil.which("gh"):
-        return None
-    r = budget.run(
-        ["gh", "repo", "view", slug, "--json", "isPrivate", "-q", ".isPrivate"]
-    )
-    if r is None:
-        return None
-    if r.returncode == 0:
-        return {"true": True, "false": False}.get(r.stdout.strip())
-    return "missing" if "Could not resolve to a Repository" in r.stderr else None
+    return _view(slug, budget=budget)[0]
 
 
 #: One GraphQL query for what makes a house target: the name GitHub answers for (a
@@ -252,18 +260,18 @@ def _existence() -> dict:
     """``{slug (lowercase): {exists, private, checked_at}}``: the answers of the last day."""
     try:
         known = json.loads((cache_dir() / "companions.json").read_text())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):  # the last: nested too deep
         return {}
     if not isinstance(known, dict):
         return {}
     now = time.time()
-    return {
-        slug: hit
-        for slug, hit in known.items()
-        if isinstance(hit, dict)
-        and type(hit.get("checked_at")) in (int, float)
-        and 0 <= now - hit["checked_at"] < COMPANION_TTL
-    }
+
+    def recent(hit):
+        when = hit.get("checked_at") if isinstance(hit, dict) else None
+        # compared, not subtracted: a huge integer does not fit a float
+        return type(when) in (int, float) and now - COMPANION_TTL < when <= now
+
+    return {slug: hit for slug, hit in known.items() if recent(hit)}
 
 
 def _remember(answers: Mapping) -> None:
@@ -317,7 +325,8 @@ def look_up_named(
     At most ``limit`` are looked up (:func:`~pubcheck.named.named_slugs`' first),
     :data:`NAMED_LOOKUPS` at a time, within ``seconds`` and leaving ``reserve`` seconds of
     ``budget`` for what comes after. Neither ``target`` nor those of ``skip_owners`` are
-    asked about, and a text with a credential in it (held for that) is not read at all.
+    asked about, and a text with a credential in it (held for that) is not read at all. A
+    former name of ``target``, which GitHub answers for with the target, is not private.
 
     The answers are for the caller: neither ``cache`` nor the visibility cache on disk
     learns them, or a text could change what other checks do (a private one would excuse a
@@ -355,10 +364,12 @@ def look_up_named(
     asked = named[:limit]
     share = Budget(min(seconds, budget.left(float("inf")) - reserve))
     with ThreadPoolExecutor(min(len(asked), NAMED_LOOKUPS)) as pool:
-        found = pool.map(lambda slug: gh_repo_view(slug, budget=share), asked)
-        answers = dict(zip(asked, found))
-    _remember(answers)
+        found = dict(zip(asked, pool.map(lambda slug: _view(slug, budget=share), asked)))
     budget.lookups += share.lookups
+    own = {s for s, (_, name) in found.items() if name.lower() == (target or "").lower()}
+    named = [slug for slug in named if slug not in own]
+    answers = {slug: answer for slug, (answer, _) in found.items() if slug not in own}
+    _remember(answers)
     private = [
         slug
         for slug in named

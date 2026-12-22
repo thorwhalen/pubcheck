@@ -3,7 +3,9 @@
 import getpass
 import json
 import os
+import random
 import shutil
+import string
 import subprocess
 import sys
 import time
@@ -2526,8 +2528,229 @@ def test_an_answer_is_remembered_a_day(env, github):
         assert github.asked() == asked
 
 
-@pytest.mark.parametrize("piece", ["a/", "$/", "a/b ", "@", "_/", "x.y/", "//", "gh/"])
+@pytest.mark.parametrize(
+    "piece",
+    ["a/", "$/", "a/b ", "@", "_/", "x.y/", "//", "gh/"]
+    + ["://", "://a:", "://a.b", "a@", "password:", "password: x"],
+)
 def test_a_long_odd_text_is_read_quickly(env, piece):
     started = time.monotonic()
     named_slugs([piece * (70_000 // len(piece))])
     assert time.monotonic() - started < 1
+
+
+# ---- forms the lookup missed, and edge cases (#30) ----
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        (
+            "https://github.com/clientco/merger-api-v2-2026Q1/pull/3",
+            "clientco/merger-api-v2-2026Q1",
+        ),
+        ("in acme/ISO27001-SOC2-GDPR.", "acme/ISO27001-SOC2-GDPR"),
+        ("https://github.com/x1/aB3dE5gH7jK9mN1p", "x1/aB3dE5gH7jK9mN1p"),
+        ("gh api repos/x1/aB3dE5gH7jK9mN1p/pulls", "x1/aB3dE5gH7jK9mN1p"),
+        ("x1/aB3dE5gH7jK9mN1p#12", "x1/aB3dE5gH7jK9mN1p"),
+        ("x1/aB3dE5gH7jK9mN1p/issues/12", "x1/aB3dE5gH7jK9mN1p"),
+        ("clientco/merger/src/Api2Client/testV2B3.py", "clientco/merger"),
+        (f"clientco/merger@{'3f2a9c1d' * 5}", "clientco/merger"),
+        (f"clientco/merger/tree/{'3f2a9c1d' * 5}/src", "clientco/merger"),
+        ("git+https://github.com/clientco/merger", "clientco/merger"),
+        ("pip install git+https://github.com/clientco/merger@v1", "clientco/merger"),
+        ("git+ssh://git@github.com/clientco/merger.git#egg=x", "clientco/merger"),
+        ("https://github.com/clientco/merger==", "clientco/merger"),
+        ("clientco/merger==1.0", "clientco/merger"),
+        ("_see clientco/merger_", "clientco/merger"),
+        ("~~see clientco/merger~~", "clientco/merger"),
+    ],
+)
+def test_a_form_the_lookup_missed_is_offered(env, text, name):
+    assert named_slugs([text])[0] == name
+
+
+def test_the_versions_of_a_browser_come_last(env):
+    agent = "Mozilla/5.0 AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+    assert named_slugs([f"{agent} src/a.py clientco/merger"])[0] == "clientco/merger"
+    assert named_slugs(["src/a.py clientco/2.0"])[0] == "clientco/2.0"
+
+
+@pytest.mark.parametrize("form", ["_see o{0}/p{0}_", "o{0}/__p__", "o{0}/p{0}==1", "o{0}/p{0}~"])
+def test_the_new_forms_take_no_other_name_s_place(env, form):
+    text = " ".join(form.format(i) for i in range(4))
+    assert "clientco/merger" in named_slugs([f"{text} clientco/merger"])[:5]
+
+
+def test_a_name_that_ends_with_an_underscore_is_offered_too(env):
+    assert named_slugs(["see clientco/merger_"]) == ["clientco/merger", "clientco/merger_"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "_clientco/merger_",
+        "__clientco/merger__",
+        "_see clientco/merger_",
+        "_in clientco/merger._",
+        "_https://github.com/clientco/merger.git_",
+        "_see https://github.com/clientco/merger.git_",
+        "_clientco/merger#12_",
+        "~~see clientco/merger~~",
+        "git+https://github.com/clientco/merger",
+        "clientco/merger==1.0",
+    ],
+)
+def test_a_private_repository_in_a_missed_form_is_held(env, github, text):
+    assert check(text, log=False, **UNATTENDED).findings == FOUND
+
+
+def test_a_private_companion_in_emphasis_is_held(env):
+    for text in ("_octo/_notes_", "__see octo/_notes__", "octo/_notes"):
+        assert check(text, repo=PUBLIC, public=True, log=False).decision == "flag"
+
+
+def test_a_longer_name_is_not_the_private_one(env, github):
+    env.set_visibility("clientco/merger", True)
+    for text in ("clientco/merger_x", "clientco/merger-x", "clientco/merger.git_x", "x-clientco/merger"):
+        assert check(text, repo=PUBLIC, public=True, log=False).decision == "pass"
+
+
+PASSWORDS = [
+    "postgres://ada:s3cr/etPass@db.example.org/app",
+    "postgres://ada:1234/etPass@db.example.org:5432/app",
+    "postgres://ada:s3!cr/et+Pa/ss@localhost/app",
+    "postgres://ada:s3cr/etPass@localhost:5432/app",
+    "redis://:s3cr/etPass@cache:6379/0",
+    "mysql://ada:s3cr/et",
+    "https://ada@git.example.org/etc/pass",
+    "password: s3cr/etPass",
+    "DB_PASSWORD=s3cr/etPass",
+    '{"password": "s3cr/etPass"}',
+    "**Password:** `s3cr/etPass`",
+    "passphrase = s3cr/etPass",
+    "DB_PASS=s3cr/etPass",
+    "password1: s3cr/etPass",
+    "PASSWORD_DB=s3cr/etPass",
+    "password := s3cr/etPass",
+    "'password' => 's3 cr/etPass'",
+    "tool --password s3cr/etPass",
+    "password: s3cr/etPass|",
+    "password: s3cr/etPass#1r3",
+]
+
+
+@pytest.mark.parametrize("text", PASSWORDS)
+def test_nothing_of_a_password_leaves(env, github, text):
+    assert named_slugs([text]) == []
+    # and the repository beside it is still found
+    verdict = check(f"{text} , clientco/merger", log=False, **UNATTENDED)
+    assert ("private-ref", "clientco/merger") in verdict.findings
+    assert github.asked() == ["clientco/merger"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://ada:s3cr/etPass@github.com/clientco/merger",
+        "https://example.org,https://github.com/clientco/merger",
+        "ssh://github.com:clientco/merger",
+        "Reset your password: https://github.com/clientco/merger/wiki",
+        '{"db":"postgres://ada:s3/cr@db/x","repo":"clientco/merger"}',
+        "password=s3/cr&repo=clientco/merger",
+        "[app](http://localhost:3000),[repo](https://github.com/clientco/merger)",
+        "|[app](http://localhost:3000)|[repo](https://github.com/clientco/merger)|",
+        "http://localhost:8080,https://github.com/clientco/merger",
+        "redis://cache:6379,https://github.com/clientco/merger",
+        "[a](https://ada@db.org/x)[b](https://github.com/clientco/merger@main)",
+        "https://ada@db.org/x,https://github.com/clientco/merger,ada@example.org",
+        "https://ada:p@proxy.org/https://github.com/clientco/merger",
+        "https://ada:p@proxy.org/github.com/clientco/merger@v1",
+        "https://ada:s3cr/et@github.com/clientco/merger@v1",
+        "https://ada:s3cr@GitHub.com/clientco/merger.git",
+        "ssh://git@Github.com:22/clientco/merger.git",
+        "https://gitpod.io#https://github.com/clientco/merger",
+        "https://example.org?a:b=x&repo=clientco/merger",
+        "https://example.org?repo=https://github.com/clientco/merger",
+        "password_store_repo: clientco/merger/tree/main",
+        "PASSWORD_MANAGER_REPO=clientco/merger",
+        "passwordless: clientco/merger",
+        "1password: clientco/merger",
+        "2nd_pass: clientco/merger",
+        "password: 'see clientco/merger and the wiki'",
+        "{app:http://localhost:3000,repo:clientco/merger}",
+        "http://localhost:3000,clientco/merger,@ada",
+        "Fix lost password: clientco/merger#12",
+        "password: repos/clientco/merger/pulls",
+        "password: https://ghcr.io/clientco/merger",
+        "password: https://img.shields.io/github/stars/clientco/merger",
+        "docker run -v $PWD:/clientco/merger x",
+        "password=x|clientco/merger",
+        "password=x(clientco/merger)",
+        "password=x,clientco/merger",
+        "clientco/merger/commit/3F2A9C1D",
+        "clientco/merger/releases/V1R2B3Q4",
+        "clientco/merger/tree/V2Q3R4b1",
+        "Forgot the password:\nclientco/merger",
+        "https://pkg.go.dev/github.com/clientco/merger@v1.2",
+    ],
+)
+def test_a_repository_by_a_password_or_an_address_is_offered(env, text):
+    assert named_slugs([text]) == ["clientco/merger"]
+
+
+@pytest.mark.parametrize(
+    "query", ["repo=clientco/merger@main", "repo=clientco/merger&user=ada@example.org"]
+)
+def test_a_repository_in_the_query_of_a_local_address_is_offered(env, query):
+    assert "clientco/merger" in named_slugs([f"curl 'http://localhost:8080/api?{query}'"])
+
+
+def test_few_random_keys_are_offered(env):
+    rng = random.Random(30)
+    characters = string.ascii_letters + string.digits + "+/"
+    keys = ["".join(rng.choices(characters, k=40)) for _ in range(4000)]
+    assert sum(bool(named_slugs([f"key = {key}"])) for key in keys) < 20  # 0.5%
+
+
+def test_a_former_name_of_the_target_holds_nothing(env, github):
+    script = env.bin / "gh"
+    renamed = 'heron/old) echo "true Heron/App" ;;\n  clientco/merger) echo "true x/y"'
+    script.write_text(script.read_text().replace("clientco/merger) echo true", renamed))
+    shared = dict(repo="heron/app", shared=True, unattended=True, log=False)
+    for _ in range(2):
+        assert check("moved from heron/old#3", **shared).decision == "pass"
+    assert "heron/old" not in s._existence()  # to another target, it is a finding
+    elsewhere = check("see heron/old#3", log=False, **UNATTENDED)
+    assert elsewhere.findings == [("private-ref", "heron/old")]
+    assert check("see clientco/merger", **shared).findings == FOUND  # renamed, not to it
+
+
+def test_what_is_asked_of_github_about_a_repository(env):
+    script = env.bin / "gh"
+    script.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {env.root}/argv\necho "false o/r"\n')
+    script.chmod(0o755)
+    assert s.gh_repo_view("o/r", budget=s.Budget(5)) is False
+    argv = (env.root / "argv").read_text().splitlines()
+    assert argv == [
+        *("repo", "view", "o/r", "--json", "isPrivate,nameWithOwner", "-q"),
+        r'"\(.isPrivate) \(.nameWithOwner)"',
+    ]
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        '{"o/r": {"exists": false, "checked_at": 1%s}}' % ("0" * 400),
+        '{"o/r": {"exists": false, "checked_at": -1%s}}' % ("0" * 400),
+        '{"o/r": %s1%s}' % ("[" * 100_000, "]" * 100_000),
+        "[" * 100_000,
+    ],
+)
+def test_a_damaged_memory_of_answers_holds_nothing(env, github, damaged):
+    file = s.cache_dir() / "companions.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(damaged)
+    assert check("o/r#1", log=False, **UNATTENDED).decision == "pass"
+    assert github.asked() == ["o/r"]
+    assert s._existence()["o/r"]["exists"] is False  # and is written anew
