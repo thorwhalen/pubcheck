@@ -4,9 +4,11 @@ A text is full of ``a/b`` that is no repository (a file, a package scope, "and/o
 asking GitHub costs time, so :func:`named_slugs` ranks what it finds and its caller asks
 about the first few. It reads the forms people write: a GitHub address (web, API, ssh,
 raw), a badge or notebook address that carries one, ``owner/repo#12``, an API path, and a
-plain ``owner/repo``, alone or at the start of a longer path. What reads like random
-characters (a key, a checksum) is left out, since asking about it sends it away: a rule
-of thumb, which misses a short piece of one and drops a name that looks like one.
+plain ``owner/repo``, alone or at the start of a longer path. What may be a secret is
+left out, since asking about it sends it away: what is written as a password, and, but for
+what surely is a repository (a GitHub address, an API path, an issue number), what reads
+like random characters (a key, a checksum). That last is a rule of thumb, which misses a
+short piece of one and drops a name that looks like one.
 
 >>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
 ['acme/vault', 'clientco/merger', 'src/main.py']
@@ -25,24 +27,43 @@ from pubcheck.detectors import is_common
 _PATH = re.compile(r"(?<![\w.@$~:/-])[\w.@$~:-]*(?:/+[\w.@$~:-]+)+", re.ASCII)
 _HOST = re.compile(r"[A-Za-z0-9][\w-]*(?:\.[\w-]+)+", re.ASCII)
 #: github.com under the name an ssh configuration gives it for a second account, too.
-_GITHUB_HOST = re.compile(
-    r"(?:(?:www|api|ssh|codeload)\.)?github\.com|github\.com-[\w-]+|github\.dev"
-    r"|raw\.githubusercontent\.com|ghcr\.io|\w+\.pkg\.github\.com",
+_GITHUB = (
+    r"(?:(?:(?:www|api|ssh|codeload)\.)?github\.com|github\.com-[\w-]+|github\.dev"
+    r"|raw\.githubusercontent\.com|ghcr\.io|\w+\.pkg\.github\.com)"
+)
+_GITHUB_HOST = re.compile(_GITHUB, re.ASCII)
+_AT_GITHUB = re.compile(rf"(?:@|^://)(?={_GITHUB}[:/])", re.ASCII | re.I)
+#: An address that starts with a user name, up to its host: what follows ``://`` is not a
+#: host and a slash (a port needs a dotted host: ``admin:1234/x`` starts a password). A
+#: password may hold any character, a slash too, and be cut short by a quote.
+_WITH_USER = re.compile(
+    r"://(?!(?:[\w-]+|[\w-]+(?:\.[\w-]+)+(?::\d+)?)\.?(?![\w.:@%!$&+=~-]))"
+    r"(?:[^\s\"'<>`]{0,500}@|[^\s\"'<>`@/]{0,500}:)[\w.@$~:/-]*",
     re.ASCII,
+)
+#: What is written as a password, on its line; not where one says it is, in an address.
+_PASSWORD = re.compile(
+    r"(?:pass(?:word|wd|phrase)|pwd)[\"'`*_]{0,3}[ \t]{0,9}[:=][ \t\"'`*]{0,9}"
+    r"(?![^\s\"'`<>,;&]{0,99}github\.)[^\s\"'`<>,;&]+",
+    re.I,
 )
 #: An account's name; an underscore only in those an enterprise manages.
 _OWNER = re.compile(r"[A-Za-z0-9][\w-]{0,38}", re.ASCII)
 _NAME = re.compile(r"[\w.-]{1,100}", re.ASCII)
 #: What a file's name ends with, and a repository's seldom does.
 _FILE_ENDING = re.compile(r"\.(?!git$|js$|io$)[a-z]{1,5}$", re.I)
+#: A version, as in a browser's name for itself: ``Chrome/120.0.0.0``.
+_VERSION = re.compile(r"\d+(?:\.\d+)+", re.ASCII)
 _ISSUE = re.compile(r"#\d")
 _NUMBERED = {"issues", "pull", "discussions", "milestone"}
 
 #: A piece of a checksum or a key: base64 goes on past the characters of a path.
 _ENCODED = re.compile(r"sha\d+-")
 _LONG_RUN = re.compile(r"[A-Za-z0-9]{40}")
+#: A commit after a repository's name: ``owner/repo@…``, ``owner/repo/tree/…``.
+_COMMIT = re.compile(r"(?<=[/@])[0-9a-f]{7,64}(?![\w-])")
 #: The words and runs of capitals or digits a name is made of.
-_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+|\d")
+_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+|\d+")
 #: First parts of a GitHub address that are its own pages, not an account.
 _GITHUB_PAGES = set(
     "about advisories apps collections contact customer-stories enterprise explore features join login"
@@ -88,15 +109,43 @@ def _word(part: str) -> bool:
     return is_common(part) or part.lower() in _JARGON
 
 
-def _slug(parts: list[str]) -> tuple[str, str] | None:
-    """``(owner, name)`` of the first two of ``parts``, or ``None`` when they cannot be."""
+def _without_secrets(text: str) -> str:
+    """``text`` without what is written as a password, and without the addresses that hold
+    a user name, but for the part of a GitHub one that follows it.
+
+    >>> _without_secrets("db postgres://ada:s3/x@db.example.org/app, password: ab/cd ok")
+    'db postgres ,   ok'
+    >>> _without_secrets("https://ada:s3/x@github.com/acme/vault")
+    'https://github.com/acme/vault'
+    """
+
+    def github_part(m):
+        at = _AT_GITHUB.search(m[0])
+        return f"://{m[0][at.end() :]}" if at else " "
+
+    return _PASSWORD.sub(" ", _WITH_USER.sub(github_part, text))
+
+
+def _ended(name: str, marks: str) -> str:
+    """``name`` without the ``marks`` it ends with, nor the ``.git`` before them."""
+    name = name.rstrip(marks)
+    return name[:-4] if name.lower().endswith(".git") else name
+
+
+def _slug(parts: list[str], *, sure: bool = False) -> tuple[str, str] | None:
+    """``(owner, name)`` of the first two of ``parts``, or ``None`` when they cannot be, or
+    when ``parts`` read like a key and it is not ``sure`` that they name a repository."""
     if len(parts) < 2:
         return None
-    owner, name = parts[0], re.split("[:@]", parts[1])[0].rstrip(".")
-    name = name[:-4] if name.lower().endswith(".git") else name
+    owner, name = parts[0], _ended(re.split("[:@~]", parts[1])[0], ".")
     if not _OWNER.fullmatch(owner) or not _NAME.fullmatch(name) or not name.strip("."):
         return None
-    if _random(f"{owner}/{name}") or (owner.isdigit() and name.isdigit()):
+    if owner.isdigit() and name.isdigit():
+        return None
+    # a key has none of the ".", "-" and "_" of a file's path
+    whole = _COMMIT.sub("", "/".join(parts)).rstrip(".")
+    key = whole.replace("/", "").isalnum() and _random(whole)
+    if not sure and (key or _random(f"{owner}/{name}")):
         return None
     return owner, name
 
@@ -109,7 +158,7 @@ def _in_address(host: str, parts: list[str]) -> Iterator[tuple[tuple | None, int
         elif host == "api.github.com":
             return
         if parts and parts[0].lower() not in _GITHUB_PAGES:
-            yield _slug(parts), ADDRESS
+            yield _slug(parts, sure=True), ADDRESS
         return
     for i, part in enumerate(parts):
         if part in _CARRIERS:
@@ -143,21 +192,23 @@ def _in_path(path: str, following: str) -> Iterator[tuple[tuple | None, int]]:
         prefix, longer = prefix + 1, True
     parts = parts[prefix:]
     if parts[:1] == ["repos"]:  # an API path
-        yield _slug(parts[1:]), ADDRESS
+        yield _slug(parts[1:], sure=True), ADDRESS
         return
-    found = _slug(parts)
+    numbered = len(parts) == 2 and bool(_ISSUE.match(following))
+    if len(parts) > 3 and parts[2] in _NUMBERED:
+        numbered = parts[3][:1].isdigit()
+    found = _slug(parts, sure=numbered)
     if found is None:
         return
     owner, name = found
     if scoped or owner.lower() in _DIRECTORIES or _FILE_ENDING.search(name):
         rank = FILE
+    elif _VERSION.fullmatch(name):
+        rank = FILE
     elif _word(owner) and _word(name):
         rank = TWO_WORDS
     else:
         rank = LONGER_PATH if longer else PLAIN
-    numbered = len(parts) == 2 and _ISSUE.match(following)
-    if len(parts) > 3 and parts[2] in _NUMBERED:
-        numbered = parts[3][:1].isdigit()
     if numbered and not scoped and not _FILE_ENDING.search(name):
         rank = ADDRESS
     yield found, rank
@@ -166,6 +217,15 @@ def _in_path(path: str, following: str) -> Iterator[tuple[tuple | None, int]]:
 def _joined(two: str) -> bool:
     """Whether a ``+`` next to a path has more characters on its other side."""
     return "+" in two and two.strip("+").isalnum()
+
+
+def _in_encoded(path: str, before: str, after: str) -> bool:
+    """Whether ``path`` is a piece of encoded text, by what is around it: a ``+``, or the
+    ``==`` that ends it (a version follows that of ``owner/repo==1.0``)."""
+    if "://" in path:  # git+https://…
+        return False
+    padded = after.startswith("==") and not after[2:].isalnum()
+    return padded or _joined(before) or _joined(after[:2])
 
 
 def named_slugs(texts: Iterable[str], *, owners: Iterable[str] = ()) -> list[str]:
@@ -180,20 +240,21 @@ def named_slugs(texts: Iterable[str], *, owners: Iterable[str] = ()) -> list[str
     """
     owners = {o.lower() for o in owners}
     found: dict[str, tuple[int, str]] = {}
-    for text in texts:
+    for text in map(_without_secrets, texts):
         for m in _PATH.finditer(text):
-            before, after = (
-                text[max(0, m.start() - 2) : m.start()],
-                text[m.end() : m.end() + 2],
-            )
-            if _ENCODED.match(m[0]) or after == "==" or _joined(before) or _joined(after):
+            before = text[max(0, m.start() - 2) : m.start()]
+            after = text[m.end() : m.end() + 3]
+            if _ENCODED.match(m[0]) or _in_encoded(m[0], before, after):
                 continue
             for pair, rank in _in_path(m[0], after):
                 if pair is None:
                     continue
-                if pair[0].lower() in owners:
+                owner, name = pair
+                if owner.lower() in owners:
                     rank = min(rank, KNOWN_OWNER)
-                slug = "/".join(pair)
-                if slug.lower() not in found or rank < found[slug.lower()][0]:
-                    found[slug.lower()] = (rank, slug)
+                # a final "_" may end an emphasis: "_see owner/repo_"
+                for name in dict.fromkeys((_ended(name, "._") or name, name)):
+                    slug = f"{owner}/{name}"
+                    if slug.lower() not in found or rank < found[slug.lower()][0]:
+                        found[slug.lower()] = (rank, slug)
     return [slug for _, slug in sorted(found.values(), key=lambda pair: pair[0])]
