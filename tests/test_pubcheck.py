@@ -16,7 +16,7 @@ import pytest
 from pubcheck import check, findings
 from pubcheck import detectors as d
 from pubcheck import sources as s
-from pubcheck.base import STATE_DIR_ENV, CACHE_DIR_ENV, settings
+from pubcheck.base import CACHE_DIR_ENV, STATE_DIR_ENV, Budget, settings
 from pubcheck.correspond import (
     before_send_no_desk,
     disclosure_audience,
@@ -1831,10 +1831,27 @@ if sys.argv[1] == "resolve":
         f.write(sys.argv[2] + "\\n")
     known = {{"github:octo": "people/me"}} if mode not in ("namesake", "at-login") else {{}}
     known |= {{"email:octo@example.org": "people/me"}} if mode == "at-login" else {{}}
+    known |= {{"github:kestrel": "orgs/kestrel"}}
+    if mode == "org-namesake":
+        del known["github:kestrel"]
+    if mode == "org-other":  # the login is another one's: kestrel is only alike
+        known["github:kestrel"] = "orgs/mine"
     found = [{{"key": known[a]}} for a in [sys.argv[2].lower()] if a in known]
+    if mode == "org-twice":
+        found.append({{"key": "orgs/mine"}})
     answer = {{"ok": bool(found), "matches": found}}
     print(json.dumps(answer) if "--json" in sys.argv else "a sentence")
     sys.exit(0)
+if sys.argv[1] == "who":  # ORG -f sealed_from --json
+    answer = {{"ok": False, "key": sys.argv[2].replace("org:", "orgs/"), "field": sys.argv[4]}}
+    if mode == "sealed-org":  # from an organisation nobody is linked to
+        answer |= {{"ok": True, "value": ["org:gull"]}}
+    if mode == "broken-org":
+        answer["warnings"] = ["orgs/kestrel: identities.yaml: YAML did not parse"]
+    if mode == "other-org":
+        answer["key"] = "orgs/kestrel-two"
+    print("" if mode == "no-who" else json.dumps(answer))
+    sys.exit(0 if answer["ok"] else 1)
 audience = json.loads(sys.argv[sys.argv.index("--audience") + 1])
 with open(root / "asked.jsonl", "a") as f:
     f.write(json.dumps(audience) + "\\n")
@@ -1854,14 +1871,18 @@ if mode == "twin-handle":
     records["person:dov"] = (["Dov Larch", "octo"], "telegram:octo")
 if mode == "at-login":  # known by an address, the login recorded with its @
     records["person:me"] = (["Octavia Twin", "@octo", "octo@example.org"],)
+if mode == "person-kestrel":
+    records["person:kestrel"] = (["Kes Trellis", "kestrel"],)
 if mode == "project-octo":
     records["project:octo"] = (["Octo"],)
+listed = [r or {{}} for r in audience.get("readers", [])]
+blank = [r for r in listed if not r.get("handle") and not r.get("native_id")]
 readers = [
-    r["channel"] + ":" + (r["handle"] or r["native_id"] or "")
-    for r in audience.get("readers", [])
-    if r["is_self"] is not True
+    r["channel"] + ":" + (r["handle"] or r["native_id"])
+    for r in listed
+    if r not in blank and r["is_self"] is not True
 ]
-people, strangers = [], audience["scope"] not in ("named", "operator") or not readers
+people, strangers = [], bool(blank) or audience.get("scope") not in ("named", "operator") or not readers
 for reader in readers:
     known = [ref for ref, rec in records.items() if reader in rec[1:]]
     people += known
@@ -1872,10 +1893,17 @@ for ref, (terms, *_) in records.items():
     told = {{"person:ada": ["org:kestrel"]}} if mode == "told" else {{}}  # cleared for it
     if strangers or any(ref not in [p, *told.get(p, [])] for p in people):
         rows += [{{"term": t, "entity": ref, "sealed_from": sealed}} for t in terms]
+scope = audience.get("scope")
+unlisted = [r for r in readers if r != "github:octo" and not any(r in rec[1:] for rec in records.values())]
 print(json.dumps({{
+    "warnings": ["a reader without an address"] if blank else [],
+    "audience": {{"scope": scope if scope in ("named", "group", "org", "operator") else "public"}},
     "people": {{p.split(":")[1]: {{}} for p in people}},
     "entities": {{}} if mode == "empty" else {{
-        ref: {{"sealed_from": ["gil"] if mode == "sealed-elsewhere" and "ada" in ref else []}}
+        ref: {{
+            "sealed_from": ["gil"] if mode == "sealed-elsewhere" and "ada" in ref else [],
+            "label": "red" if mode == "red-org" else "amber",
+        }}
         for ref in records
     }},
     "vocabulary": {{"empty": [], "no-term": [{{"name": "Bram Osier"}}], "strings": ["x"]}}.get(
@@ -1884,6 +1912,9 @@ print(json.dumps({{
     "gaps": None if mode == "no-gaps" else {{
         "unreadable": ["people/cato/PROFILE.md: not YAML"] if mode == "unreadable" else [],
         "unresolved_seals": ["person:ada: a: nobody"] if mode == "bad-seal" else [],
+        "unrecorded": unlisted,
+        "ambiguous": ["github:adaq"] if mode == "ambiguous" else [],
+        "not_a_person": ["github:adaq"] if mode == "not-a-person" else [],
     }},
 }}))
 """
@@ -2115,6 +2146,246 @@ def _own(env, *identities, owner="octo"):
     config = CONFIG.replace('"octo"', f'"{owner}"', 1)
     config += f"own_identities = {json.dumps(identities)}\n"
     (env.root / "config.toml").write_text(config)
+
+
+def _own_organisations(env, *logins, **kw):
+    _own(env, **kw)
+    with open(env.root / "config.toml", "a") as f:
+        f.write(f"own_organisations = {json.dumps(logins)}\n")
+
+
+_KESTREL = "Kestrel Labs can host it"
+
+
+@needs_correspond
+def test_an_organisation_of_the_operator_s_own_is_named_once_declared(env, acquaint):
+    readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for(_KESTREL, readers=readers) == "registry"
+    for held in (dict(owner="kestrel"), dict(owner="octo")):
+        _own(env, "github:kestrel", **held)  # an address of the operator is no such claim
+        assert _held_for(_KESTREL, readers=readers) == "registry"
+    _own_organisations(env, "Kestrel")
+    assert _held_for(_KESTREL, readers=readers) is None
+    assert _held_for("ask kestrel", readers=readers) is None  # its login, on its own
+    ada = dict(scope="named", ref="email:ada@example.org")
+    assert _held_for(_KESTREL, readers=[_mail("ada@example.org")], **ada) is None
+    # nobody else's names pass with it, and nobody is asked about it in vain
+    assert _held_for("Bram Osier of Kestrel Labs", readers=readers) == "registry"
+    asked = len(acquaint.asked()), len(acquaint.resolved())
+    assert _held_for("Fixed.", readers=readers) is None
+    assert (len(acquaint.asked()), len(acquaint.resolved())) == (asked[0] + 1, asked[1])
+
+
+@needs_correspond
+@pytest.mark.parametrize(
+    "mode",
+    [
+        *("sealed-org", "red-org", "broken-org", "other-org", "no-who"),
+        *("org-namesake", "org-other", "org-twice", "person-kestrel", "unreadable"),
+        *("ambiguous", "not-a-person"),
+    ],
+)
+def test_a_declared_organisation_is_still_held_when(env, acquaint, mode):
+    """acquaint does not say that it is theirs, that it knows the readers, and no seal."""
+    from pubcheck import check
+
+    acquaint.mode(mode)
+    _own_organisations(env, "kestrel")
+    text = "ask kestrel" if mode == "person-kestrel" else _KESTREL
+    assert _held_for(text, readers=[_gh("octo"), _gh("adaq")]) == "registry"
+    # nor does a post that somebody reads first go out without a word
+    verdict = check(text, repo="heron/app", shared=True, audience=_LISTED, log=False)
+    assert verdict.decision == "flag"
+
+
+_ADA = {"channel": "github", "handle": "adaq", "native_id": "1", "is_self": False}
+_LISTED = {
+    "ref": "github:heron/app",
+    "scope": "org",
+    "readers": [_ADA],
+    "readers_know_each_other": True,
+}
+
+
+@needs_correspond
+def test_a_declared_organisation_is_held_from_strangers(env, acquaint):
+    from correspond.channels.github import UNLISTED_COLLABORATORS
+    from correspond.channels.mail import Email
+    from correspond.model import ConversationRef, Draft
+
+    from pubcheck import check
+
+    _own_organisations(env, "kestrel")
+    readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for(_KESTREL, readers=readers) is None
+    team = ConversationRef.parse("email:ada-team@example.org")
+    for held in (
+        dict(readers=readers, classes=[UNLISTED_COLLABORATORS]),
+        dict(readers=[*readers, _gh("newbie")]),  # listed, but nobody acquaint knows
+        dict(readers=[]),
+        dict(readers=readers, scope="public"),
+        # a group's members are not listed, whoever is named
+        dict(readers=readers, scope="group", ref="slack:T01/C02"),
+        dict(readers=(), scope="group", ref="slack:T01/C02"),
+        dict(readers=readers, scope="org", ref="gdrive:file"),
+        dict(ref=team.encoded, audience=Email().audience(team, draft=Draft(text="x"))),
+    ):
+        assert _held_for(_KESTREL, **held) == "registry", held
+    assert check(_KESTREL, repo="heron/app", public=True, log=False).decision == "flag"
+
+
+def test_an_organisation_passes_on_a_whole_answer_only(env, acquaint, monkeypatch):
+    rows = [{"term": term, "entity": "org:kestrel"} for term in ("Kestrel", "kestrel")]
+    rows += [{"term": "Bram Osier", "entity": "person:bram"}]
+    kw = dict(logins=["kestrel"], texts=[_KESTREL])
+
+    def left():
+        kept = s.without_own_organisations(rows, _LISTED, **kw, budget=Budget(20))
+        return [row["entity"] for row in kept]
+
+    assert left() == ["person:bram"]
+    ask = s._disclosure
+    monkeypatch.setattr(s, "_disclosure", lambda *a: (ask(*a)[0], False))
+    assert left() == [row["entity"] for row in rows]
+
+
+@pytest.mark.parametrize("other", ["orgs/heron", "orgs/a", "people/ada", "people/zoe"])
+def test_an_address_of_two_records_is_nobody_s(env, acquaint, other):
+    """Whichever of the two comes first."""
+
+    class Answers:
+        def run(self, argv, **_):
+            matches = [{"key": "orgs/kestrel"}, {"key": other}][: self.n]
+            out = json.dumps({"ok": True, "matches": matches})
+            return subprocess.CompletedProcess(argv, 0, out, "")
+
+    answers = Answers()
+    for answers.n, owner in ((1, "org:kestrel"), (2, None)):
+        assert s._record_of("github:kestrel", answers) == owner
+
+
+@needs_correspond
+@pytest.mark.parametrize(
+    "odd",
+    [
+        *({"scope": scope} for scope in (None, "", "Public", "everyone", ["public"])),
+        *({"defaulted": True}, {"readers": []}, {"readers_know_each_other": "yes"}),
+        {"ref": None},
+    ],
+)
+def test_an_audience_of_another_caller_must_say_who_reads(env, acquaint, odd):
+    """What acquaint made of the scope counts, not the word itself."""
+    from pubcheck import check
+
+    _own_organisations(env, "kestrel")
+    kw = dict(repo="heron/app", shared=True, log=False)
+    assert check(_KESTREL, audience=_LISTED, **kw).decision == "pass"
+    assert check(_KESTREL, audience={**_LISTED, **odd}, **kw).decision == "flag"
+
+
+@needs_correspond
+def test_another_repository_of_a_declared_organisation_is_held(env, acquaint):
+    """Its name may be private, and an attended check does not look it up."""
+    from pubcheck import check
+
+    _own_organisations(env, "kestrel")
+    text = "see kestrel/vault for it"
+    assert _held_for(text, readers=[_gh("octo"), _gh("adaq")]) is not None
+    kw = dict(repo="heron/app", shared=True, audience=_LISTED, log=False)
+    assert check(text, **kw).decision == "flag"
+    # the one it goes to can be named
+    rows = [{"term": t, "entity": "org:kestrel"} for t in ("Kestrel Labs", "kestrel")]
+    own = {**_LISTED, "ref": "github:kestrel/app"}
+    left = []
+    for text in ("Kestrel Labs: see kestrel/app#3", "Kestrel Labs: kestrel/app-vault"):
+        told = dict(logins=["kestrel"], texts=[text], budget=Budget(20))
+        left.append(s.without_own_organisations(rows, own, **told))
+    assert left == [[], rows]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        *(
+            "clients/kestrel/vault",
+            "~/work/kestrel/vault/README.md",
+            "/srv/kestrel/vault",
+        ),
+        *("C:\\work\\kestrel\\vault", "ssh://git@work/kestrel/vault.git"),
+        *("https://deepwiki.com/Kestrel/vault", "https://kestrel.github.io/vault"),
+        *("git@work:kestrel/vault.git", "compare/main...kestrel:vault:fix"),
+        *(
+            "`kestrel`/`vault`",
+            "kestrel/**vault**",
+            "kestrel%2Fvault",
+            "kestrel&#47;vault",
+        ),
+        *("Kestrel/\nvault is down", "kestrel-clients/merger", "kes\u200btrel/vault"),
+    ],
+)
+def test_no_form_of_a_repository_of_a_declared_organisation_passes(env, acquaint, text):
+    rows = [{"term": t, "entity": "org:kestrel"} for t in ("Kestrel Labs", "kestrel")]
+    told = dict(logins=["kestrel"], budget=Budget(20))
+    kept = s.without_own_organisations(rows, _LISTED, texts=[text, _KESTREL], **told)
+    assert kept == rows
+
+
+def test_a_repository_under_its_other_login_is_held_too(env, acquaint):
+    names = ("Kestrel Labs", "kestrel", "quillworks")  # the last one not declared
+    rows = [{"term": t, "entity": "org:kestrel"} for t in names]
+    told = dict(logins=["kestrel"], texts=["see quillworks/merger", _KESTREL])
+    assert s.without_own_organisations(rows, _LISTED, budget=Budget(20), **told) == rows
+
+
+def test_the_addresses_of_a_declared_organisation_are_still_withheld(env, acquaint):
+    names = [{"term": t, "entity": "org:kestrel"} for t in ("Kestrel Labs", "kestrel")]
+    ways = [
+        {"term": t, "entity": "org:kestrel"}
+        for t in ("ceo-private@home.example", "+33 6 12 34 56 78")
+    ]
+    told = dict(logins=["kestrel"], texts=[_KESTREL], budget=Budget(20))
+    assert s.without_own_organisations(names + ways, _LISTED, **told) == ways
+
+
+@needs_correspond
+def test_a_declared_organisation_is_held_from_a_reader_without_an_address(env, acquaint):
+    """An invitation sent by email has no login: acquaint only warns of such a reader."""
+    from pubcheck import check
+
+    _own_organisations(env, "kestrel")
+    kw = dict(repo="heron/app", shared=True, log=False)
+    assert check(_KESTREL, audience=_LISTED, **kw).decision == "pass"
+    for nobody in (None, {}, {"channel": "github", "handle": None, "native_id": ""}):
+        listed = {**_LISTED, "readers": [_ADA, nobody]}
+        assert check(_KESTREL, audience=listed, **kw).decision == "flag", nobody
+
+
+@needs_correspond
+def test_the_time_of_the_private_lookup_is_not_spent_on_it(env, acquaint, monkeypatch):
+    """That lookup lets a text pass when it has no time left; this one holds it."""
+    import pubcheck.core as core
+
+    _own_organisations(env, "kestrel")
+    order = []
+    for name in ("look_up_named", "without_own_organisations"):
+
+        def seen(*args, name=name, real=getattr(core, name), **kw):
+            order.append(name)
+            return real(*args, **kw)
+
+        monkeypatch.setattr(core, name, seen)
+    assert _held_for(_KESTREL, readers=[_gh("octo"), _gh("adaq")]) is None
+    assert order == ["look_up_named", "without_own_organisations"]
+    rows = [{"term": "kestrel", "entity": "org:kestrel"}]
+    told = dict(logins=["kestrel"], texts=["ask kestrel"], budget=Budget(0))
+    assert s.without_own_organisations(rows, _LISTED, **told) == rows
+
+
+@pytest.mark.parametrize("value", ['"kestrel"', '["github:kestrel"]', '["kes*"]', '[""]'])
+def test_own_organisations_are_logins_or_the_config_is_invalid(env, value):
+    (env.root / "config.toml").write_text(f"own_organisations = {value}\n")
+    assert settings()["config_status"] == "invalid"
+    assert settings()["own_organisations"] == ()
 
 
 @needs_correspond
