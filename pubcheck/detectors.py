@@ -192,27 +192,42 @@ def names_term(text: str, term: str) -> bool:
 def registry(text, ctx):
     """The registry's terms for this repo (``ctx["terms"]``) found in the text.
 
-    An organisation or a project may be named like the operator's own GitHub login
-    (``ctx["own_logins"]``): that term is not looked for where the login, as it is
-    written, is the owner of a repository.
+    An organisation or a project may be named like the operator's own GitHub login: that
+    term is not looked for in the name of a repository of theirs that is known to exist
+    (``ctx["own_repositories"]``), alone or in its GitHub address.
 
-    >>> ctx = {"terms": ["Octo"], "own_logins": ["octo"]}
-    >>> [registry(t, ctx) for t in ("see octo/app", "the Octo launch", "Octo/Wren")]
-    [[], [('registry', 'Octo')], [('registry', 'Octo')]]
+    >>> ctx = {"terms": ["Octo"], "own_repositories": ["octo/app"]}
+    >>> [registry(t, ctx) for t in ("see octo/app#2.", "https://github.com/octo/app.git")]
+    [[], []]
+    >>> [bool(registry(t, ctx)) for t in ("the Octo launch", "octo/wren", "octo/app2",
+    ...     "clients/octo/app", "https://gitlab.com/octo/app", "octo/app.xlsx")]
+    [True, True, True, True, True, True]
     """
-    own = {login.lower(): login for login in ctx.get("own_logins", ())}
+    own: dict[str, list[str]] = {}
+    for slug in ctx.get("own_repositories", ()):
+        own.setdefault(slug.lower().partition("/")[0], []).append(slug.lower())
 
-    def without_own_paths(term):
-        login = own.get(term.lower())
-        if login is None:
-            return text
-        return re.sub(rf"(?<![\w-]){re.escape(login)}(?=/[\w.-])", " ", text)
+    def without_own_repositories(term):
+        slugs = own.get(term.lower())
+        return _repositories_pattern(tuple(slugs)).sub(" ", text) if slugs else text
 
     return [
         ("registry", t)
         for t in ctx.get("terms", ())
-        if names_term(without_own_paths(t), t)
+        if names_term(without_own_repositories(t), t)
     ]
+
+
+@lru_cache(maxsize=64)
+def _repositories_pattern(slugs: tuple):
+    """Any of ``slugs`` where it can only be the repository: not a longer path or name."""
+    names = "|".join(re.escape(s) for s in sorted(slugs, key=len, reverse=True))
+    return re.compile(
+        r"(?:(?<![\w./:@-])|(?<=//github\.com/)|(?<=git@github\.com:)"
+        r"|(?<=api\.github\.com/repos/))"
+        rf"(?:{names})(?:\.git)?(?![\w-]|\.\w)",
+        re.I | re.ASCII,
+    )
 
 
 def owner_relation(text, ctx):

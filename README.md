@@ -42,7 +42,7 @@ A private repository with outside collaborators, an organisation's repository, a
 - The readers' own names pass (unless the record is sealed from somebody: a person acquaint can name, or a name it does not know), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers' names are held too.
 - With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers' names included.
 - The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is `unavailable` and the write is held. A public target is treated the same, except that a copy of the answer up to seven days old serves first.
-- You are never a reader to hide a name from. correspond marks you on some channels; list your own addresses under `own_identities` for the others (your address in Cc, or your login when `private_owner` is an organisation). An email to your own addresses only is not checked, like any other conversation with yourself.
+- You are never a reader to hide a name from. correspond marks you on some channels; list your own addresses under `own_identities` for the others (your address in Cc, or your login when `private_owner` is an organisation). An email to your own addresses only is not checked, not even for credentials, like any other conversation with yourself. An address that may be a mailing list (`team`, `info` or `list` in its name, say) is always checked, yours or not.
 
 To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.
 
@@ -87,11 +87,11 @@ With `hold_repo` set, a held post is filed as an issue in that private repo with
 | `credential_scanner` | `PUBCHECK_CREDENTIAL_SCANNER` | unset: a gitleaks-compatible scanner to run beside the built-in patterns, e.g. `betterleaks` |
 | `review_targets` | (config only) | none: correspond conversations whose every write is held for the owner, e.g. `["github:Some-Client/*"]` |
 | `house_owners` | (config only) | none: GitHub organisations that are your own, e.g. `["octo"]`; see below |
-| `own_identities` | (config only) | none: your own addresses, e.g. `["github:octo", "email:octo@example.org", "slack:U0123ABCD"]`; see below |
+| `own_identities` | (config only) | none: your own addresses, e.g. `["github:octo", "email:octo@example.org", "discord:80351110224678912"]`; see below |
 
 `review_targets`, `house_owners` and `own_identities` must be lists of strings: any other value makes the config invalid, and correspond's check then holds every write.
 
-`own_identities` says which readers are you, as `channel:address`: on GitHub your login, in an email the address, on another channel the id it gives your account (a Slack `U…`), not a display name or a handle. An entry with no channel, or with a pattern, makes the config invalid. List only an address that nobody else reads: names are not held back from it.
+`own_identities` says which readers are you, as `channel:address`: on GitHub your login, in an email the address, on another channel the id it gives your account, not a display name or a handle, where correspond lists the readers (it does for a direct chat, not for a Slack channel). An entry with no channel, or with a pattern, makes the config invalid. List only an address that nobody else reads: names are not held back from it.
 
 `house_owners` turns on a fourth audience for correspond writes, besides public, shared and you alone. A private repository owned by one of these organisations, with no outside collaborator and no pending invitation to the repository, is read only by the organisation's members, who may see references to your own private work. In a house post `private_patterns` and this machine's paths are not applied, and a private repository of a house owner (or its companion, when `private_owner` is one) is not flagged; a private repository that is not a house owner's is still held, as are credentials and @mentions. What no house member may see belongs under `review_targets`.
 

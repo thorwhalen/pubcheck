@@ -1850,6 +1850,8 @@ records = {{
 if mode == "namesake":  # the operator's own record is not withheld
     del records["person:me"]
     records["person:dov"] = (["Dov Larch", "octo"], "telegram:octo")
+if mode == "twin-handle":
+    records["person:dov"] = (["Dov Larch", "octo"], "telegram:octo")
 if mode == "at-login":  # known by an address, the login recorded with its @
     records["person:me"] = (["Octavia Twin", "@octo", "octo@example.org"],)
 if mode == "project-octo":
@@ -1879,7 +1881,7 @@ print(json.dumps({{
     "vocabulary": {{"empty": [], "no-term": [{{"name": "Bram Osier"}}], "strings": ["x"]}}.get(
         mode, rows
     ),
-    "gaps": {{
+    "gaps": None if mode == "no-gaps" else {{
         "unreadable": ["people/cato/PROFILE.md: not YAML"] if mode == "unreadable" else [],
         "unresolved_seals": ["person:ada: a: nobody"] if mode == "bad-seal" else [],
     }},
@@ -2129,7 +2131,9 @@ def test_the_operator_s_own_address_in_copy_is_not_a_stranger(env, acquaint):
     assert acquaint.asked()[-1]["scope"] == "named"
     # everybody else still counts, and what Ada may not read is still held
     assert _held_for("Bram Osier too", readers=[ada, me], **kw) == "registry"
-    for stranger in ("octo@example.com", "oct\u00f6@example.org"):
+    # an address of another channel is no email address
+    _own(env, "email:octo@example.org", "signal:gil@example.org")
+    for stranger in ("octo@example.com", "oct\u00f6@example.org", "gil@example.org"):
         other = {**kw, "cc": [me.handle, stranger]}
         assert _held_for(text, readers=[ada, me], **other) == "registry", stranger
 
@@ -2191,6 +2195,7 @@ def test_a_handle_like_the_operator_s_elsewhere_is_not_the_operator(env, acquain
     for channel, native_id, own in (
         ("slack", "U01", True),
         ("slack", "U02", False),
+        ("slack", "u01", False),
         ("telegram", "U01", False),
     ):
         reader = ChannelIdentity(channel=channel, native_id=native_id, handle="U01")
@@ -2226,12 +2231,134 @@ def test_the_operator_s_login_may_be_recorded_with_its_at_sign(env, acquaint):
 
 
 @needs_correspond
-def test_a_project_named_like_the_login_is_not_named_by_a_path(env, acquaint):
+def test_a_project_named_like_the_login_is_not_named_by_a_repository(env, acquaint):
+    acquaint.mode("project-octo")
+    env.set_visibility("octo/dol", False)
+    readers = [_gh("octo"), _gh("adaq")]
+    text = "see octo/dol, octo/dol#3 and https://github.com/octo/dol/issues/3"
+    assert _held_for(text, readers=readers) is None
+    for text in (
+        "the Octo launch",
+        "Octo/Wren",
+        "octo/2027 plan",
+        "see octo/dol for octo",
+        "the file is clients/octo/dol",
+        "https://gitlab.com/octo/dol",
+        "octo/dolphin",
+        "octo/dol.xlsx",
+    ):
+        assert _held_for(text, readers=readers) == "registry", text
+    # another reader's login excuses nothing, on GitHub or elsewhere
+    others = [_gh("adaq"), _gh("octo")]
+    _own(env, owner="gil")
+    assert _held_for("see octo/dol", readers=others) == "registry"
+    _own(env, "signal:octo", owner="gil")
+    assert _held_for("see octo/dol", readers=others) == "registry"
+
+
+def test_only_the_operator_s_github_logins_own_repositories():
+    readers = [
+        {"channel": "github", "handle": "Octo", "is_self": True},
+        {"channel": "github", "handle": "adaq", "is_self": False},
+        {"channel": "telegram", "handle": "gil", "is_self": True},
+    ]
+    assert s.own_logins({"readers": readers}) == ["Octo"]
+    cache = {"octo/app": False, "adaq/app": False, "gil/app": False}
+    assert s.own_repositories({"readers": readers}, cache, None) == ["octo/app"]
+
+
+@needs_correspond
+def test_an_unattended_check_asks_whether_the_repository_exists(env, acquaint, github):
     acquaint.mode("project-octo")
     readers = [_gh("octo"), _gh("adaq")]
-    assert _held_for("see octo/app and github.com/octo/dol", readers=readers) is None
-    for text in ("the Octo launch", "Octo/Wren", "see octo/app for octo"):
-        assert _held_for(text, readers=readers) == "registry", text
+    assert _held_for("see octo/open", readers=readers) is None
+    assert _held_for("see octo/wren", readers=readers) == "registry"  # there is none
+
+
+@needs_correspond
+def test_an_own_address_that_may_be_a_list_is_still_checked(env, acquaint, monkeypatch):
+    """Others may read it, whoever owns it, and whatever was worked out before."""
+    from correspond.channels.mail import Email
+    from correspond.model import ConversationRef, Draft
+
+    team, me = "octo-team@example.org", "octo@example.org"
+    _own(env, f"email:{me}", f"email:{team}")
+    text = "Bram Osier"
+    ref = ConversationRef.parse(f"email:{me}")
+
+    def audience(*cc):
+        return Email().audience(ref, draft=Draft(text=text, cc=cc))
+
+    kw = dict(ref=f"email:{me}")
+    assert _held_for(text, audience=audience(), **kw) is None
+    assert _held_for(text, audience=audience(team), cc=[team], **kw) == "registry"
+    # the audience of an earlier draft, without the copy
+    assert _held_for(text, audience=audience(), cc=[team], **kw) == "registry"
+    assert _held_for(text, audience=audience(), bcc=[team], **kw) == "registry"
+    # correspond's own setting counts, and so does a failure to read it
+    also = "octo@example.com"
+    _own(env, f"email:{me}", f"email:{also}")
+    assert _held_for(text, audience=audience(), cc=[also], **kw) is None
+    monkeypatch.setattr("correspond.channels.mail.value", lambda *a: also)
+    assert _held_for(text, audience=audience(), cc=[also], **kw) == "registry"
+    monkeypatch.setattr("correspond.channels.mail.value", lambda *a: 1 / 0)
+    stale = _mail(me)
+    kw.update(readers=[stale], scope="named", cc=[also])
+    assert _held_for(text, **kw) == "registry"
+
+
+@needs_correspond
+def test_the_operator_alone_is_alone_only_when_every_reader_is_listed(env, acquaint):
+    from correspond.channels.github import UNLISTED_COLLABORATORS
+
+    _own(env, "github:octo", "github:octo-too")
+    kw = dict(readers=[_gh("octo"), _gh("octo-too")], scope="named")
+    assert _held_for("Bram Osier", **kw) is None
+    assert _held_for("Bram Osier", classes=[UNLISTED_COLLABORATORS], **kw) == "registry"
+
+
+@needs_correspond
+def test_the_operator_s_own_blind_copy_hides_nobody(env, acquaint):
+    ada, bram, me = (_mail(f"{n}@example.org") for n in ("ada", "bram", "octo"))
+    _own(env, "email:octo@example.org")
+    kw = dict(scope="named", ref="email:ada@example.org", external=True)
+    kw["readers"] = [ada, bram, me]
+    text, own = "Hi Ada Quill and Bram Osier", ["Octo <Octo@example.org>"]
+    assert _held_for(text, cc=[bram.handle], bcc=own, **kw) is None
+    assert _held_for(text, bcc=[bram.handle, *own], **kw) == "registry"
+
+
+@needs_correspond
+def test_an_entry_that_is_a_name_elsewhere_lets_no_name_through(env, acquaint):
+    """``slack:bramo`` is no id: it is nobody, not a reason to write "bramo" to Ada."""
+    _own(env, "slack:bramo", "telegram:@bramo")
+    assert _held_for("ask bramo", readers=[_gh("octo"), _gh("adaq")]) == "registry"
+
+
+@needs_correspond
+def test_a_name_in_the_title_is_whose_name_is_asked_about(env, acquaint):
+    """The operator's name passes wherever it stands."""
+    kw = dict(repo="heron/app", shared=True, unattended=True, log=False)
+    audience = {
+        "scope": "org",
+        "complete": True,
+        "readers_know_each_other": True,
+        "readers": [
+            {"channel": "github", "handle": "octo", "is_self": True},
+            {"channel": "github", "handle": "adaq", "is_self": False},
+        ],
+    }
+    for where in ({"title": "Octavia Twin"}, {"more": ["Octavia Twin"]}):
+        assert check("Fixed.", audience=audience, **where, **kw).decision == "pass"
+
+
+@needs_correspond
+def test_a_namesake_of_the_operator_is_not_excused(env, acquaint):
+    """Another record with the same handle is somebody else's."""
+    acquaint.mode("twin-handle")
+    readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for("Octavia Twin fixed it", readers=readers) is None
+    assert _held_for("Dov Larch fixed it", readers=readers) == "registry"
 
 
 @pytest.mark.parametrize("copy", [True, False])
@@ -2243,7 +2370,8 @@ def test_a_public_post_does_not_rest_on_a_record_nobody_could_read(env, acquaint
         cached = env.root / "cache" / "vocabulary.json"
         old = json.loads(cached.read_text())
         rows = [v for v in old["vocabulary"] if v["term"] != "Bram Osier"]
-        old = {"checked_at": time.time() - 2 * s.VOCAB_TTL, "vocabulary": rows}
+        assert old["whole"] is True
+        old = {**old, "checked_at": time.time() - 2 * s.VOCAB_TTL, "vocabulary": rows}
         cached.write_text(json.dumps(old))
     acquaint.mode("unreadable")
     got = check("Fixed.", unattended=True, **kw)
@@ -2739,14 +2867,19 @@ def test_the_versions_of_a_browser_come_last(env):
     assert named_slugs(["src/a.py clientco/2.0"])[0] == "clientco/2.0"
 
 
-@pytest.mark.parametrize("form", ["_see o{0}/p{0}_", "o{0}/__p__", "o{0}/p{0}==1", "o{0}/p{0}~"])
+@pytest.mark.parametrize(
+    "form", ["_see o{0}/p{0}_", "o{0}/__p__", "o{0}/p{0}==1", "o{0}/p{0}~"]
+)
 def test_the_new_forms_take_no_other_name_s_place(env, form):
     text = " ".join(form.format(i) for i in range(4))
     assert "clientco/merger" in named_slugs([f"{text} clientco/merger"])[:5]
 
 
 def test_a_name_that_ends_with_an_underscore_is_offered_too(env):
-    assert named_slugs(["see clientco/merger_"]) == ["clientco/merger", "clientco/merger_"]
+    assert named_slugs(["see clientco/merger_"]) == [
+        "clientco/merger",
+        "clientco/merger_",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -2775,7 +2908,12 @@ def test_a_private_companion_in_emphasis_is_held(env):
 
 def test_a_longer_name_is_not_the_private_one(env, github):
     env.set_visibility("clientco/merger", True)
-    for text in ("clientco/merger_x", "clientco/merger-x", "clientco/merger.git_x", "x-clientco/merger"):
+    for text in (
+        "clientco/merger_x",
+        "clientco/merger-x",
+        "clientco/merger.git_x",
+        "x-clientco/merger",
+    ):
         assert check(text, repo=PUBLIC, public=True, log=False).decision == "pass"
 
 
@@ -2891,7 +3029,9 @@ def test_a_former_name_of_the_target_holds_nothing(env, github):
 
 def test_what_is_asked_of_github_about_a_repository(env):
     script = env.bin / "gh"
-    script.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {env.root}/argv\necho "false o/r"\n')
+    script.write_text(
+        f'#!/bin/sh\nprintf "%s\\n" "$@" > {env.root}/argv\necho "false o/r"\n'
+    )
     script.chmod(0o755)
     assert s.gh_repo_view("o/r", budget=s.Budget(5)) is False
     argv = (env.root / "argv").read_text().splitlines()
@@ -2917,3 +3057,28 @@ def test_a_damaged_memory_of_answers_holds_nothing(env, github, damaged):
     assert check("o/r#1", log=False, **UNATTENDED).decision == "pass"
     assert github.asked() == ["o/r"]
     assert s._existence()["o/r"]["exists"] is False  # and is written anew
+
+
+@pytest.mark.parametrize("age", [60, 2 * 3600, 6 * 86400])
+def test_a_copy_that_does_not_say_it_is_whole_is_no_registry(env, acquaint, age):
+    """An earlier version kept partial answers: their names count, their silence does not."""
+    cached = env.root / "cache" / "vocabulary.json"
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    rows = [{"term": "Wren Tarn", "entity": "person:wren"}]
+    old = {"checked_at": time.time() - age, "vocabulary": rows}
+    cached.write_text(json.dumps(old))
+    acquaint.mode("unreadable")
+    kw = dict(repo=PUBLIC, unattended=True, log=False)
+    assert check("Fixed.", **kw).decision == "unavailable"
+    assert check("Wren Tarn asked", **kw).categories == ["registry"]
+    acquaint.mode("")
+    assert check("Fixed.", **kw).decision == "pass"  # a whole one takes its place
+    assert json.loads(cached.read_text())["whole"] is True
+
+
+def test_an_answer_that_does_not_say_what_it_could_not_read(env, acquaint):
+    """It is not taken for a whole one."""
+    acquaint.mode("no-gaps")
+    assert check("Fixed.", repo=PUBLIC, unattended=True, log=False).decision == (
+        "unavailable"
+    )

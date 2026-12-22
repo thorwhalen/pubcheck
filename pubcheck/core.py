@@ -77,7 +77,7 @@ from pubcheck.sources import (
     look_up_named,
     lookup_visibility,
     origin,
-    own_logins,
+    own_repositories,
     terms_for,
 )
 
@@ -432,7 +432,7 @@ def _judge(
             "repo": repo or "",
             "surface": surface,
             "terms": terms_for(vocab, repo),
-            "own_logins": own_logins(readers) if shared else (),
+            "own_repositories": own_repositories(readers, cache, repo) if shared else (),
             "private_slugs": [s for s, p in cache.items() if p],
             "public_slugs": [s for s, p in cache.items() if p is False],
             "named_private": named_private or (),

@@ -481,6 +481,17 @@ def own_logins(audience: Mapping | None) -> list[str]:
     ]
 
 
+def own_repositories(audience: Mapping | None, cache: Mapping, target: str | None):
+    """The repositories of the operator (:func:`own_logins`) that are known to exist: the
+    ``target``, those of the visibility ``cache``, and the public ones looked up lately."""
+    logins = {login.lower() for login in own_logins(audience)}
+    if not logins:
+        return []
+    known = {(target or "").lower(), *cache}
+    known |= {slug for slug, hit in _existence().items() if hit.get("private") is False}
+    return sorted(slug for slug in known if slug.partition("/")[0] in logins)
+
+
 def _bare(term: str) -> str:
     """A term as an address is compared: ``@Octo`` is ``octo``."""
     return term.lower().lstrip("@")
@@ -592,7 +603,8 @@ def vocabulary(*, budget: Budget):
     old = None
     try:
         old = json.loads(cache.read_text())
-        if 0 <= time.time() - old["checked_at"] < VOCAB_TTL and old["vocabulary"]:
+        young = 0 <= time.time() - old["checked_at"] < VOCAB_TTL
+        if young and old["vocabulary"] and old.get("whole") is True:
             return old["vocabulary"], True
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -603,10 +615,13 @@ def vocabulary(*, budget: Budget):
             rows = old["vocabulary"] if young else None
         except (KeyError, TypeError):
             rows = None
-        return [*(rows or ()), *(fresh or ())], bool(rows)
+        # A copy that does not say it is whole is one of an earlier version, which kept
+        # partial answers too: its names are looked for, and it is no registry.
+        return [*(rows or ()), *(fresh or ())], bool(rows) and old.get("whole") is True
     if not fresh:
         return [], False  # never cached: an empty answer is no registry
-    write_private(cache, json.dumps({"checked_at": time.time(), "vocabulary": fresh}))
+    copy = {"checked_at": time.time(), "whole": True, "vocabulary": fresh}
+    write_private(cache, json.dumps(copy))
     return fresh, True
 
 

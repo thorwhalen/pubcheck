@@ -159,9 +159,9 @@ def _is_public(audience: Any) -> bool:
 
 def _at(reader: Any, own: Iterable[str]) -> bool:
     """Whether the address of ``reader`` is one of ``own`` (``channel:address``, as the
-    ``own_identities`` setting lists the operator's). GitHub is compared by login and an email by its address, whatever the case of ASCII letters;
-    another channel by its own id for the account exactly, never by a handle, which
-    somebody else may have taken.
+    ``own_identities`` setting lists the operator's). GitHub is compared by login and an
+    email by its address, whatever the case of ASCII letters; another channel by its own
+    id for the account exactly, never by a handle, which somebody else may have taken.
 
     >>> R = lambda channel, id, handle: type("R", (), {
     ...     "channel": channel, "native_id": id, "handle": handle})()
@@ -398,13 +398,25 @@ def _recipients(target: str, draft: Any) -> set[str] | None:
     return {ascii_lower(unquote(place.partition("?")[0]))} | _copied(draft)
 
 
+def _may_be_a_list(address: str) -> bool:
+    """Whether correspond would say that ``address`` may be a mailing list: then others
+    may read it, whoever owns it. An answer it cannot give is a yes."""
+    from correspond.channels import mail
+
+    try:
+        lists = mail._csv(mail.value(mail.NAME, "lists"))
+        return bool(mail._list_reason(address, lists))
+    except Exception:  # noqa: BLE001 - fail closed
+        return True
+
+
 # correspond reuses a conversation's audience for a while, whatever the next draft's
 # copies are, so an audience may lack a reader of this draft, or have one it does not go to.
 
 
 def _unjudged(target: str, draft: Any, audience: Any, own: Iterable[str] = ()) -> bool:
     """Whether ``draft`` goes to an email address that is not among the audience's readers,
-    nor the operator's ``own``.
+    nor one of the operator's ``own`` that nobody else can be behind.
 
     >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
     >>> A = lambda *handles: type("A", (), {"readers": [R(h) for h in handles]})()
@@ -416,13 +428,16 @@ def _unjudged(target: str, draft: Any, audience: Any, own: Iterable[str] = ()) -
     True
     >>> _unjudged(ada, D(), A("bram@example.org")), _unjudged(ada, None, A())
     (True, False)
-    >>> _unjudged(ada, D(cc=["Me@example.org"]), A("ada@example.org"), ["email:me@example.org"])
-    False
     """
     known = {a for r in _readers(audience) for a in _addresses(r)}
-    known |= {ascii_lower(o.partition(":")[2]) for o in own if o.startswith("email:")}
     goes_to = _recipients(target, draft)
-    return bool((_copied(draft) if goes_to is None else goes_to) - known)
+    missing = (_copied(draft) if goes_to is None else goes_to) - known
+    return any(a not in _own_mail(own) or _may_be_a_list(a) for a in missing)
+
+
+def _own_mail(own: Iterable[str]) -> set[str]:
+    """The email addresses among ``own``."""
+    return {ascii_lower(o.partition(":")[2]) for o in own if o.startswith("email:")}
 
 
 def disclosure_audience(
@@ -446,7 +461,8 @@ def disclosure_audience(
       (``channel:address``, the setting) are marked ``is_self``, listed or
       not: nothing is held back from them, and their own name is on the post anyway.
     - ``readers_know_each_other`` lets the readers' own names through. It is false when one
-      is hidden from the others (a Bcc address, an invitation not accepted yet), or when
+      is hidden from the others (a Bcc address but the operator's, an invitation not
+      accepted yet), or when
       the scope became ``public``: a reader nobody could list may not know them either.
 
     >>> R = lambda **kw: type("R", (), {"channel": "github", "native_id": "1", **kw})()
@@ -476,9 +492,8 @@ def disclosure_audience(
     unlisted = (scope == NAMED or on_github) and not _readers_listed(audience)
     if unlisted or _unjudged(target, draft, audience, own):
         scope = PUBLIC
-    hidden = (
-        scope == PUBLIC or bool(getattr(draft, "bcc", ()) or ()) or _has_pending(audience)
-    )
+    blind = {ascii_lower(parseaddr(str(a))[1]) for a in getattr(draft, "bcc", ()) or ()}
+    hidden = scope == PUBLIC or bool(blind - _own_mail(own)) or _has_pending(audience)
 
     def record(reader) -> dict:
         return {
@@ -492,7 +507,11 @@ def disclosure_audience(
     for identity in own:
         if not any(_at(r, [identity]) for r in readers):
             channel, _, address = identity.partition(":")
-            listed.append({"channel": channel, "handle": address, "is_self": True})
+            who = {"handle": address}
+            if channel not in ("github", "email"):
+                # an id: as a handle it would let that name through in a text
+                who = {"handle": None, "native_id": address}
+            listed.append({"channel": channel, **who, "is_self": True})
     return {
         "ref": target,
         "scope": scope,

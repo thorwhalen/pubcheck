@@ -86,7 +86,7 @@ DFLT_SETTINGS = {
     "house_owners": (),
     # the operator's own addresses, as "channel:address" (config only): a reader at one of
     # them is the operator. On GitHub the login, in an email the address, elsewhere the
-    # channel's own id for the account ("slack:U0123ABCD"), never a name anyone can take.
+    # channel's own id for the account ("signal:<uuid>"), never a name anyone can take.
     "own_identities": (),
 }
 #: The settings that must be lists of strings; anything else makes the config "invalid".
