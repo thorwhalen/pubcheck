@@ -198,7 +198,7 @@ override’s reason as its author wrote it.</p>
 <td><p>The settings that must be lists of strings; anything else makes the config &quot;invalid&quot;.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.GITHUB_LOGIN" title="pubcheck.base.GITHUB_LOGIN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GITHUB_LOGIN</span></code></a></p></td>
-<td><p>what a <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> entry and a house target's owner must be before they are compared.</p></td>
+<td><p>what a <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> or <code class="docutils literal notranslate"><span class="pre">own_organisations</span></code> entry and a house target's owner must be before they are compared.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.OWN_GITHUB_LOGIN" title="pubcheck.base.OWN_GITHUB_LOGIN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OWN_GITHUB_LOGIN</span></code></a></p></td>
 <td><p>The operator's own login may also be an enterprise's (<code class="docutils literal notranslate"><span class="pre">octo_acme</span></code>) or an app's (<code class="docutils literal notranslate"><span class="pre">octo-app[bot]</span></code>).</p></td>
@@ -305,7 +305,7 @@ which runs on until its own end.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.base.DFLT_SETTINGS">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">DFLT_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'budget_seconds':</span> <span class="pre">12.0,</span> <span class="pre">'credential_scanner':</span> <span class="pre">None,</span> <span class="pre">'hold_label':</span> <span class="pre">'escalate',</span> <span class="pre">'hold_repo':</span> <span class="pre">None,</span> <span class="pre">'house_owners':</span> <span class="pre">(),</span> <span class="pre">'own_identities':</span> <span class="pre">(),</span> <span class="pre">'private_issues':</span> <span class="pre">None,</span> <span class="pre">'private_owner':</span> <span class="pre">None,</span> <span class="pre">'private_patterns':</span> <span class="pre">(),</span> <span class="pre">'review_targets':</span> <span class="pre">()}</span></span><a class="headerlink" href="#pubcheck.base.DFLT_SETTINGS" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">DFLT_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'budget_seconds':</span> <span class="pre">12.0,</span> <span class="pre">'credential_scanner':</span> <span class="pre">None,</span> <span class="pre">'hold_label':</span> <span class="pre">'escalate',</span> <span class="pre">'hold_repo':</span> <span class="pre">None,</span> <span class="pre">'house_owners':</span> <span class="pre">(),</span> <span class="pre">'own_identities':</span> <span class="pre">(),</span> <span class="pre">'own_organisations':</span> <span class="pre">(),</span> <span class="pre">'private_issues':</span> <span class="pre">None,</span> <span class="pre">'private_owner':</span> <span class="pre">None,</span> <span class="pre">'private_patterns':</span> <span class="pre">(),</span> <span class="pre">'review_targets':</span> <span class="pre">()}</span></span><a class="headerlink" href="#pubcheck.base.DFLT_SETTINGS" title="Link to this definition">#</a></dt>
 <dd><p>The settings and their defaults. Everything that names the operator’s own repos or
 folders is unset by default and lives in their config file, never in this code:</p>
 <ul class="simple">
@@ -333,8 +333,8 @@ caller that kills it at its deadline gets an answer instead.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.base.GITHUB_LOGIN">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">GITHUB_LOGIN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?',</span> <span class="pre">re.ASCII)</span></span><a class="headerlink" href="#pubcheck.base.GITHUB_LOGIN" title="Link to this definition">#</a></dt>
-<dd><p>what a <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> entry
-and a house target’s owner must be before they are compared.</p>
+<dd><p>what a <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> or
+<code class="docutils literal notranslate"><span class="pre">own_organisations</span></code> entry and a house target’s owner must be before they are compared.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A GitHub login (ASCII letters, digits, inner hyphens)</p>
@@ -385,7 +385,7 @@ and a house target’s owner must be before they are compared.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.base.STRING_LIST_SETTINGS">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">STRING_LIST_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('review_targets',</span> <span class="pre">'house_owners',</span> <span class="pre">'own_identities')</span></span><a class="headerlink" href="#pubcheck.base.STRING_LIST_SETTINGS" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">STRING_LIST_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('review_targets',</span> <span class="pre">'house_owners',</span> <span class="pre">'own_identities',</span> <span class="pre">'own_organisations')</span></span><a class="headerlink" href="#pubcheck.base.STRING_LIST_SETTINGS" title="Link to this definition">#</a></dt>
 <dd><p>The settings that must be lists of strings; anything else makes the config “invalid”.</p>
 </dd></dl>
 
@@ -456,11 +456,12 @@ and a house target’s owner must be before they are compared.</p>
 <code class="docutils literal notranslate"><span class="pre">&quot;unreadable&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;invalid&quot;</span></code>): a setting that fails closed must not read a broken
 file as an empty one. <code class="docutils literal notranslate"><span class="pre">&quot;absent&quot;</span></code> (no file anywhere, a user who never configured
 pubcheck) is told apart from the others so a caller can choose.</p>
-<p><code class="docutils literal notranslate"><span class="pre">review_targets</span></code>, <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> and <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> must be lists of strings:
-any other value (a string, which would split into letters) makes <code class="docutils literal notranslate"><span class="pre">config_status</span></code>
+<p>The settings of <a class="reference internal" href="#pubcheck.base.STRING_LIST_SETTINGS" title="pubcheck.base.STRING_LIST_SETTINGS"><code class="xref py py-data docutils literal notranslate"><span class="pre">STRING_LIST_SETTINGS</span></code></a> must be lists of strings: any other
+value (a string, which would split into letters) makes <code class="docutils literal notranslate"><span class="pre">config_status</span></code>
 <code class="docutils literal notranslate"><span class="pre">&quot;invalid&quot;</span></code> and the setting empty, so a caller that fails closed holds everything.
-The entries of the last two are stripped, and must then be GitHub logins
-(<a class="reference internal" href="#pubcheck.base.GITHUB_LOGIN" title="pubcheck.base.GITHUB_LOGIN"><code class="xref py py-data docutils literal notranslate"><span class="pre">GITHUB_LOGIN</span></code></a>) and addresses with their channel (<a class="reference internal" href="#pubcheck.base.is_own_identity" title="pubcheck.base.is_own_identity"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_own_identity()</span></code></a>).</p>
+All but <code class="docutils literal notranslate"><span class="pre">review_targets</span></code> are stripped; the entries of <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> and
+<code class="docutils literal notranslate"><span class="pre">own_organisations</span></code> must then be GitHub logins (<a class="reference internal" href="#pubcheck.base.GITHUB_LOGIN" title="pubcheck.base.GITHUB_LOGIN"><code class="xref py py-data docutils literal notranslate"><span class="pre">GITHUB_LOGIN</span></code></a>), those of
+<code class="docutils literal notranslate"><span class="pre">own_identities</span></code> addresses with their channel (<a class="reference internal" href="#pubcheck.base.is_own_identity" title="pubcheck.base.is_own_identity"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_own_identity()</span></code></a>).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">settings</span><span class="p">({</span><span class="s2">"house_owners"</span><span class="p">:</span> <span class="p">[</span><span class="s2">" octo "</span><span class="p">]})[</span><span class="s2">"house_owners"</span><span class="p">]</span>
 </span><span data-line="2"><span class="go">('octo',)</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">settings</span><span class="p">({</span><span class="s2">"house_owners"</span><span class="p">:</span> <span class="s2">"octo"</span><span class="p">})[</span><span class="s2">"config_status"</span><span class="p">]</span>
@@ -542,7 +543,7 @@ The entries of the last two are stripped, and must then be GitHub logins
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=96ec9c95"></script>
+      <script src="../_static/documentation_options.js?v=3294188c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

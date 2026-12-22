@@ -33,5 +33,6 @@ pubcheck.sources
       repo_readership
       terms_for
       vocabulary
+      without_own_organisations
       write_visibility
    

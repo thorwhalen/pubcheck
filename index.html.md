@@ -43,6 +43,7 @@ A private repository with outside collaborators, an organisation’s repository,
 - With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.
 - The answer about an audience is asked fresh for each write. When acquaint cannot give it, or says that it could not read one of its records (it says so of a person’s main file, not yet of the others), an unattended check is `unavailable` and the write is held. A public target is treated the same, except that a copy of the answer up to seven days old serves first.
 - You are never a reader to hide a name from. correspond marks you on some channels; list your own addresses under `own_identities` for the others (your address in Cc, or your login when `private_owner` is an organisation). An email to your own addresses only is not checked, not even for credentials, like any other conversation with yourself. An address that may be a mailing list (`team`, `info` or `list` in its name, say) is always checked, yours or not.
+- An organisation of your own can be named in a shared post once you list its GitHub login under `own_organisations` and record that login in its acquaint record. All the names in that record then pass, aliases and code names included, but not its email addresses and numbers. They pass only when acquaint knows everybody who reads the post: an email or a direct message whose readers all have a record, or a GitHub repository whose collaborators all do. They are still held in a group or a channel (nobody lists its members), in a public post, when the record is labelled red or has a seal (`sealed_from`, whoever it names), when any record cannot be read, and when the text has a path or an address under one of its names (`octo-labs/site`), but for the repository the post goes to. A repository named without its owner (“the site repository”) cannot be told from any other word: record its name in acquaint if it must not be said.
 
 To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.
 
@@ -76,20 +77,21 @@ With `hold_repo` set, a held post is filed as an issue in that private repo with
 
 `~/.config/pubcheck/config.toml` (`$PUBCHECK_CONFIG` names another file), then environment variables, then keyword arguments:
 
-| key                  | env                           | default                                                                                                            |
-|----------------------|-------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| `hold_repo`          | `PUBCHECK_HOLD_REPO`          | unset (no desk item)                                                                                               |
-| `hold_label`         | `PUBCHECK_HOLD_LABEL`         | `escalate`                                                                                                         |
-| `budget_seconds`     | `PUBCHECK_BUDGET_SECONDS`     | `12`                                                                                                               |
-| `private_owner`      | `PUBCHECK_PRIVATE_OWNER`      | unset: the account whose `<owner>/_<name>` repos are private companions                                            |
-| `private_issues`     | `PUBCHECK_PRIVATE_ISSUES`     | unset: where context with no companion goes                                                                        |
-| `private_patterns`   | (config only)                 | none: regexes for private references, such as working folders                                                      |
-| `credential_scanner` | `PUBCHECK_CREDENTIAL_SCANNER` | unset: a gitleaks-compatible scanner to run beside the built-in patterns, e.g. `betterleaks`                       |
-| `review_targets`     | (config only)                 | none: correspond conversations whose every write is held for the owner, e.g. `["github:Some-Client/*"]`            |
-| `house_owners`       | (config only)                 | none: GitHub organisations that are your own, e.g. `["octo"]`; see below                                           |
-| `own_identities`     | (config only)                 | none: your own addresses, e.g. `["github:octo", "email:octo@example.org", "discord:80351110224678912"]`; see below |
+| key                  | env                           | default                                                                                                                             |
+|----------------------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| `hold_repo`          | `PUBCHECK_HOLD_REPO`          | unset (no desk item)                                                                                                                |
+| `hold_label`         | `PUBCHECK_HOLD_LABEL`         | `escalate`                                                                                                                          |
+| `budget_seconds`     | `PUBCHECK_BUDGET_SECONDS`     | `12`                                                                                                                                |
+| `private_owner`      | `PUBCHECK_PRIVATE_OWNER`      | unset: the account whose `<owner>/_<name>` repos are private companions                                                             |
+| `private_issues`     | `PUBCHECK_PRIVATE_ISSUES`     | unset: where context with no companion goes                                                                                         |
+| `private_patterns`   | (config only)                 | none: regexes for private references, such as working folders                                                                       |
+| `credential_scanner` | `PUBCHECK_CREDENTIAL_SCANNER` | unset: a gitleaks-compatible scanner to run beside the built-in patterns, e.g. `betterleaks`                                        |
+| `review_targets`     | (config only)                 | none: correspond conversations whose every write is held for the owner, e.g. `["github:Some-Client/*"]`                             |
+| `house_owners`       | (config only)                 | none: GitHub organisations that are your own, e.g. `["octo"]`; see below                                                            |
+| `own_identities`     | (config only)                 | none: your own addresses, e.g. `["github:octo", "email:octo@example.org", "discord:80351110224678912"]`; see below                  |
+| `own_organisations`  | (config only)                 | none: GitHub logins of your own organisations, whose names you may write to people acquaint knows (see above), e.g. `["octo-labs"]` |
 
-`review_targets`, `house_owners` and `own_identities` must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.
+`review_targets`, `house_owners`, `own_identities` and `own_organisations` must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.
 
 `own_identities` says which readers are you, as `channel:address`: on GitHub your login, in an email the address, on another channel the id it gives your account, not a display name or a handle, where correspond lists the readers (it does for a direct chat, not for a Slack channel). An entry with no channel, or with a pattern, makes the config invalid. List only an address that nobody else reads: names are not held back from it.
 

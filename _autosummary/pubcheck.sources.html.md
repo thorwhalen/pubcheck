@@ -59,6 +59,7 @@ For a shared target the same question is asked about its own readers
 | [`repo_readership`](#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause])    | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`.                                                                                               |
 | [`terms_for`](#pubcheck.sources.terms_for)(vocab, repo)                               | The terms to scan for when posting to `repo`.                                                                                                                                                                  |
 | [`vocabulary`](#pubcheck.sources.vocabulary)(\*, budget)                               | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.                                                                                                             |
+| [`without_own_organisations`](#pubcheck.sources.without_own_organisations)(rows, audience, \*, ...)   | `rows` (of [`audience_vocabulary()`](#pubcheck.sources.audience_vocabulary)) without the names of the operator's own organisations: those whose GitHub `logins` they declared (`own_organisations`).     |
 | [`write_visibility`](#pubcheck.sources.write_visibility)(slug, is_private[, remote])         | Record a verdict in the shared cache's format.                                                                                                                                                                 |
 
 ### pubcheck.sources.MAX_READERSHIP_PAUSE *= 0.5*
@@ -217,6 +218,29 @@ is False when there is nothing usable: no answer, no copy young enough, or an em
 vocabulary (records not synced to this machine check no name at all). It is False too
 when a record could not be read and no copy serves; the names acquaint did give are
 still returned.
+
+### pubcheck.sources.without_own_organisations(rows, audience, `*`, logins, texts, budget)
+
+`rows` (of [`audience_vocabulary()`](#pubcheck.sources.audience_vocabulary)) without the names of the operator’s own
+organisations: those whose GitHub `logins` they declared (`own_organisations`).
+
+This lets names out, so all of it must be said, and nothing assumed:
+
+- everybody who reads the post is listed, and acquaint has a record of each: an email
+  or a direct message, or a GitHub repository whose readers correspond could list.
+  Never a group or a channel, whose members nobody lists;
+- acquaint read all its records, and says that the login is that one record’s, that
+  the record is not labelled red, and that nothing is sealed in it;
+- `texts` name no repository of that organisation, under any of its names, but the
+  one the post goes to: its name could be private.
+
+Only names go: an email address or a number in the record is still withheld.
+
+acquaint is asked only when `texts` have a name of a declared organisation, and last:
+without an answer in what is left of `budget`, the names stay.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### pubcheck.sources.write_visibility(slug, is_private, remote=None)
 

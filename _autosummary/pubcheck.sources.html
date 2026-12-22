@@ -117,6 +117,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.sources.repo_readership"><code class="docutils literal notranslate"><span class="pre">repo_readership()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.terms_for"><code class="docutils literal notranslate"><span class="pre">terms_for()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.vocabulary"><code class="docutils literal notranslate"><span class="pre">vocabulary()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.sources.without_own_organisations"><code class="docutils literal notranslate"><span class="pre">without_own_organisations()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.write_visibility"><code class="docutils literal notranslate"><span class="pre">write_visibility()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -255,7 +256,10 @@ to use instead, whatever the audience (tests).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.vocabulary" title="pubcheck.sources.vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vocabulary</span></code></a>(*, budget)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(rows,</span> <span class="pre">available)</span></code>: acquaint's public-audience vocabulary <code class="docutils literal notranslate"><span class="pre">[{term,</span> <span class="pre">entity}]</span></code>, cached <code class="docutils literal notranslate"><span class="pre">VOCAB_TTL</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.write_visibility" title="pubcheck.sources.write_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_visibility</span></code></a>(slug, is_private[, remote])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.without_own_organisations" title="pubcheck.sources.without_own_organisations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">without_own_organisations</span></code></a>(rows, audience, *, ...)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rows</span></code> (of <a class="reference internal" href="#pubcheck.sources.audience_vocabulary" title="pubcheck.sources.audience_vocabulary"><code class="xref py py-func docutils literal notranslate"><span class="pre">audience_vocabulary()</span></code></a>) without the names of the operator's own organisations: those whose GitHub <code class="docutils literal notranslate"><span class="pre">logins</span></code> they declared (<code class="docutils literal notranslate"><span class="pre">own_organisations</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.write_visibility" title="pubcheck.sources.write_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_visibility</span></code></a>(slug, is_private[, remote])</p></td>
 <td><p>Record a verdict in the shared cache's format.</p></td>
 </tr>
 </tbody>
@@ -475,6 +479,31 @@ still returned.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.sources.without_own_organisations">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">without_own_organisations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">logins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">texts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#without_own_organisations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.without_own_organisations" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">rows</span></code> (of <a class="reference internal" href="#pubcheck.sources.audience_vocabulary" title="pubcheck.sources.audience_vocabulary"><code class="xref py py-func docutils literal notranslate"><span class="pre">audience_vocabulary()</span></code></a>) without the names of the operator’s own
+organisations: those whose GitHub <code class="docutils literal notranslate"><span class="pre">logins</span></code> they declared (<code class="docutils literal notranslate"><span class="pre">own_organisations</span></code>).</p>
+<p>This lets names out, so all of it must be said, and nothing assumed:</p>
+<ul class="simple">
+<li><p>everybody who reads the post is listed, and acquaint has a record of each: an email
+or a direct message, or a GitHub repository whose readers correspond could list.
+Never a group or a channel, whose members nobody lists;</p></li>
+<li><p>acquaint read all its records, and says that the login is that one record’s, that
+the record is not labelled red, and that nothing is sealed in it;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">texts</span></code> name no repository of that organisation, under any of its names, but the
+one the post goes to: its name could be private.</p></li>
+</ul>
+<p>Only names go: an email address or a number in the record is still withheld.</p>
+<p>acquaint is asked only when <code class="docutils literal notranslate"><span class="pre">texts</span></code> have a name of a declared organisation, and last:
+without an answer in what is left of <code class="docutils literal notranslate"><span class="pre">budget</span></code>, the names stay.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.sources.write_visibility">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">write_visibility</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">slug</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_private</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#write_visibility"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.write_visibility" title="Link to this definition">#</a></dt>
 <dd><p>Record a verdict in the shared cache’s format.</p>
@@ -522,7 +551,7 @@ still returned.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=96ec9c95"></script>
+      <script src="../_static/documentation_options.js?v=3294188c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

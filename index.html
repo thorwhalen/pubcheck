@@ -177,6 +177,7 @@ data-aria-dark="Switch to auto color mode">
 <li><p>With no <code class="docutils literal notranslate"><span class="pre">audience</span></code>, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.</p></li>
 <li><p>The answer about an audience is asked fresh for each write. When acquaint cannot give it, or says that it could not read one of its records (it says so of a person’s main file, not yet of the others), an unattended check is <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> and the write is held. A public target is treated the same, except that a copy of the answer up to seven days old serves first.</p></li>
 <li><p>You are never a reader to hide a name from. correspond marks you on some channels; list your own addresses under <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> for the others (your address in Cc, or your login when <code class="docutils literal notranslate"><span class="pre">private_owner</span></code> is an organisation). An email to your own addresses only is not checked, not even for credentials, like any other conversation with yourself. An address that may be a mailing list (<code class="docutils literal notranslate"><span class="pre">team</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code> or <code class="docutils literal notranslate"><span class="pre">list</span></code> in its name, say) is always checked, yours or not.</p></li>
+<li><p>An organisation of your own can be named in a shared post once you list its GitHub login under <code class="docutils literal notranslate"><span class="pre">own_organisations</span></code> and record that login in its acquaint record. All the names in that record then pass, aliases and code names included, but not its email addresses and numbers. They pass only when acquaint knows everybody who reads the post: an email or a direct message whose readers all have a record, or a GitHub repository whose collaborators all do. They are still held in a group or a channel (nobody lists its members), in a public post, when the record is labelled red or has a seal (<code class="docutils literal notranslate"><span class="pre">sealed_from</span></code>, whoever it names), when any record cannot be read, and when the text has a path or an address under one of its names (<code class="docutils literal notranslate"><span class="pre">octo-labs/site</span></code>), but for the repository the post goes to. A repository named without its owner (“the site repository”) cannot be told from any other word: record its name in acquaint if it must not be said.</p></li>
 </ul>
 <p>To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.</p>
 </section>
@@ -254,10 +255,14 @@ data-aria-dark="Switch to auto color mode">
 <td><p>(config only)</p></td>
 <td><p>none: your own addresses, e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;github:octo&quot;,</span> <span class="pre">&quot;email:octo&#64;example.org&quot;,</span> <span class="pre">&quot;discord:80351110224678912&quot;]</span></code>; see below</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">own_organisations</span></code></p></td>
+<td><p>(config only)</p></td>
+<td><p>none: GitHub logins of your own organisations, whose names you may write to people acquaint knows (see above), e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;octo-labs&quot;]</span></code></p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">review_targets</span></code>, <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> and <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.</p>
+<p><code class="docutils literal notranslate"><span class="pre">review_targets</span></code>, <code class="docutils literal notranslate"><span class="pre">house_owners</span></code>, <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> and <code class="docutils literal notranslate"><span class="pre">own_organisations</span></code> must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.</p>
 <p><code class="docutils literal notranslate"><span class="pre">own_identities</span></code> says which readers are you, as <code class="docutils literal notranslate"><span class="pre">channel:address</span></code>: on GitHub your login, in an email the address, on another channel the id it gives your account, not a display name or a handle, where correspond lists the readers (it does for a direct chat, not for a Slack channel). An entry with no channel, or with a pattern, makes the config invalid. List only an address that nobody else reads: names are not held back from it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">house_owners</span></code> turns on a fourth audience for correspond writes, besides public, shared and you alone. A private repository owned by one of these organisations, with no outside collaborator and no pending invitation to the repository, is read only by the organisation’s members, who may see references to your own private work. In a house post <code class="docutils literal notranslate"><span class="pre">private_patterns</span></code> and this machine’s paths are not applied, and a private repository of a house owner (or its companion, when <code class="docutils literal notranslate"><span class="pre">private_owner</span></code> is one) is not flagged; a private repository that is not a house owner’s is still held, as are credentials and &#64;mentions. What no house member may see belongs under <code class="docutils literal notranslate"><span class="pre">review_targets</span></code>.</p>
 <p>List an organisation only if every member of it, present and future, and every app installed on its repositories may read references to your other private work. Invitations to the organisation itself are not checked (a repository’s are), and a user account listed here never makes a house target. Entries are GitHub logins, compared ASCII case-insensitively; anything else (a pattern, a blank) makes the config invalid.</p>
@@ -277,7 +282,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 13:22 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/f745602ac2d369b2f1c208f3edc847baf1c96d9b">f745602</a> (main) · pubcheck 0.0.22 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 15:03 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/8efe0f23543d7ce8f39c4144d55c4e67f41876fa">8efe0f2</a> (main) · pubcheck 0.0.23 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -312,7 +317,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=96ec9c95"></script>
+      <script src="_static/documentation_options.js?v=3294188c"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

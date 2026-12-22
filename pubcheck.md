@@ -1,4 +1,4 @@
-> built 2026-12-22 13:22 UTC from f745602 (main) · pubcheck 0.0.22. Details: build_info.json
+> built 2026-12-22 15:03 UTC from 8efe0f2 (main) · pubcheck 0.0.23. Details: build_info.json
 
 # index.html.md
 
@@ -47,6 +47,7 @@ A private repository with outside collaborators, an organisation’s repository,
 - With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.
 - The answer about an audience is asked fresh for each write. When acquaint cannot give it, or says that it could not read one of its records (it says so of a person’s main file, not yet of the others), an unattended check is `unavailable` and the write is held. A public target is treated the same, except that a copy of the answer up to seven days old serves first.
 - You are never a reader to hide a name from. correspond marks you on some channels; list your own addresses under `own_identities` for the others (your address in Cc, or your login when `private_owner` is an organisation). An email to your own addresses only is not checked, not even for credentials, like any other conversation with yourself. An address that may be a mailing list (`team`, `info` or `list` in its name, say) is always checked, yours or not.
+- An organisation of your own can be named in a shared post once you list its GitHub login under `own_organisations` and record that login in its acquaint record. All the names in that record then pass, aliases and code names included, but not its email addresses and numbers. They pass only when acquaint knows everybody who reads the post: an email or a direct message whose readers all have a record, or a GitHub repository whose collaborators all do. They are still held in a group or a channel (nobody lists its members), in a public post, when the record is labelled red or has a seal (`sealed_from`, whoever it names), when any record cannot be read, and when the text has a path or an address under one of its names (`octo-labs/site`), but for the repository the post goes to. A repository named without its owner (“the site repository”) cannot be told from any other word: record its name in acquaint if it must not be said.
 
 To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.
 
@@ -80,20 +81,21 @@ With `hold_repo` set, a held post is filed as an issue in that private repo with
 
 `~/.config/pubcheck/config.toml` (`$PUBCHECK_CONFIG` names another file), then environment variables, then keyword arguments:
 
-| key                  | env                           | default                                                                                                            |
-|----------------------|-------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| `hold_repo`          | `PUBCHECK_HOLD_REPO`          | unset (no desk item)                                                                                               |
-| `hold_label`         | `PUBCHECK_HOLD_LABEL`         | `escalate`                                                                                                         |
-| `budget_seconds`     | `PUBCHECK_BUDGET_SECONDS`     | `12`                                                                                                               |
-| `private_owner`      | `PUBCHECK_PRIVATE_OWNER`      | unset: the account whose `<owner>/_<name>` repos are private companions                                            |
-| `private_issues`     | `PUBCHECK_PRIVATE_ISSUES`     | unset: where context with no companion goes                                                                        |
-| `private_patterns`   | (config only)                 | none: regexes for private references, such as working folders                                                      |
-| `credential_scanner` | `PUBCHECK_CREDENTIAL_SCANNER` | unset: a gitleaks-compatible scanner to run beside the built-in patterns, e.g. `betterleaks`                       |
-| `review_targets`     | (config only)                 | none: correspond conversations whose every write is held for the owner, e.g. `["github:Some-Client/*"]`            |
-| `house_owners`       | (config only)                 | none: GitHub organisations that are your own, e.g. `["octo"]`; see below                                           |
-| `own_identities`     | (config only)                 | none: your own addresses, e.g. `["github:octo", "email:octo@example.org", "discord:80351110224678912"]`; see below |
+| key                  | env                           | default                                                                                                                             |
+|----------------------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| `hold_repo`          | `PUBCHECK_HOLD_REPO`          | unset (no desk item)                                                                                                                |
+| `hold_label`         | `PUBCHECK_HOLD_LABEL`         | `escalate`                                                                                                                          |
+| `budget_seconds`     | `PUBCHECK_BUDGET_SECONDS`     | `12`                                                                                                                                |
+| `private_owner`      | `PUBCHECK_PRIVATE_OWNER`      | unset: the account whose `<owner>/_<name>` repos are private companions                                                             |
+| `private_issues`     | `PUBCHECK_PRIVATE_ISSUES`     | unset: where context with no companion goes                                                                                         |
+| `private_patterns`   | (config only)                 | none: regexes for private references, such as working folders                                                                       |
+| `credential_scanner` | `PUBCHECK_CREDENTIAL_SCANNER` | unset: a gitleaks-compatible scanner to run beside the built-in patterns, e.g. `betterleaks`                                        |
+| `review_targets`     | (config only)                 | none: correspond conversations whose every write is held for the owner, e.g. `["github:Some-Client/*"]`                             |
+| `house_owners`       | (config only)                 | none: GitHub organisations that are your own, e.g. `["octo"]`; see below                                                            |
+| `own_identities`     | (config only)                 | none: your own addresses, e.g. `["github:octo", "email:octo@example.org", "discord:80351110224678912"]`; see below                  |
+| `own_organisations`  | (config only)                 | none: GitHub logins of your own organisations, whose names you may write to people acquaint knows (see above), e.g. `["octo-labs"]` |
 
-`review_targets`, `house_owners` and `own_identities` must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.
+`review_targets`, `house_owners`, `own_identities` and `own_organisations` must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.
 
 `own_identities` says which readers are you, as `channel:address`: on GitHub your login, in an email the address, on another channel the id it gives your account, not a display name or a handle, where correspond lists the readers (it does for a direct chat, not for a Slack channel). An entry with no channel, or with a pattern, makes the config invalid. List only an address that nobody else reads: names are not held back from it.
 
@@ -305,7 +307,7 @@ True
 | [`REAP_SECONDS`](_autosummary/pubcheck.base.html.md#pubcheck.base.REAP_SECONDS)         | Seconds to reap a killed lookup (its pipes may be held by a process outside its group).                                                              |
 | [`DFLT_SETTINGS`](_autosummary/pubcheck.base.html.md#pubcheck.base.DFLT_SETTINGS)        | The settings and their defaults.                                                                                                                     |
 | [`STRING_LIST_SETTINGS`](_autosummary/pubcheck.base.html.md#pubcheck.base.STRING_LIST_SETTINGS) | The settings that must be lists of strings; anything else makes the config "invalid".                                                                |
-| [`GITHUB_LOGIN`](_autosummary/pubcheck.base.html.md#pubcheck.base.GITHUB_LOGIN)         | what a `house_owners` entry and a house target's owner must be before they are compared.                                                             |
+| [`GITHUB_LOGIN`](_autosummary/pubcheck.base.html.md#pubcheck.base.GITHUB_LOGIN)         | what a `house_owners` or `own_organisations` entry and a house target's owner must be before they are compared.                                      |
 | [`OWN_GITHUB_LOGIN`](_autosummary/pubcheck.base.html.md#pubcheck.base.OWN_GITHUB_LOGIN)     | The operator's own login may also be an enterprise's (`octo_acme`) or an app's (`octo-app[bot]`).                                                    |
 | [`OWN_IDENTITY`](_autosummary/pubcheck.base.html.md#pubcheck.base.OWN_IDENTITY)         | a channel, a colon, one address (no blank, no pattern).                                                                                              |
 | [`SETTINGS_ENV`](_autosummary/pubcheck.base.html.md#pubcheck.base.SETTINGS_ENV)         | config only).                                                                                                                                        |
@@ -364,7 +366,7 @@ which runs on until its own end.
 
 Whether a lookup ran out of time or was skipped for lack of it.
 
-### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'house_owners': (), 'own_identities': (), 'private_issues': None, 'private_owner': None, 'private_patterns': (), 'review_targets': ()}*
+### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'house_owners': (), 'own_identities': (), 'own_organisations': (), 'private_issues': None, 'private_owner': None, 'private_patterns': (), 'review_targets': ()}*
 
 The settings and their defaults. Everything that names the operator’s own repos or
 folders is unset by default and lives in their config file, never in this code:
@@ -388,8 +390,8 @@ caller that kills it at its deadline gets an answer instead.
 
 ### pubcheck.base.GITHUB_LOGIN *= re.compile('[A-Za-z0-9](?:[A-Za-z0-9-]\*[A-Za-z0-9])?', re.ASCII)*
 
-what a `house_owners` entry
-and a house target’s owner must be before they are compared.
+what a `house_owners` or
+`own_organisations` entry and a house target’s owner must be before they are compared.
 
 * **Type:**
   A GitHub login (ASCII letters, digits, inner hyphens)
@@ -421,7 +423,7 @@ config only).
 
 A check slower than this (seconds) logs what its lookups cost, to find the slow one.
 
-### pubcheck.base.STRING_LIST_SETTINGS *= ('review_targets', 'house_owners', 'own_identities')*
+### pubcheck.base.STRING_LIST_SETTINGS *= ('review_targets', 'house_owners', 'own_identities', 'own_organisations')*
 
 The settings that must be lists of strings; anything else makes the config “invalid”.
 
@@ -480,11 +482,12 @@ Append one event to the private log; never raises.
 file as an empty one. `"absent"` (no file anywhere, a user who never configured
 pubcheck) is told apart from the others so a caller can choose.
 
-`review_targets`, `house_owners` and `own_identities` must be lists of strings:
-any other value (a string, which would split into letters) makes `config_status`
+The settings of [`STRING_LIST_SETTINGS`](_autosummary/pubcheck.base.html.md#pubcheck.base.STRING_LIST_SETTINGS) must be lists of strings: any other
+value (a string, which would split into letters) makes `config_status`
 `"invalid"` and the setting empty, so a caller that fails closed holds everything.
-The entries of the last two are stripped, and must then be GitHub logins
-([`GITHUB_LOGIN`](_autosummary/pubcheck.base.html.md#pubcheck.base.GITHUB_LOGIN)) and addresses with their channel ([`is_own_identity()`](_autosummary/pubcheck.base.html.md#pubcheck.base.is_own_identity)).
+All but `review_targets` are stripped; the entries of `house_owners` and
+`own_organisations` must then be GitHub logins ([`GITHUB_LOGIN`](_autosummary/pubcheck.base.html.md#pubcheck.base.GITHUB_LOGIN)), those of
+`own_identities` addresses with their channel ([`is_own_identity()`](_autosummary/pubcheck.base.html.md#pubcheck.base.is_own_identity)).
 
 ```pycon
 >>> settings({"house_owners": [" octo "]})["house_owners"]
@@ -1960,6 +1963,7 @@ For a shared target the same question is asked about its own readers
 | [`repo_readership`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause])    | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`.                                                                                               |
 | [`terms_for`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.terms_for)(vocab, repo)                               | The terms to scan for when posting to `repo`.                                                                                                                                                                  |
 | [`vocabulary`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.vocabulary)(\*, budget)                               | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.                                                                                                             |
+| [`without_own_organisations`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.without_own_organisations)(rows, audience, \*, ...)   | `rows` (of [`audience_vocabulary()`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.audience_vocabulary)) without the names of the operator's own organisations: those whose GitHub `logins` they declared (`own_organisations`).     |
 | [`write_visibility`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.write_visibility)(slug, is_private[, remote])         | Record a verdict in the shared cache's format.                                                                                                                                                                 |
 
 ### pubcheck.sources.MAX_READERSHIP_PAUSE *= 0.5*
@@ -2119,6 +2123,29 @@ vocabulary (records not synced to this machine check no name at all). It is Fals
 when a record could not be read and no copy serves; the names acquaint did give are
 still returned.
 
+### pubcheck.sources.without_own_organisations(rows, audience, `*`, logins, texts, budget)
+
+`rows` (of [`audience_vocabulary()`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.audience_vocabulary)) without the names of the operator’s own
+organisations: those whose GitHub `logins` they declared (`own_organisations`).
+
+This lets names out, so all of it must be said, and nothing assumed:
+
+- everybody who reads the post is listed, and acquaint has a record of each: an email
+  or a direct message, or a GitHub repository whose readers correspond could list.
+  Never a group or a channel, whose members nobody lists;
+- acquaint read all its records, and says that the login is that one record’s, that
+  the record is not labelled red, and that nothing is sealed in it;
+- `texts` name no repository of that organisation, under any of its names, but the
+  one the post goes to: its name could be private.
+
+Only names go: an email address or a number in the record is still withheld.
+
+acquaint is asked only when `texts` have a name of a declared organisation, and last:
+without an answer in what is left of `budget`, the names stay.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
 ### pubcheck.sources.write_visibility(slug, is_private, remote=None)
 
 Record a verdict in the shared cache’s format.
@@ -2261,7 +2288,7 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-22 13:22 UTC** from commit f745602 on branch main, for **pubcheck 0.0.22** (from pyproject.toml).
+This documentation was built on **2026-12-22 15:03 UTC** from commit 8efe0f2 on branch main, for **pubcheck 0.0.23** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2270,7 +2297,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f745602ac2d369b2f1c208f3edc847baf1c96d9b |
+| Commit              | 8efe0f23543d7ce8f39c4144d55c4e67f41876fa |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2281,9 +2308,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 51067748543                                                                   |
+| Run          | 51089813660                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f745602ac2d369b2f1c208f3edc847baf1c96d9b (in the history of the built commit) |
+| Event commit | 8efe0f23543d7ce8f39c4144d55c4e67f41876fa (in the history of the built commit) |
 
 ## Tools
 
@@ -2308,13 +2335,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.22, the same as the documented version.
+Latest release: 0.0.23, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout f745602ac2d369b2f1c208f3edc847baf1c96d9b
+git checkout 8efe0f23543d7ce8f39c4144d55c4e67f41876fa
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
