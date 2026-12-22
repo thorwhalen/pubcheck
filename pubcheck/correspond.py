@@ -16,7 +16,10 @@ are checked with the text.
 A **shared** audience (a group, an organisation, or named readers that include someone
 other than the operator, such as a private repository with outside collaborators) is
 checked the same way with the shared detectors (``check(..., shared=True)``): credentials,
-session links, the operator's other private work and paths, and @mentions. Only an
+session links, the operator's other private work and paths, @mentions, and names of people
+and organisations that one of its readers may not see (:func:`disclosure_audience`: the
+readers correspond listed are judged one by one, the others as strangers or at their
+organisation's recorded clearance). Only an
 audience of the operator alone (their own devices, a private repository nobody else
 reads) passes unchanged.
 
@@ -89,7 +92,9 @@ from __future__ import annotations
 import dataclasses
 import fnmatch
 from collections.abc import Callable, Mapping, Sequence
+from email.utils import parseaddr
 from typing import Any
+from urllib.parse import unquote
 
 from pubcheck.base import GITHUB_LOGIN, Budget, ascii_lower, log_event, text_hash
 from pubcheck.base import settings as _settings
@@ -114,6 +119,10 @@ NAMED, OPERATOR, ORG = "named", "operator", "org"
 UNLISTED = "collaborators and team members the gh account cannot list"
 #: The same for invitations it could not list (an invited person reads once they accept).
 UNLISTED_INVITES = "invitations to the repository that the gh account cannot list (an invited person reads it once they accept)"
+#: In the reader class of a GitHub repository every organisation of an enterprise reads.
+INTERNAL = "(internal visibility)"
+#: correspond's ``widening`` flag of an email to what may be a mailing list.
+LIST = "list_expansion"
 #: correspond's ``authority`` of a reader who was invited and has not accepted yet.
 PENDING = "pending invitation"
 HOUSE_WORDS = "a private repository of the operator's own organisations"
@@ -152,7 +161,8 @@ def _is_shared(audience: Any) -> bool:
     """Read by others than the operator, but not public. Only ``operator`` is the operator
     alone for sure; ``named`` is too when correspond says nobody else reads it
     (``external is False``), or when it is a GitHub repository whose readers were all
-    listed and are one account (its owner, the operator writing to their own repository).
+    listed, invitations included, and are one account (its owner, the operator writing to
+    their own repository).
     Anything else, including named readers it could not list, is shared: fail closed.
 
     >>> A = lambda scope, external=None, readers=(), classes=(): type(
@@ -164,8 +174,8 @@ def _is_shared(audience: Any) -> bool:
     >>> R = type("R", (), {"channel": "github", "native_id": "me"})
     >>> _is_shared(A("named", readers=[R()]))
     False
-    >>> _is_shared(A("named", readers=[R()], classes=[UNLISTED]))
-    True
+    >>> [_is_shared(A("named", readers=[R()], classes=[c])) for c in (UNLISTED, UNLISTED_INVITES)]
+    [True, True]
     """
     scope = _scope(audience)
     if scope == OPERATOR:
@@ -176,8 +186,7 @@ def _is_shared(audience: Any) -> bool:
     if external is not None:
         return bool(external)
     readers = list(getattr(audience, "readers", ()) or ())
-    classes = [str(c) for c in getattr(audience, "classes", ()) or ()]
-    listed = _unlisted() not in classes
+    listed = not _unlisted_classes(audience)
     github = all(str(getattr(r, "channel", "")) == "github" for r in readers)
     accounts = {str(getattr(r, "native_id", None) or r) for r in readers}
     return not (readers and github and listed and len(accounts) == 1)
@@ -256,6 +265,14 @@ def _house_owner(ref: Any, owners: Sequence[str]) -> bool:
     return ascii_lower(owner) in {ascii_lower(str(o)) for o in owners}
 
 
+def _has_pending(audience: Any) -> bool:
+    """Whether a reader was invited and has not accepted yet."""
+    pending = _github_constant("PENDING_INVITATION", PENDING)
+    return any(
+        str(getattr(r, "authority", None) or "") == pending for r in _readers(audience)
+    )
+
+
 def _org_without_invitations(audience: Any) -> bool:
     """Whether correspond's audience is an organisation's repository (scope ``org``) whose
     readers include no pending invitation, and whose collaborators and invitations were
@@ -270,15 +287,175 @@ def _org_without_invitations(audience: Any) -> bool:
     ...     A("org", classes=[UNLISTED]), A("org", classes=[UNLISTED_INVITES]))]
     [False, False, False, False]
     """
-    if _scope(audience) != ORG:
+    if _scope(audience) != ORG or _has_pending(audience):
         return False
-    pending = _github_constant("PENDING_INVITATION", PENDING)
-    readers = getattr(audience, "readers", ()) or ()
-    if any(str(getattr(r, "authority", None) or "") == pending for r in readers):
-        return False
+    return not _unlisted_classes(audience)
+
+
+def _readers_listed(audience: Any) -> bool:
+    """Whether a ``named`` or GitHub audience lists its readers well enough to judge it by
+    them. A complete one does; an email does unless an address may be a mailing list
+    (correspond never calls one complete, since a mailbox can forward); a GitHub repository
+    does unless its collaborators or invitations could not be listed, or the whole
+    enterprise reads it. Anything else may have a reader nobody listed.
+
+    >>> R = lambda channel: type("R", (), {"channel": channel})()
+    >>> A = lambda complete=False, readers=(), classes=(), widening=(): type("A", (), {
+    ...     "complete": complete, "readers": readers, "classes": classes, "widening": widening})()
+    >>> [_readers_listed(a) for a in (A(True), A(readers=[R("email")]), A(readers=[R("github")]))]
+    [True, True, True]
+    >>> [_readers_listed(a) for a in (A(), A(readers=[R("gdrive")]),
+    ...     A(readers=[R("email")], widening=[LIST]),
+    ...     A(readers=[R("github")], classes=[UNLISTED_INVITES]),
+    ...     A(readers=[R("github")], classes=[f"every member {INTERNAL}"]))]
+    [False, False, False, False, False]
+    """
+    if getattr(audience, "complete", False) is True:
+        return True
+    channels = {str(getattr(r, "channel", "")) for r in _readers(audience)}
+    if channels == {"email"}:
+        return LIST not in (getattr(audience, "widening", ()) or ())
+    internal = any(INTERNAL in str(c) for c in getattr(audience, "classes", ()) or ())
+    return channels == {"github"} and not internal and not _unlisted_classes(audience)
+
+
+def _readers(audience: Any) -> list:
+    return list(getattr(audience, "readers", ()) or ())
+
+
+def _unlisted_classes(audience: Any) -> set[str]:
+    """The reader classes of ``audience`` that say GitHub's collaborators or invitations were not listed."""
     classes = {str(c) for c in getattr(audience, "classes", ()) or ()}
-    unlisted = {_unlisted(), _github_constant("UNLISTED_INVITATIONS", UNLISTED_INVITES)}
-    return not classes & unlisted
+    return classes & {
+        _unlisted(),
+        _github_constant("UNLISTED_INVITATIONS", UNLISTED_INVITES),
+    }
+
+
+def _addresses(reader: Any) -> set[str]:
+    values = (getattr(reader, "native_id", None), getattr(reader, "handle", None))
+    return {str(v).lower() for v in values if v}
+
+
+def _copied(draft: Any) -> set[str]:
+    """The email addresses ``draft`` is copied to (Cc, Bcc, and those it notifies)."""
+    named = [a for k in ("cc", "bcc", "notify") for a in getattr(draft, k, ()) or ()]
+    return {parseaddr(str(a))[1].lower() for a in named if "@" in str(a)[1:]}
+
+
+# correspond reuses a conversation's audience for a while, whatever the next draft's
+# copies are, so an audience may lack a reader of this draft, or have one it does not go to.
+
+
+def _unjudged(draft: Any, audience: Any) -> bool:
+    """Whether ``draft`` goes to an email address that is not among the audience's readers.
+
+    >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
+    >>> A = lambda *handles: type("A", (), {"readers": [R(h) for h in handles]})()
+    >>> D = lambda **kw: type("D", (), kw)()
+    >>> _unjudged(D(cc=["Ada <Ada@example.org>"]), A("ada@example.org"))
+    False
+    >>> _unjudged(D(bcc=["bram@example.org"]), A("ada@example.org")), _unjudged(None, A())
+    (True, False)
+    """
+    known = {a for r in _readers(audience) for a in _addresses(r)}
+    return bool(_copied(draft) - known)
+
+
+def _not_a_reader(target: str, draft: Any, audience: Any) -> bool:
+    """Whether the audience of an email has a reader this ``draft`` does not go to.
+
+    >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
+    >>> A = lambda *handles: type("A", (), {"readers": [R(h) for h in handles]})()
+    >>> D = lambda **kw: type("D", (), kw)()
+    >>> both = A("Ada@example.org", "bram@example.org")
+    >>> _not_a_reader("email:ada@example.org?folder=x", D(cc=["bram@example.org"]), both)
+    False
+    >>> _not_a_reader("email:ada@example.org", D(), both), _not_a_reader("github:a/b", D(), both)
+    (True, False)
+    """
+    channel, _, place = target.partition(":")
+    if channel != "email" or draft is None:
+        return False
+    to = {unquote(place.partition("?")[0]).lower()} | _copied(draft)
+    return any(
+        not (_addresses(r) & to)
+        for r in _readers(audience)
+        if getattr(r, "is_self", False) is not True
+    )
+
+
+def disclosure_audience(
+    target: str, audience: Any, *, draft: Any = None, operator: str | None = None
+) -> dict:
+    """``audience`` as the record :func:`pubcheck.check` takes, so that a reader nobody
+    could list, or may not know, is never assumed cleared.
+
+    - The scope is kept, except that it becomes ``public`` (every unlisted reader a
+      stranger) when a ``named`` audience, or a GitHub repository, has readers correspond
+      could not list, or the draft goes to an address the audience does not have. A group's or an organisation's unlisted members are judged at the
+      clearance recorded for it.
+    - ``operator`` (the GitHub login of ``private_owner``) is marked ``is_self``, listed or
+      not: nothing is held back from them, and their own name is on the post anyway.
+    - ``readers_know_each_other`` lets the readers' own names through. It is false when one
+      is hidden from the others (a Bcc address, an invitation not accepted yet), when the
+      audience of an email has a reader this draft does not go to, or when
+      the scope became ``public``: a reader nobody could list may not know them either.
+
+    >>> R = lambda **kw: type("R", (), {"channel": "github", "native_id": "1", **kw})()
+    >>> A = lambda **kw: type("A", (), {"scope": "org", "classes": (), **kw})()
+    >>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="Me"), R(handle="ada")]), operator="me")
+    >>> d["scope"], [(r["handle"], r["is_self"]) for r in d["readers"]], d["readers_know_each_other"]
+    ('org', [('Me', True), ('ada', False)], True)
+    >>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada")], classes=[UNLISTED]))
+    >>> d["scope"], d["readers_know_each_other"]
+    ('public', False)
+    >>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada", authority=PENDING)]))
+    >>> d["readers_know_each_other"]
+    False
+    """
+    readers, scope = _readers(audience), _scope(audience)
+    on_github = target.startswith("github:")
+    unlisted = (scope == NAMED or on_github) and not _readers_listed(audience)
+    if unlisted or _unjudged(draft, audience):
+        scope = PUBLIC
+    hidden = (
+        scope == PUBLIC
+        or bool(getattr(draft, "bcc", ()) or ())
+        or _has_pending(audience)
+        or _not_a_reader(target, draft, audience)
+    )
+
+    def is_operator(reader, channel, handle) -> bool:
+        if getattr(reader, "is_self", False) is True:
+            return True
+        return bool(
+            operator
+            and handle
+            and channel == "github"
+            and ascii_lower(handle) == ascii_lower(str(operator))
+        )
+
+    def record(reader) -> dict:
+        channel = str(getattr(reader, "channel", "") or "")
+        handle = str(getattr(reader, "handle", None) or "")
+        return {
+            "channel": channel,
+            "handle": handle or None,
+            "native_id": str(getattr(reader, "native_id", None) or "") or None,
+            "is_self": is_operator(reader, channel, handle),
+        }
+
+    listed = [record(r) for r in readers]
+    if operator and not any(r["is_self"] and r["channel"] == "github" for r in listed):
+        listed.append({"channel": "github", "handle": str(operator), "is_self": True})
+    return {
+        "ref": target,
+        "scope": scope,
+        "complete": bool(readers) and getattr(audience, "complete", False) is True,
+        "readers": listed,
+        "readers_know_each_other": not hidden,
+    }
 
 
 def is_house_readership(facts: Mapping | None, slug: str) -> bool:
@@ -396,7 +573,9 @@ def make_before_send(
         # one is not an empty setting: what it would say is unknown, so everything is held
         unknown = conf["config_status"] not in ("ok", "absent")
         review = "" if unknown else review_target(target, conf["review_targets"])
-        shared = not _is_public(audience) and (_is_shared(audience) or bool(review))
+        shared = not _is_public(audience) and (
+            _is_shared(audience) or _unjudged(draft, audience) or bool(review)
+        )
         if not unknown and not _is_public(audience) and not shared:
             return None
         # a review target is always held, and an unknown config may hide one: never house
@@ -437,6 +616,11 @@ def make_before_send(
                 surface=f"correspond {operation}",
                 writer=WRITER,
                 budget=(config or {}).get("budget_seconds"),  # whatever the lookup did
+                audience=disclosure_audience(
+                    target, audience, draft=draft, operator=conf["private_owner"]
+                )
+                if shared
+                else None,
                 # the owners that made it a house are the ones the detector excuses
                 **(
                     {"house": True, "house_owners": conf["house_owners"]} if house else {}

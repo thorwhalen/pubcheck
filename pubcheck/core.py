@@ -17,8 +17,12 @@ An unknown visibility (offline, no ``gh``, no such repo, no repo named) is publi
 A **shared** target is private but read by people other than the operator (a private
 repository with outside collaborators, an organisation's repository): ``shared=True``
 checks it with :data:`~pubcheck.detectors.SHARED_DETECTORS`, which leave out what such
-readers are meant to see (their own names) and keep what they are not (credentials,
-session links, the operator's other private work and paths, @mentions when unattended).
+readers are meant to see (the operator's relation to them) and keep what they are not
+(credentials, session links, the operator's other private work and paths, @mentions when
+unattended, and names of people and organisations that one of them may not see). Which
+names depends on who reads: ``audience`` says so, and without it the readers are unknown
+and every name a public reader may not see is withheld, except the target's own
+organisation's.
 
 >>> check("the owner asked; ping @octocat", repo="o/r", shared=True, unattended=False, log=False).decision
 'pass'
@@ -64,20 +68,20 @@ from pubcheck.detectors import (
     findings,
 )
 from pubcheck.sources import (
+    audience_vocabulary,
     cached_visibility,
     companion_exists,
     gh_repo_view,
     lookup_visibility,
     origin,
     terms_for,
-    vocabulary,
 )
 
 EXIT_CODES = {"pass": 0, "override": 0, "flag": 1, "unavailable": 2}
 
 #: One line per category, for the author who has to reword.
 HINTS = {
-    "registry": "names a person or org from the owner's acquaint records that a public reader may not see",
+    "registry": "names a person or org from the owner's acquaint records that its readers may not see",
     "owner-relation": 'relays the owner\'s own preferences, corrections or relations ("the operator stated", "my agents")',
     "private-ref": "points at a private repo, working folder or local path",
     "private-doc-ref": "points a reader at a private document (a digest, notes, a tracker) they cannot open",
@@ -168,8 +172,9 @@ class Verdict:
             )
             return "\n".join(lines)
         lines.append(
-            "Its readers may see the shared work, not credentials, session links, your "
-            "other private work or paths, nor be notified unasked. Take those out, or post "
+            "Its readers may see the shared work, not the names of others you work with, "
+            "credentials, session links, your other private work or paths, nor be notified "
+            "unasked. Take those out, or post "
             f"them in {self.destination or 'a private repo'}."
             if shared
             else "Public repos carry only what any user of the package could read. Reword it "
@@ -194,13 +199,13 @@ def destination(
     return "a private repo"
 
 
-def _unattended_gaps(conf: Mapping, *, shared: bool = False) -> list[str]:
+def _unattended_gaps(conf: Mapping, *, house: bool = False) -> list[str]:
     """What an unattended check needs and lacks: the operator's settings, a word list
-    (only the registry's names use it, so a shared check does not need one)."""
+    (only the registry's names use it, so a house check does not need one)."""
     gaps = []
     if not conf.get("private_owner"):
         gaps.append("no private_owner setting (the operator's config file is missing)")
-    if not shared and not dictionary_words():
+    if not house and not dictionary_words():
         gaps.append("no system word list (install one, e.g. the wamerican package)")
     return gaps
 
@@ -216,6 +221,7 @@ def check(
     shared: bool = False,
     house: bool = False,
     house_owners: Sequence[str] = (),
+    audience: Mapping | None = None,
     surface: str = "text",
     override: str | None = None,
     repo_dir: str | None = None,
@@ -231,12 +237,16 @@ def check(
     people a post notifies as ``@login``). ``public`` skips the visibility lookup when the
     caller already knows (correspond's audience). ``shared`` says the target is private
     but read by others than the operator (it implies a known, non-public visibility):
-    :data:`~pubcheck.detectors.SHARED_DETECTORS` run, and the registry is not needed.
+    :data:`~pubcheck.detectors.SHARED_DETECTORS` run. ``audience`` says who its readers
+    are, as :func:`pubcheck.correspond.disclosure_audience` writes them (see
+    :func:`~pubcheck.sources.audience_vocabulary`): the names one of them may not see are
+    withheld. Without it the readers are unknown, and the names withheld are those a public
+    reader may not see. It is ignored unless ``shared``, and for a ``house``.
     ``house`` says the target is private and read only by members of the operator's own
     organisations (the caller has made sure of it, as correspond's ``before_send`` does):
     it is checked as ``shared`` is (and implies it), but with
-    :data:`~pubcheck.detectors.HOUSE_DETECTORS`, and the verdict's visibility is
-    ``"house"``. ``house_owners`` are the owners whose private repositories a house post
+    :data:`~pubcheck.detectors.HOUSE_DETECTORS` (no names, so no registry is needed), and
+    the verdict's visibility is ``"house"``. ``house_owners`` are the owners whose private repositories a house post
     may name (the caller's, which made it a house; none by default, so a house check
     with no owners excuses no repository). ``public`` with ``shared`` or ``house`` is a
     ``ValueError``. ``repo_dir`` names a checkout whose
@@ -268,6 +278,7 @@ def check(
         shared=shared,
         house=house,
         house_owners=tuple(house_owners) if house else (),
+        readers=audience,
         surface=surface,
         override=override,
         repo_dir=repo_dir,
@@ -315,6 +326,7 @@ def _judge(
     shared,
     house,
     house_owners,
+    readers,
     surface,
     override,
     repo_dir,
@@ -368,7 +380,7 @@ def _judge(
         verdict.visibility = (
             audience if shared else "public" if private is False else "unknown"
         )
-        missing = _unattended_gaps(conf, shared=shared) if unattended else []
+        missing = _unattended_gaps(conf, house=house) if unattended else []
         if missing:
             verdict.decision = "unavailable"
             verdict.reason = "not set up for an unattended writer: " + "; ".join(missing)
@@ -379,10 +391,10 @@ def _judge(
                 f"the text is longer than {MAX_TEXT} characters, which is not checked"
             )
             return logged("unavailable", reason=verdict.reason)
-        if shared:  # a shared audience's own names are not withheld from it
+        if house or not texts:  # its detectors look for no names
             vocab, available = [], True
         else:
-            vocab, available = vocabulary(budget=b)
+            vocab, available = audience_vocabulary(readers if shared else None, budget=b)
             verdict.registry = "available" if available else "unavailable"
         ctx = {
             "repo": repo or "",
@@ -415,7 +427,7 @@ def _judge(
     if not verdict.findings:
         if not available and unattended:
             verdict.decision = "unavailable"
-            verdict.reason = "the acquaint registry is unavailable and nobody reads this before it goes out"
+            verdict.reason = "the acquaint registry is unavailable, or a record in it could not be read, and nobody reads this before it goes out"
             return logged("unavailable", reason=verdict.reason)
         if not available:
             logged("registry-unavailable")
