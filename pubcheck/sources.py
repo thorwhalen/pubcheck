@@ -316,6 +316,22 @@ def _disclosure(audience: str, budget: Budget) -> dict | None:
     return answer
 
 
+def _record_of(address: str, budget: Budget) -> str | None:
+    """The one record acquaint says owns ``address`` (``github:octocat``), as its vocabulary
+    names it (``person:ada``); ``None`` when there is none, several, or no answer."""
+    exe = _acquaint()
+    r = budget.run([exe, "resolve", address, "--json"]) if exe else None
+    if r is None or r.returncode != 0:
+        return None
+    try:
+        answer = json.loads(r.stdout)
+        owners = {m["key"] for m in answer["matches"]} if answer["ok"] is True else set()
+    except (ValueError, KeyError, TypeError):
+        return None
+    kind, _, slug = str(owners.pop()).partition("/") if len(owners) == 1 else ("",) * 3
+    return f"person:{slug}" if kind == "people" and slug else None
+
+
 def _rows(answer: Mapping) -> list[dict]:
     """The ``{term, entity}`` rows of a disclosure answer's vocabulary."""
     return [{"term": v["term"], "entity": v["entity"]} for v in answer["vocabulary"]]
@@ -350,47 +366,63 @@ def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
     unknown: every name a public reader may not see is withheld (:func:`vocabulary`).
 
     With ``audience["readers_know_each_other"]`` true, the listed readers' own names are
-    left out (they are who the post is written to), except for a record sealed from one of
-    them, or whose seal acquaint could not resolve. Without it a reader's name is withheld
-    from the others. The operator's own (the one person with the handle of a reader marked
-    ``is_self``; nobody's when two have it) are always left out: it is their post.
+    left out (they are who the post is written to), except for a record sealed from
+    anybody: a seal may hold for a reader acquaint could not match to a person. Without it a
+    reader's name is withheld from the others. It is the operator's post, so the handle of a
+    reader marked ``is_self`` is always left out, and so is the record acquaint says that
+    address belongs to (never one that only shares the handle).
 
-    Asked fresh and never cached: tiers and seals change, and a copy made for other
-    readers, even the public one, may lack a name sealed from one of these. So when
-    acquaint cannot answer, knows no record at all, or could not read one of them (its
-    terms are then a best effort), ``available`` is False.
+    An answer about an audience is asked fresh and never cached: tiers and seals change, and
+    a copy made for other readers, even the public one, may lack a name sealed from one of
+    these. So when acquaint cannot answer, knows no record at all, or could not read one of
+    them, ``available`` is False; in the last case the rows it did give are still returned.
     """
     if audience is None:
         return vocabulary(budget=budget)
-    if not isinstance(audience.get("readers_know_each_other"), bool):
-        audience = {**audience, "scope": "public"}
+    readers = audience.get("readers")
+    readers = [r for r in readers if isinstance(r, Mapping)] if readers else []
+    if not isinstance(audience.get("readers_know_each_other"), bool) or audience.get(
+        "defaulted"
+    ):
+        audience = {**audience, "scope": "public", "readers_know_each_other": False}
+    if not readers:  # a list with nobody in it is not a complete one
+        audience = {
+            **audience,
+            "readers": audience.get("readers") or [],
+            "complete": False,
+        }
     from_file = _vocabulary_file()
     if from_file is not None:
         return from_file
     answer = _disclosure(json.dumps(dict(audience)), budget)
-    gaps = (answer or {}).get("gaps") or {}
-    if answer is None or not answer.get("entities") or gaps.get("unreadable"):
+    if answer is None or not answer.get("entities"):
+        return [], False
+    entities, people, gaps = (answer.get(k) for k in ("entities", "people", "gaps"))
+    if not all(isinstance(part, dict) for part in (entities, people, gaps)):
         return [], False
     rows = answer["vocabulary"]
     own = {
-        str(r.get("handle")).lower()
-        for r in audience.get("readers") or ()
-        if r.get("is_self") and r.get("handle")
+        str(r["handle"]).lower(): f"{r.get('channel')}:{r['handle']}"
+        for r in readers
+        if r.get("is_self") is True and r.get("handle")
     }
-    present = {
-        v["entity"]
+    # asked only when a withheld term is the operator's handle
+    withheld = {v["term"].lower() for v in rows} & set(own)
+    operator = {_record_of(own[handle], budget) for handle in withheld} - {None}
+    present = set()
+    if audience["readers_know_each_other"] is True:
+        present = {f"person:{slug}" for slug in people}
+        present -= {ref for ref, e in entities.items() if (e or {}).get("sealed_from")}
+        # "person:ada: <the seal that names nobody>"
+        present -= {str(g).partition(": ")[0] for g in gaps.get("unresolved_seals") or ()}
+    kept = [
+        v
         for v in rows
-        if v["term"].lower() in own and v["entity"].startswith("person:")
-    }
-    if len(present) > 1:  # a handle two people have, on two platforms
-        present = set()
-    people = answer.get("people")
-    if audience.get("readers_know_each_other") is True and isinstance(people, dict):
-        present |= {f"person:{slug}" for slug in people}
-    # "person:ada: <the seal that names nobody>"
-    present -= {str(g).partition(": ")[0] for g in gaps.get("unresolved_seals") or ()}
-    kept = [v for v in rows if v["entity"] not in present or v.get("sealed_from")]
-    return _rows({"vocabulary": kept}), True
+        if v["term"].lower() not in own
+        and v["entity"] not in operator
+        and (v["entity"] not in present or v.get("sealed_from"))
+    ]
+    return _rows({"vocabulary": kept}), not gaps.get("unreadable")
 
 
 def vocabulary(*, budget: Budget):

@@ -39,9 +39,9 @@ An attended writer (an agent session someone is driving) proceeds without the re
 A private repository with outside collaborators, an organisation's repository, a group chat or an email is read by some people, not by everyone you work with. correspond's check scans such a write (`check(text, repo=..., shared=True, audience=...)`) for credentials, session links, your other private work, @mentions, and the names one of its readers may not see: a post to client A's repository that names client B is held.
 
 - `audience` is what `pubcheck.correspond.disclosure_audience` makes of correspond's `Audience`. acquaint judges each listed reader by the tier and links you recorded for them, and the members nobody can list at the clearance recorded for their organisation or group, or as strangers when there is none.
-- The readers' own names pass, and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers' names are held too.
-- With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list), everyone is a stranger: every name a public reader may not see is held, the listed readers' names included.
-- The answer is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is `unavailable` and the write is held, as for a public target.
+- The readers' own names pass (unless the record is sealed from somebody), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers' names are held too.
+- With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers' names included.
+- The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is `unavailable` and the write is held, as for a public target.
 
 To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.
 

@@ -391,7 +391,7 @@ def _judge(
                 f"the text is longer than {MAX_TEXT} characters, which is not checked"
             )
             return logged("unavailable", reason=verdict.reason)
-        if house or not texts:  # its detectors look for no names; a close has no text
+        if house or not texts:  # its detectors look for no names
             vocab, available = [], True
         else:
             vocab, available = audience_vocabulary(readers if shared else None, budget=b)
@@ -427,7 +427,7 @@ def _judge(
     if not verdict.findings:
         if not available and unattended:
             verdict.decision = "unavailable"
-            verdict.reason = "the acquaint registry is unavailable and nobody reads this before it goes out"
+            verdict.reason = "the acquaint registry is unavailable, or a record in it could not be read, and nobody reads this before it goes out"
             return logged("unavailable", reason=verdict.reason)
         if not available:
             logged("registry-unavailable")

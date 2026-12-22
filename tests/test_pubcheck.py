@@ -15,7 +15,11 @@ from pubcheck import check, findings
 from pubcheck import detectors as d
 from pubcheck import sources as s
 from pubcheck.base import STATE_DIR_ENV, CACHE_DIR_ENV, settings
-from pubcheck.correspond import before_send_no_desk, make_before_send
+from pubcheck.correspond import (
+    before_send_no_desk,
+    disclosure_audience,
+    make_before_send,
+)
 from pubcheck.hold import file_hold, hold_body
 
 VOCAB = [
@@ -614,7 +618,14 @@ def _run_ready_made(check_, text):
     ref = ConversationRef.parse(f"github:{PUBLIC}")
     audience = type("A", (), {"scope": "public", "external": None})()
     try:
-        check_(ref, Draft(text=text), audience, operation="send", dry_run=False, message_id=None)
+        check_(
+            ref,
+            Draft(text=text),
+            audience,
+            operation="send",
+            dry_run=False,
+            message_id=None,
+        )
     except NeedsApproval as e:
         return e
     return None
@@ -634,7 +645,9 @@ def test_before_send_no_desk_files_nothing_whatever_hold_repo_says(env, monkeypa
         assert "desk_item" not in no_desk.details and "desk_item" in with_desk.details
         rest = lambda e: {k: v for k, v in e.details.items() if k != "desk_item"}
         assert rest(no_desk) == rest(with_desk)
-        assert getattr(no_desk, "card_text", None) == getattr(with_desk, "card_text", None)
+        assert getattr(no_desk, "card_text", None) == getattr(
+            with_desk, "card_text", None
+        )
     shown = _run_ready_made(before_send_no_desk, f"use {TOKEN}").card_text
     assert "[credential redacted:" in shown and TOKEN not in shown
     assert filed == []
@@ -1334,14 +1347,28 @@ def test_a_private_repo_named_without_its_owner_is_a_private_ref(tmp_path, monke
     d.dictionary_words.cache_clear()
     ctx = {
         "repo": "octo/dol",
-        "private_slugs": ["octo/vaultkit", "octo/_ledgerapp", "octo/crew", "octo/papers-app",
-                          "octo/wording", "octo/media_player", "octo/sound_library"],
+        "private_slugs": [
+            "octo/vaultkit",
+            "octo/_ledgerapp",
+            "octo/crew",
+            "octo/papers-app",
+            "octo/wording",
+            "octo/media_player",
+            "octo/sound_library",
+        ],
         "public_slugs": ["other/papers-app", "octo/dol"],
     }
     assert cats("other users: vaultkit and ledgerapp", **ctx) == {"private-ref"}
-    for text in ["the crew fixed it", "fix the wording", "see papers-app", "vaultkitten",
-                 "x.vaultkit.y", "domain: media_player", "def _ledgerapp(self):",
-                 "_sound_library = {}"]:
+    for text in [
+        "the crew fixed it",
+        "fix the wording",
+        "see papers-app",
+        "vaultkitten",
+        "x.vaultkit.y",
+        "domain: media_player",
+        "def _ledgerapp(self):",
+        "_sound_library = {}",
+    ]:
         assert cats(text, **ctx) == set(), text
     assert cats("vaultkit", **ctx, audience="shared") == set()  # its readers may know it
     assert cats("vaultkit", **ctx, settings={"public_names": ["vaultkit"]}) == set()
@@ -1487,7 +1514,9 @@ def test_anything_short_of_a_house_target_is_checked_as_shared(env):
         ),
         "internal": dict(answer={**HOUSE_ANSWER, "visibility": "INTERNAL"}),
         "not an organisation's": dict(answer={**HOUSE_ANSWER, "in_organization": False}),
-        "transferred away": dict(answer={**HOUSE_ANSWER, "name_with_owner": "other/vault"}),
+        "transferred away": dict(
+            answer={**HOUSE_ANSWER, "name_with_owner": "other/vault"}
+        ),
         "lookup failed": dict(answer=None),
         "lookup raised": dict(readership=boom),
         "a pending invitation": dict(readers=[member, invited]),
@@ -1546,8 +1575,10 @@ def test_a_house_target_still_holds_credentials_and_mentions(env):
             dry_run=False,
             hold=lambda v, **kw: held.append((v, kw)) or {"url": "https://desk/5"},
         )
-    assert HOUSE_WORDS in str(e.value) and e.value.details["desk_item"] == "https://desk/5"
-    (verdict, kw), = held
+    assert (
+        HOUSE_WORDS in str(e.value) and e.value.details["desk_item"] == "https://desk/5"
+    )
+    ((verdict, kw),) = held
     assert verdict.visibility == "house" and verdict.categories == ["credential"]
     assert kw["target"] == f"github:{HOUSE_REPO}#3"
 
@@ -1555,7 +1586,9 @@ def test_a_house_target_still_holds_credentials_and_mentions(env):
 @needs_correspond
 def test_a_slow_lookup_leaves_the_check_its_full_budget(env):
     """A lookup that runs out of its time is not house; the shared check then has all of its own."""
-    scanner = env.root / "scanner.sh"  # an external scanner: the check needs time to run it
+    scanner = (
+        env.root / "scanner.sh"
+    )  # an external scanner: the check needs time to run it
     scanner.write_text("#!/bin/sh\ncat >/dev/null\necho '[]'\n")
     scanner.chmod(0o755)
     head = f'budget_seconds = 1.5\ncredential_scanner = "{scanner}"\nhouse_owners = ["acme"]\n'
@@ -1595,7 +1628,11 @@ def test_public_and_operator_alone_audiences_never_ask_the_readership(env):
 def test_house_owners_must_be_a_list_of_logins(env):
     from correspond.errors import NeedsApproval
 
-    for head in ('house_owners = "acme"\n', 'house_owners = ["acme/*"]\n', 'house_owners = [""]\n'):
+    for head in (
+        'house_owners = "acme"\n',
+        'house_owners = ["acme/*"]\n',
+        'house_owners = [""]\n',
+    ):
         asked = []
         with pytest.raises(NeedsApproval) as e:
             house_send("Fixed the parser.", asked=asked, head=head)
@@ -1783,10 +1820,16 @@ def test_a_private_slug_is_found_in_every_form_it_ends(text, audience):
 FAKE_ACQUAINT = """#!{python}
 import json, pathlib, sys
 root = pathlib.Path({root!r})
+mode = (root / "mode").read_text() if (root / "mode").exists() else ""
+if sys.argv[1] == "resolve":
+    known = {{"github:octo": "people/me"}} if mode != "namesake" else {{}}
+    found = [{{"key": known[a]}} for a in [sys.argv[2].lower()] if a in known]
+    answer = {{"ok": bool(found), "matches": found}}
+    print(json.dumps(answer) if "--json" in sys.argv else "a sentence")
+    sys.exit(0)
 audience = json.loads(sys.argv[sys.argv.index("--audience") + 1])
 with open(root / "asked.jsonl", "a") as f:
     f.write(json.dumps(audience) + "\\n")
-mode = (root / "mode").read_text() if (root / "mode").exists() else ""
 if mode == "fail":
     sys.exit(3)
 records = {{
@@ -1796,12 +1839,13 @@ records = {{
     "project:wren": (["Wren Project"],),
     "person:me": (["Octavia Twin", "octo"], "github:octo"),
 }}
-if mode == "namesake":
+if mode == "namesake":  # the operator's own record is not withheld
+    del records["person:me"]
     records["person:dov"] = (["Dov Larch", "octo"], "telegram:octo")
 readers = [
     r["channel"] + ":" + (r["handle"] or r["native_id"] or "")
     for r in audience.get("readers", [])
-    if not r["is_self"]
+    if r["is_self"] is not True
 ]
 people, strangers = [], audience["scope"] not in ("named", "operator") or not readers
 for reader in readers:
@@ -1815,7 +1859,10 @@ for ref, (terms, *_) in records.items():
         rows += [{{"term": t, "entity": ref, "sealed_from": sealed}} for t in terms]
 print(json.dumps({{
     "people": {{p.split(":")[1]: {{}} for p in people}},
-    "entities": {{}} if mode == "empty" else {{ref: {{}} for ref in records}},
+    "entities": {{}} if mode == "empty" else {{
+        ref: {{"sealed_from": ["heron"] if mode == "sealed-elsewhere" and "ada" in ref else []}}
+        for ref in records
+    }},
     "vocabulary": {{"empty": [], "no-term": [{{"name": "Bram Osier"}}], "strings": ["x"]}}.get(
         mode, rows
     ),
@@ -1873,7 +1920,9 @@ def _held_for(
 def _gh(handle, **kw):
     from correspond.model import ChannelIdentity
 
-    return ChannelIdentity(channel="github", native_id=f"id-{handle}", handle=handle, **kw)
+    return ChannelIdentity(
+        channel="github", native_id=f"id-{handle}", handle=handle, **kw
+    )
 
 
 def _mail(address):
@@ -1952,8 +2001,9 @@ def test_an_invitation_not_accepted_yet_is_not_announced(env, acquaint):
 def test_a_reader_sealed_from_another_is_not_named(env, acquaint):
     readers = [_gh("adaq"), _gh("bramo")]
     assert _held_for("Ada Quill asked", readers=readers) is None
-    acquaint.mode("sealed")
-    assert _held_for("Ada Quill asked", readers=readers) == "registry"
+    for mode in ("sealed", "sealed-elsewhere"):  # from a reader, from one nobody matched
+        acquaint.mode(mode)
+        assert _held_for("Ada Quill asked", readers=readers) == "registry", mode
 
 
 @needs_correspond
@@ -2002,10 +2052,31 @@ def test_a_seal_that_names_nobody_withholds_the_reader_from_the_others(env, acqu
 
 
 @needs_correspond
-def test_a_login_two_people_have_exempts_neither(env, acquaint):
-    acquaint.mode("namesake")
+def test_a_namesake_of_the_operator_is_not_the_operator(env, acquaint):
     readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for("Octavia Twin asked", readers=readers) is None
+    acquaint.mode("namesake")
     assert _held_for("Dov Larch asked", readers=readers) == "registry"
+    assert _held_for("see octo/app", readers=readers) is None  # the login is on the post
+
+
+@needs_correspond
+@pytest.mark.parametrize(
+    "copied", [{"cc": ("bram@example.org",)}, {"bcc": ("bram@example.org",)}]
+)
+def test_an_address_the_audience_does_not_have_is_a_stranger(env, acquaint, copied):
+    """correspond reuses a conversation's audience for a while, whatever the next draft adds."""
+    from correspond.model import Audience, Draft
+
+    ref, ada = "email:ada@example.org", _mail("ada@example.org")
+    audience = Audience(ref=ref, scope="named", readers=(ada,))
+    for draft, scope in (
+        (Draft(text="x"), "named"),
+        (Draft(text="x", **copied), "public"),
+    ):
+        got = disclosure_audience(ref, audience, draft=draft)
+        assert got["scope"] == scope
+        assert got["readers_know_each_other"] is (scope == "named")
 
 
 def test_an_audience_nobody_checked_for_unlisted_readers_is_public(env, acquaint):
@@ -2017,6 +2088,38 @@ def test_an_audience_nobody_checked_for_unlisted_readers_is_public(env, acquaint
         assert check(text, audience=raw, **kw).categories == ["registry"], text
     checked = {**raw, "readers_know_each_other": True}
     assert check("Ada Quill", audience=checked, **kw).decision == "pass"
+
+
+def test_a_hand_made_audience_fails_closed(env, acquaint):
+    ada = {"channel": "github", "handle": "adaq", "native_id": "1", "is_self": False}
+    good = {
+        "ref": "github:heron/app",
+        "scope": "named",
+        "readers": [ada],
+        "readers_know_each_other": True,
+    }
+    kw = dict(repo="heron/app", shared=True, unattended=True, log=False)
+    assert check("Ada Quill", audience=good, **kw).decision == "pass"
+    for worse in (
+        {"readers": [], "complete": True},
+        {"readers": None, "complete": True},
+        {"defaulted": True},
+        {
+            "readers": [ada, {**ada, "handle": "bramo", "is_self": "false"}],
+            "scope": "org",
+        },
+    ):
+        verdict = check("Ada Quill, Kestrel Labs", audience={**good, **worse}, **kw)
+        assert verdict.categories == ["registry"], worse
+
+
+def test_an_unreadable_record_does_not_hide_the_others(env, acquaint):
+    acquaint.mode("unreadable")
+    ada = {"channel": "github", "handle": "adaq", "native_id": "1", "is_self": False}
+    audience = {"scope": "named", "readers": [ada], "readers_know_each_other": True}
+    kw = dict(repo="heron/app", shared=True, audience=audience, log=False)
+    assert check("Kestrel Labs", **kw).categories == ["registry"]
+    assert "could not be read" in check("Fixed.", unattended=True, **kw).reason
 
 
 def test_a_shared_write_without_text_needs_no_registry(env, acquaint):

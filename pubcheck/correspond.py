@@ -92,6 +92,7 @@ from __future__ import annotations
 import dataclasses
 import fnmatch
 from collections.abc import Callable, Mapping, Sequence
+from email.utils import parseaddr
 from typing import Any
 
 from pubcheck.base import GITHUB_LOGIN, Budget, ascii_lower, log_event, text_hash
@@ -330,6 +331,28 @@ def _unlisted_classes(audience: Any) -> set[str]:
     }
 
 
+def _unjudged(draft: Any, readers: Sequence) -> bool:
+    """Whether ``draft`` goes to an email address that is not among ``readers``: the
+    audience may have been worked out for an earlier draft to the same conversation.
+
+    >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
+    >>> D = lambda **kw: type("D", (), kw)()
+    >>> _unjudged(D(cc=["Ada <Ada@example.org>"]), [R("ada@example.org")])
+    False
+    >>> _unjudged(D(bcc=["bram@example.org"]), [R("ada@example.org")]), _unjudged(None, [])
+    (True, False)
+    """
+    known = {
+        str(v).lower()
+        for r in readers
+        for v in (getattr(r, "native_id", None), getattr(r, "handle", None))
+        if v
+    }
+    named = [a for k in ("cc", "bcc", "notify") for a in getattr(draft, k, ()) or ()]
+    copied = {str(a): parseaddr(str(a))[1].lower() for a in named if "@" in str(a)[1:]}
+    return any(address not in known for address in copied.values())
+
+
 def disclosure_audience(
     target: str, audience: Any, *, draft: Any = None, operator: str | None = None
 ) -> dict:
@@ -338,7 +361,7 @@ def disclosure_audience(
 
     - The scope is kept, except that it becomes ``public`` (every unlisted reader a
       stranger) when a ``named`` audience, or a GitHub repository, has readers correspond
-      could not list. A group's or an organisation's unlisted members are judged at the
+      could not list, or the draft goes to an address the audience does not have. A group's or an organisation's unlisted members are judged at the
       clearance recorded for it.
     - ``operator`` (the GitHub login of ``private_owner``) is marked ``is_self``, listed or
       not: nothing is held back from them, and their own name is on the post anyway.
@@ -360,7 +383,8 @@ def disclosure_audience(
     """
     readers, scope = _readers(audience), _scope(audience)
     on_github = target.startswith("github:")
-    if (scope == NAMED or on_github) and not _readers_listed(audience):
+    unlisted = (scope == NAMED or on_github) and not _readers_listed(audience)
+    if unlisted or _unjudged(draft, readers):
         scope = PUBLIC
     hidden = (
         scope == PUBLIC or bool(getattr(draft, "bcc", ()) or ()) or _has_pending(audience)
@@ -392,7 +416,7 @@ def disclosure_audience(
     return {
         "ref": target,
         "scope": scope,
-        "complete": getattr(audience, "complete", False) is True,
+        "complete": bool(readers) and getattr(audience, "complete", False) is True,
         "readers": listed,
         "readers_know_each_other": not hidden,
     }
