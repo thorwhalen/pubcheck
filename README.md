@@ -19,7 +19,7 @@ A private target passes untouched. A public one, or one whose visibility is unkn
 
 - `registry`: names from the owner's acquaint records that its readers may not see (`acquaint disclosure --audience '{"scope": "public"}'`, or the shared conversation's own audience);
 - `owner-relation`: the owner's own preferences, corrections or relations ("the operator stated", "my agents");
-- `private-ref`: repos known to be private, private companions, this machine's home folder, and your own `private_patterns`;
+- `private-ref`: repos known to be private, private companions, this machine's home folder, and your own `private_patterns`. An **unattended** check also asks GitHub about up to five repositories the text names that this machine never looked up, within four seconds (`pubcheck.diff`: up to twenty for a whole change, within eight). One it could not ask about (no time left, `gh` signed out or refused) does not hold the post, and the event log, where the check writes one, counts it (`named_lookup_gap`);
 - `session-link`: Claude session links;
 - `credential`: credential-shaped strings (the patterns of `openloops.egress`), plus what an external secret scanner finds when you set `credential_scanner`;
 - `mention`: `@login` and `@org/team` outside code, for an **unattended** writer only, since a mention notifies a person.
@@ -39,7 +39,7 @@ An attended writer (an agent session someone is driving) proceeds without the re
 A private repository with outside collaborators, an organisation's repository, a group chat or an email is read by some people, not by everyone you work with. correspond's check scans such a write (`check(text, repo=..., shared=True, audience=...)`) for credentials, session links, your other private work, @mentions, and the names one of its readers may not see: a post to client A's repository that names client B is held.
 
 - `audience` is what `pubcheck.correspond.disclosure_audience` makes of correspond's `Audience`. acquaint judges each listed reader by the tier and links you recorded for them, and the members nobody can list at the clearance recorded for their organisation or group, or as strangers when there is none.
-- The readers' own names pass (unless the record is sealed from a person acquaint can name), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers' names are held too.
+- The readers' own names pass (unless the record is sealed from somebody: a person acquaint can name, or a name it does not know), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers' names are held too.
 - With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers' names included.
 - The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is `unavailable` and the write is held, as for a public target.
 

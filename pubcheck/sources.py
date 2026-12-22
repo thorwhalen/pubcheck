@@ -5,7 +5,9 @@
 24 h; one JSON file per remote: ``remote``, ``slug``, ``is_private``, ``checked_at``). Every
 fresh entry is read, whatever its remote spelling. A miss asks ``gh repo view`` and records
 the answer in the same format. Unknown (offline, no ``gh``, no such repo) is ``None``,
-which the check treats as public.
+which the check treats as public. An unattended check also asks about the repositories
+its text names and the cache does not know (:func:`look_up_named`), so that one nobody
+worked in on this machine is not published by its name.
 
 **Readership** (:func:`repo_readership`) is one fresh GraphQL call, never cached: a
 repository's visibility, whether an organisation owns it, and how many outside
@@ -34,11 +36,13 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pubcheck.base import Budget, cache_dir, write_private
 from pubcheck.detectors import MIN_TERM_LEN, is_common
+from pubcheck.named import named_slugs
 
 VISIBILITY_CACHE_ENV = "PRIV_VISIBILITY_CACHE_DIR"  # the shared cache's own name
 VISIBILITY_TTL = 24 * 60 * 60
@@ -48,6 +52,10 @@ VOCAB_MAX_AGE = (
     7 * 24 * 60 * 60
 )  # an old copy serves when acquaint cannot answer, up to this age
 COMPANION_TTL = 24 * 60 * 60
+#: The most lookups one check makes for the repositories its text names, and their seconds.
+NAMED_LOOKUPS = 5
+NAMED_SECONDS = 4.0
+NAMED_MISSING_TTL = 60 * 60
 ACQUAINT_CANDIDATES = ("~/.pyenv/shims/acquaint", "~/.local/bin/acquaint")
 PUBLIC_AUDIENCE = '{"scope": "public"}'
 
@@ -240,31 +248,124 @@ def lookup_visibility(slug, cache, *, budget: Budget, remote=None):
     return None
 
 
+def _existence() -> dict:
+    """``{slug (lowercase): {exists, private, checked_at}}``: the answers of the last day."""
+    try:
+        known = json.loads((cache_dir() / "companions.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(known, dict):
+        return {}
+    now = time.time()
+    return {
+        slug: hit
+        for slug, hit in known.items()
+        if isinstance(hit, dict)
+        and type(hit.get("checked_at")) in (int, float)
+        and 0 <= now - hit["checked_at"] < COMPANION_TTL
+    }
+
+
+def _remember(answers: Mapping) -> None:
+    """Record :func:`gh_repo_view` answers by slug; ``None`` is no answer."""
+    known, now = _existence(), time.time()
+    for slug, answer in answers.items():
+        if answer is not None:
+            known[slug.lower()] = {
+                "exists": answer != "missing",
+                "private": answer if isinstance(answer, bool) else None,
+                "checked_at": now,
+            }
+    write_private(cache_dir() / "companions.json", json.dumps(known))
+
+
 def companion_exists(slug, cache, *, budget: Budget):
     """Whether ``slug`` exists (remembered a day); ``None`` when it cannot be asked."""
     if slug.lower() in cache:
         return True
-    store = cache_dir() / "companions.json"
-    try:
-        known = json.loads(store.read_text())
-    except (OSError, ValueError):
-        known = {}
-    hit = known.get(slug.lower())
-    if (
-        isinstance(hit, dict)
-        and 0 <= time.time() - hit.get("checked_at", 0) < COMPANION_TTL
-    ):
+    hit = _existence().get(slug.lower())
+    if hit is not None:
         return hit.get("exists")
     answer = gh_repo_view(slug, budget=budget)
     if answer is None:
         return None
-    exists = answer != "missing"
     if isinstance(answer, bool):
         cache[slug.lower()] = answer
         write_visibility(slug, answer)
-    known[slug.lower()] = {"exists": exists, "checked_at": time.time()}
-    write_private(store, json.dumps(known))
-    return exists
+    _remember({slug: answer})
+    return answer != "missing"
+
+
+# ---- the repositories a text names ----
+
+
+def look_up_named(
+    texts: Iterable[str],
+    cache,
+    *,
+    budget: Budget,
+    owners: Iterable[str] = (),
+    skip_owners: Iterable[str] = (),
+    target: str | None = None,
+    limit: int = NAMED_LOOKUPS,
+    seconds: float = NAMED_SECONDS,
+    reserve: float = 0.0,
+) -> tuple[list[str], int]:
+    """``(private, unanswered)``: the private repositories ``texts`` name that ``cache``
+    does not know, and how many could not be asked about.
+
+    At most ``limit`` are looked up (:func:`~pubcheck.named.named_slugs`' first),
+    :data:`NAMED_LOOKUPS` at a time, within ``seconds`` and leaving ``reserve`` seconds of
+    ``budget`` for what comes after. Neither ``target`` nor those of ``skip_owners`` are
+    asked about, and a text with a credential in it (held for that) is not read at all.
+
+    The answers are for the caller: neither ``cache`` nor the visibility cache on disk
+    learns them, or a text could change what other checks do (a private one would excuse a
+    later post *to* it from being scanned, a public one would free the bare name of the
+    operator's own private repository). They are remembered apart: a public one for a day, one
+    GitHub does not show this account for an hour (another account may see it). A private one is
+    asked about again each time, since it may have been opened; what is remembered serves
+    when there is no answer.
+    """
+    from openloops.egress import find_credentials  # lazy: the CLI starts without it
+
+    known, now = _existence(), time.time()
+    skipped = {o.lower() for o in skip_owners}
+    owners = {*owners, *(slug.partition("/")[0] for slug in cache)}
+
+    def settled(slug):
+        hit = known.get(slug, {})
+        missing = hit.get("exists") is False
+        return hit.get("private") is False or (
+            missing and now - hit["checked_at"] < NAMED_MISSING_TTL
+        )
+
+    named = [
+        slug
+        for slug in named_slugs(
+            (t for t in texts if not find_credentials(t)), owners=owners
+        )
+        if slug.lower() not in cache
+        and slug.lower() != (target or "").lower()
+        and slug.partition("/")[0].lower() not in skipped
+        and not settled(slug.lower())
+    ]
+    if not named:
+        return [], 0
+    asked = named[:limit]
+    share = Budget(min(seconds, budget.left(float("inf")) - reserve))
+    with ThreadPoolExecutor(min(len(asked), NAMED_LOOKUPS)) as pool:
+        found = pool.map(lambda slug: gh_repo_view(slug, budget=share), asked)
+        answers = dict(zip(asked, found))
+    _remember(answers)
+    budget.lookups += share.lookups
+    private = [
+        slug
+        for slug in named
+        if answers.get(slug) is True
+        or (answers.get(slug) is None and known.get(slug.lower(), {}).get("private"))
+    ]
+    return private, list(answers.values()).count(None)
 
 
 def origin(directory, *, budget: Budget):

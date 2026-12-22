@@ -316,7 +316,8 @@ def private_ref(text, ctx):
         patterns += _local_paths()
     out = [("private-ref", m.group(0)) for p in patterns for m in p.finditer(text)]
     target = (ctx.get("repo") or "").lower()
-    for slug in ctx.get("private_slugs", ()):
+    # what this text was looked up for counts by its full name only (not its bare name)
+    for slug in (*ctx.get("private_slugs", ()), *ctx.get("named_private", ())):
         if ascii_lower(slug.split("/")[0]) in owners:
             continue  # the house's own private work
         if slug.lower() != target and re.search(

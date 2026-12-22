@@ -50,7 +50,7 @@ operator's own private work (``house_owners``, passed with the call, names whose
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import time
@@ -60,6 +60,7 @@ from pubcheck.detectors import (
     DETECTORS,
     HOUSE_DETECTORS,
     HOUSE_UNATTENDED_DETECTORS,
+    SCANNER_TIMEOUT,
     SHARED_DETECTORS,
     SHARED_UNATTENDED_DETECTORS,
     UNATTENDED_DETECTORS,
@@ -72,6 +73,7 @@ from pubcheck.sources import (
     cached_visibility,
     companion_exists,
     gh_repo_view,
+    look_up_named,
     lookup_visibility,
     origin,
     terms_for,
@@ -230,6 +232,7 @@ def check(
     writer: str = "pubcheck",
     log: bool = True,
     context: Mapping | None = None,
+    named_private: Iterable[str] | None = None,
 ) -> Verdict:
     """Check ``text`` (and ``title``) for publication to ``repo``; never raises.
 
@@ -255,8 +258,12 @@ def check(
     reason. ``context`` adds fields to the log event (a session id, a tool name), never text.
 
     An unattended check asks GitHub for the visibility instead of trusting a cached
-    "private" (a repo made public today must not pass unscanned), and holds a text longer
-    than ``MAX_TEXT`` as unavailable.
+    "private" (a repo made public today must not pass unscanned), asks about the
+    repositories the text names that this machine never looked up (a few, see
+    :func:`~pubcheck.sources.look_up_named`; a caller that has asked already, as
+    :mod:`pubcheck.diff` does once for a whole change, passes the private ones as
+    ``named_private`` and nothing is asked), and holds a text longer than ``MAX_TEXT`` as
+    unavailable.
     """
     if shared and public:
         raise ValueError("a target is public or shared, not both: pass one")
@@ -283,6 +290,7 @@ def check(
         override=override,
         repo_dir=repo_dir,
         detectors=detectors,
+        named_private=named_private,
         writer=writer,
         log=log,
         context=context,
@@ -331,6 +339,7 @@ def _judge(
     override,
     repo_dir,
     detectors,
+    named_private,
     writer,
     log,
     context,
@@ -396,12 +405,30 @@ def _judge(
         else:
             vocab, available = audience_vocabulary(readers if shared else None, budget=b)
             verdict.registry = "available" if available else "unavailable"
+        if unattended and named_private is None:  # never looked up is no reason to pass
+            named_private, unanswered = look_up_named(
+                texts,
+                cache,
+                budget=b,
+                owners=[conf["private_owner"]] if conf["private_owner"] else (),
+                skip_owners=house_owners,
+                target=repo,
+                reserve=SCANNER_TIMEOUT if conf["credential_scanner"] else 0.0,
+            )
+            if unanswered and log:
+                log_event(
+                    writer=writer,
+                    event="named_lookup_gap",
+                    surface=surface,
+                    unanswered=unanswered,
+                )
         ctx = {
             "repo": repo or "",
             "surface": surface,
             "terms": terms_for(vocab, repo),
             "private_slugs": [s for s, p in cache.items() if p],
             "public_slugs": [s for s, p in cache.items() if p is False],
+            "named_private": named_private or (),
             "private_owner": conf["private_owner"],
             "private_patterns": conf["private_patterns"],
             "unattended": unattended,
