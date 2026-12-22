@@ -2211,6 +2211,26 @@ def test_an_own_identity_without_a_channel_holds_every_write(env):
 
 
 @needs_correspond
+@pytest.mark.parametrize("login", ["octo_acme", "octo-app[bot]"])
+def test_an_enterprise_s_login_or_an_app_s_may_be_the_operator_s(env, login):
+    _own(env, f"github:{login}")
+    assert settings()["own_identities"] == (f"github:{login}",)
+    assert settings()["config_status"] != "invalid"
+    for wrong in ("octo_", "[bot]", "octo[bot]x", "octo[*]"):
+        _own(env, f"github:{wrong}")
+        assert settings()["config_status"] == "invalid"
+
+
+@needs_correspond
+def test_without_correspond_s_mail_every_address_may_be_a_list(monkeypatch):
+    from pubcheck import correspond
+
+    monkeypatch.setitem(sys.modules, "correspond.channels.mail", None)
+    monkeypatch.delattr("correspond.channels.mail", raising=False)
+    assert correspond._may_be_a_list("octo@example.org") is True
+
+
+@needs_correspond
 def test_whose_address_it_is_is_asked_only_when_the_text_says_a_name(env, acquaint):
     readers = [_gh("octo"), _gh("adaq")]
     assert _held_for("Fixed, see octo/app.", readers=readers) is None
@@ -2246,8 +2266,25 @@ def test_a_project_named_like_the_login_is_not_named_by_a_repository(env, acquai
         "https://gitlab.com/octo/dol",
         "octo/dolphin",
         "octo/dol.xlsx",
+        "Octo/Dol\u00e9ances de mars",  # an accent, as one character
+        "Octo/Dole\u0301ances de mars",
+        "Octo/Dol\u0301",  # and as two
+        "github.com.example.org/octo/dol",
+        "https://evilgithub.com/octo/dol",
+        "clients/github.com/octo/dol",
+        "norepo:octo/dol",
     ):
         assert _held_for(text, readers=readers) == "registry", text
+    for text in (
+        "github.com/octo/dol",
+        "https://www.github.com/octo/dol/issues/3",
+        "(www.github.com/octo/dol)",
+        "ssh://git@github.com/octo/dol.git",
+        "git@github.com:octo/dol.git",
+        "repo:octo/dol is:open",
+        "octo/dol.",
+    ):
+        assert _held_for(text, readers=readers) is None, text
     # another reader's login excuses nothing, on GitHub or elsewhere
     others = [_gh("adaq"), _gh("octo")]
     _own(env, owner="gil")
@@ -2359,6 +2396,30 @@ def test_a_namesake_of_the_operator_is_not_excused(env, acquaint):
     readers = [_gh("octo"), _gh("adaq")]
     assert _held_for("Octavia Twin fixed it", readers=readers) is None
     assert _held_for("Dov Larch fixed it", readers=readers) == "registry"
+
+
+def test_a_damaged_copy_of_the_vocabulary_is_no_copy(env, acquaint):
+    """It is asked for again and written over, whatever is wrong with it."""
+    kw = dict(repo=PUBLIC, unattended=True, log=False)
+    cached = env.root / "cache" / "vocabulary.json"
+    assert check("Fixed.", **kw).decision == "pass"
+    now, rows = time.time(), json.loads(cached.read_text())["vocabulary"]
+    whole = {"whole": True, "vocabulary": rows}
+    for damaged in (
+        {**whole, "checked_at": 10**400},
+        {**whole, "checked_at": float("nan")},
+        {**whole, "checked_at": now + 9999},
+        {**whole, "checked_at": str(now)},
+        {"checked_at": now, "whole": True, "vocabulary": ["Bram Osier"]},
+        {"checked_at": now, "whole": True, "vocabulary": "Bram Osier"},
+        [whole],
+        None,
+    ):
+        cached.write_text(json.dumps(damaged))
+        assert check("Fixed.", **kw).decision == "pass", damaged
+        fresh = json.loads(cached.read_text())
+        assert fresh["vocabulary"] == rows and now <= fresh["checked_at"] <= time.time()
+        assert check("Bram Osier asked", **kw).decision == "flag"
 
 
 @pytest.mark.parametrize("copy", [True, False])

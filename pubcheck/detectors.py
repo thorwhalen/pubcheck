@@ -222,11 +222,14 @@ def registry(text, ctx):
 def _repositories_pattern(slugs: tuple):
     """Any of ``slugs`` where it can only be the repository: not a longer path or name."""
     names = "|".join(re.escape(s) for s in sorted(slugs, key=len, reverse=True))
+    # The name in ASCII only (no look-alike letter), what stands around it in any script:
+    # an accented letter goes on with the word, written as one character or as two.
     return re.compile(
-        r"(?:(?<![\w./:@-])|(?<=//github\.com/)|(?<=git@github\.com:)"
-        r"|(?<=api\.github\.com/repos/))"
-        rf"(?:{names})(?:\.git)?(?![\w-]|\.\w)",
-        re.I | re.ASCII,
+        r"(?:(?<![\w./:@-])(?:(?:www\.)?github\.com/|repo:)?"
+        r"|(?<=//github\.com/)|(?<=//www\.github\.com/)|(?<=api\.github\.com/repos/)"
+        r"|(?<=git@github\.com[:/]))"
+        rf"(?a:(?:{names})(?:\.git)?)(?![\w\u0300-\u036f-]|\.\w)",
+        re.I,
     )
 
 

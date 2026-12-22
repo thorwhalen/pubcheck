@@ -94,6 +94,11 @@ STRING_LIST_SETTINGS = ("review_targets", "house_owners", "own_identities")
 #: A GitHub login (ASCII letters, digits, inner hyphens): what a ``house_owners`` entry
 #: and a house target's owner must be before they are compared.
 GITHUB_LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", re.ASCII)
+#: The operator's own login may also be an enterprise's (``octo_acme``) or an app's
+#: (``octo-app[bot]``).
+OWN_GITHUB_LOGIN = re.compile(
+    r"[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?(?:\[bot\])?", re.ASCII
+)
 #: An ``own_identities`` entry: a channel, a colon, one address (no blank, no pattern).
 OWN_IDENTITY = re.compile(r"([a-z][a-z0-9_-]*):([^\s*?]+)", re.ASCII)
 #: The environment variable that overrides each setting (``private_patterns``: config only).
@@ -317,7 +322,7 @@ def is_own_identity(entry: str) -> bool:
         return False
     channel, address = found.groups()
     if channel == "github":
-        return bool(GITHUB_LOGIN.fullmatch(address))
+        return bool(OWN_GITHUB_LOGIN.fullmatch(address))
     return channel != "email" or bool(re.fullmatch(r"[^@]+@[^@]+", address))
 
 

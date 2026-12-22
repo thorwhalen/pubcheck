@@ -401,9 +401,9 @@ def _recipients(target: str, draft: Any) -> set[str] | None:
 def _may_be_a_list(address: str) -> bool:
     """Whether correspond would say that ``address`` may be a mailing list: then others
     may read it, whoever owns it. An answer it cannot give is a yes."""
-    from correspond.channels import mail
-
     try:
+        from correspond.channels import mail
+
         lists = mail._csv(mail.value(mail.NAME, "lists"))
         return bool(mail._list_reason(address, lists))
     except Exception:  # noqa: BLE001 - fail closed

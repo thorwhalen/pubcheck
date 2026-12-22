@@ -32,6 +32,7 @@ For a shared target the same question is asked about its own readers
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -586,6 +587,20 @@ def audience_vocabulary(
     return _rows({"vocabulary": kept}), whole
 
 
+def _cached_vocabulary(cache: Path) -> tuple[list[dict], bool, float]:
+    """``(rows, whole, age)`` of the copy kept in ``cache``; no rows when there is none
+    younger than ``VOCAB_MAX_AGE``, or when it is damaged."""
+    try:
+        old = json.loads(cache.read_text())
+        rows, age = old["vocabulary"], time.time() - old["checked_at"]
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        return [], False, math.inf
+    ok = isinstance(rows, list) and all(isinstance(row, dict) for row in rows)
+    if not ok or not 0 <= age < VOCAB_MAX_AGE:
+        return [], False, math.inf
+    return rows, old.get("whole") is True, age
+
+
 def vocabulary(*, budget: Budget):
     """``(rows, available)``: acquaint's public-audience vocabulary ``[{term, entity}]``, cached ``VOCAB_TTL``.
 
@@ -600,24 +615,14 @@ def vocabulary(*, budget: Budget):
     if from_file is not None:
         return from_file
     cache = cache_dir() / "vocabulary.json"
-    old = None
-    try:
-        old = json.loads(cache.read_text())
-        young = 0 <= time.time() - old["checked_at"] < VOCAB_TTL
-        if young and old["vocabulary"] and old.get("whole") is True:
-            return old["vocabulary"], True
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
+    rows, was_whole, age = _cached_vocabulary(cache)
+    if rows and was_whole and age < VOCAB_TTL:
+        return rows, True
     fresh, whole = _fetch_vocabulary(budget)
     if not whole:  # never cached
-        try:
-            young = 0 <= time.time() - old["checked_at"] < VOCAB_MAX_AGE
-            rows = old["vocabulary"] if young else None
-        except (KeyError, TypeError):
-            rows = None
         # A copy that does not say it is whole is one of an earlier version, which kept
         # partial answers too: its names are looked for, and it is no registry.
-        return [*(rows or ()), *(fresh or ())], bool(rows) and old.get("whole") is True
+        return [*rows, *(fresh or ())], bool(rows) and was_whole
     if not fresh:
         return [], False  # never cached: an empty answer is no registry
     copy = {"checked_at": time.time(), "whole": True, "vocabulary": fresh}
