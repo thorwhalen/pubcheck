@@ -26,6 +26,8 @@ pubcheck.sources
       look_up_named
       lookup_visibility
       origin
+      own_logins
+      own_repositories
       parse_slug
       repo_readership
       terms_for

@@ -107,12 +107,15 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.base.DFLT_SETTINGS"><code class="docutils literal notranslate"><span class="pre">DFLT_SETTINGS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.FINISH_RESERVE"><code class="docutils literal notranslate"><span class="pre">FINISH_RESERVE</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.GITHUB_LOGIN"><code class="docutils literal notranslate"><span class="pre">GITHUB_LOGIN</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.base.OWN_GITHUB_LOGIN"><code class="docutils literal notranslate"><span class="pre">OWN_GITHUB_LOGIN</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.base.OWN_IDENTITY"><code class="docutils literal notranslate"><span class="pre">OWN_IDENTITY</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.REAP_SECONDS"><code class="docutils literal notranslate"><span class="pre">REAP_SECONDS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.SETTINGS_ENV"><code class="docutils literal notranslate"><span class="pre">SETTINGS_ENV</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.SLOW_CHECK"><code class="docutils literal notranslate"><span class="pre">SLOW_CHECK</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.STRING_LIST_SETTINGS"><code class="docutils literal notranslate"><span class="pre">STRING_LIST_SETTINGS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.ascii_lower"><code class="docutils literal notranslate"><span class="pre">ascii_lower()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.cache_dir"><code class="docutils literal notranslate"><span class="pre">cache_dir()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.base.is_own_identity"><code class="docutils literal notranslate"><span class="pre">is_own_identity()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.log_event"><code class="docutils literal notranslate"><span class="pre">log_event()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.settings"><code class="docutils literal notranslate"><span class="pre">settings()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.base.text_hash"><code class="docutils literal notranslate"><span class="pre">text_hash()</span></code></a></li>
@@ -197,6 +200,12 @@ override’s reason as its author wrote it.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.GITHUB_LOGIN" title="pubcheck.base.GITHUB_LOGIN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GITHUB_LOGIN</span></code></a></p></td>
 <td><p>what a <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> entry and a house target's owner must be before they are compared.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.OWN_GITHUB_LOGIN" title="pubcheck.base.OWN_GITHUB_LOGIN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OWN_GITHUB_LOGIN</span></code></a></p></td>
+<td><p>The operator's own login may also be an enterprise's (<code class="docutils literal notranslate"><span class="pre">octo_acme</span></code>) or an app's (<code class="docutils literal notranslate"><span class="pre">octo-app[bot]</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.OWN_IDENTITY" title="pubcheck.base.OWN_IDENTITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OWN_IDENTITY</span></code></a></p></td>
+<td><p>a channel, a colon, one address (no blank, no pattern).</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.SETTINGS_ENV" title="pubcheck.base.SETTINGS_ENV"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SETTINGS_ENV</span></code></a></p></td>
 <td><p>config only).</p></td>
 </tr>
@@ -213,16 +222,19 @@ override’s reason as its author wrote it.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.cache_dir" title="pubcheck.base.cache_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cache_dir</span></code></a>()</p></td>
 <td><p>Where the vocabulary and the companion answers are cached.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.log_event" title="pubcheck.base.log_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_event</span></code></a>(**fields)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.is_own_identity" title="pubcheck.base.is_own_identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_own_identity</span></code></a>(entry)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">entry</span></code> is one address with its channel, as <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> lists them.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.log_event" title="pubcheck.base.log_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_event</span></code></a>(**fields)</p></td>
 <td><p>Append one event to the private log; never raises.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.settings" title="pubcheck.base.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a>([overrides])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.settings" title="pubcheck.base.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a>([overrides])</p></td>
 <td><p><a class="reference internal" href="#pubcheck.base.DFLT_SETTINGS" title="pubcheck.base.DFLT_SETTINGS"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_SETTINGS</span></code></a>, then the config file, then the environment, then <code class="docutils literal notranslate"><span class="pre">overrides</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.text_hash" title="pubcheck.base.text_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text_hash</span></code></a>(*texts)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.text_hash" title="pubcheck.base.text_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text_hash</span></code></a>(*texts)</p></td>
 <td><p>A short hash of the texts: pairs log events and desk items without copying the text.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.base.write_private" title="pubcheck.base.write_private"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_private</span></code></a>(path, text, *[, append])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.base.write_private" title="pubcheck.base.write_private"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_private</span></code></a>(path, text, *[, append])</p></td>
 <td><p>Write <code class="docutils literal notranslate"><span class="pre">text</span></code> to <code class="docutils literal notranslate"><span class="pre">path</span></code> with mode 0600, in a 0700 folder (atomically unless appending).</p></td>
 </tr>
 </tbody>
@@ -293,7 +305,7 @@ which runs on until its own end.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.base.DFLT_SETTINGS">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">DFLT_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'budget_seconds':</span> <span class="pre">12.0,</span> <span class="pre">'credential_scanner':</span> <span class="pre">None,</span> <span class="pre">'hold_label':</span> <span class="pre">'escalate',</span> <span class="pre">'hold_repo':</span> <span class="pre">None,</span> <span class="pre">'house_owners':</span> <span class="pre">(),</span> <span class="pre">'private_issues':</span> <span class="pre">None,</span> <span class="pre">'private_owner':</span> <span class="pre">None,</span> <span class="pre">'private_patterns':</span> <span class="pre">(),</span> <span class="pre">'review_targets':</span> <span class="pre">()}</span></span><a class="headerlink" href="#pubcheck.base.DFLT_SETTINGS" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">DFLT_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'budget_seconds':</span> <span class="pre">12.0,</span> <span class="pre">'credential_scanner':</span> <span class="pre">None,</span> <span class="pre">'hold_label':</span> <span class="pre">'escalate',</span> <span class="pre">'hold_repo':</span> <span class="pre">None,</span> <span class="pre">'house_owners':</span> <span class="pre">(),</span> <span class="pre">'own_identities':</span> <span class="pre">(),</span> <span class="pre">'private_issues':</span> <span class="pre">None,</span> <span class="pre">'private_owner':</span> <span class="pre">None,</span> <span class="pre">'private_patterns':</span> <span class="pre">(),</span> <span class="pre">'review_targets':</span> <span class="pre">()}</span></span><a class="headerlink" href="#pubcheck.base.DFLT_SETTINGS" title="Link to this definition">#</a></dt>
 <dd><p>The settings and their defaults. Everything that names the operator’s own repos or
 folders is unset by default and lives in their config file, never in this code:</p>
 <ul class="simple">
@@ -331,6 +343,24 @@ and a house target’s owner must be before they are compared.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.base.OWN_GITHUB_LOGIN">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">OWN_GITHUB_LOGIN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?(?:\\[bot\\])?',</span> <span class="pre">re.ASCII)</span></span><a class="headerlink" href="#pubcheck.base.OWN_GITHUB_LOGIN" title="Link to this definition">#</a></dt>
+<dd><p>The operator’s own login may also be an enterprise’s (<code class="docutils literal notranslate"><span class="pre">octo_acme</span></code>) or an app’s
+(<code class="docutils literal notranslate"><span class="pre">octo-app[bot]</span></code>).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.base.OWN_IDENTITY">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">OWN_IDENTITY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('([a-z][a-z0-9_-]*):([^\\s*?]+)',</span> <span class="pre">re.ASCII)</span></span><a class="headerlink" href="#pubcheck.base.OWN_IDENTITY" title="Link to this definition">#</a></dt>
+<dd><p>a channel, a colon, one address (no blank, no pattern).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>An <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> entry</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.base.REAP_SECONDS">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">REAP_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.2</span></span><a class="headerlink" href="#pubcheck.base.REAP_SECONDS" title="Link to this definition">#</a></dt>
 <dd><p>Seconds to reap a killed lookup (its pipes may be held by a process outside its group).</p>
@@ -355,7 +385,7 @@ and a house target’s owner must be before they are compared.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="pubcheck.base.STRING_LIST_SETTINGS">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">STRING_LIST_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('review_targets',</span> <span class="pre">'house_owners')</span></span><a class="headerlink" href="#pubcheck.base.STRING_LIST_SETTINGS" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">STRING_LIST_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('review_targets',</span> <span class="pre">'house_owners',</span> <span class="pre">'own_identities')</span></span><a class="headerlink" href="#pubcheck.base.STRING_LIST_SETTINGS" title="Link to this definition">#</a></dt>
 <dd><p>The settings that must be lists of strings; anything else makes the config “invalid”.</p>
 </dd></dl>
 
@@ -386,6 +416,23 @@ and a house target’s owner must be before they are compared.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.base.is_own_identity">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">is_own_identity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/base.html#is_own_identity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.base.is_own_identity" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">entry</span></code> is one address with its channel, as <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> lists them.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">is_own_identity</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"github:octo"</span><span class="p">,</span> <span class="s2">"email:octo@example.org"</span><span class="p">,</span> <span class="s2">"slack:U0123"</span><span class="p">)]</span>
+</span><span data-line="2"><span class="go">[True, True, True]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">is_own_identity</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"octo"</span><span class="p">,</span> <span class="s2">"github:@octo"</span><span class="p">,</span> <span class="s2">"email:octo"</span><span class="p">,</span> <span class="s2">"email:*@example.org"</span><span class="p">)]</span>
+</span><span data-line="4"><span class="go">[False, False, False, False]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.base.log_event">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.base.</span></span><span class="sig-name descname"><span class="pre">log_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">fields</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/base.html#log_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.base.log_event" title="Link to this definition">#</a></dt>
 <dd><p>Append one event to the private log; never raises.</p>
@@ -409,16 +456,19 @@ and a house target’s owner must be before they are compared.</p>
 <code class="docutils literal notranslate"><span class="pre">&quot;unreadable&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;invalid&quot;</span></code>): a setting that fails closed must not read a broken
 file as an empty one. <code class="docutils literal notranslate"><span class="pre">&quot;absent&quot;</span></code> (no file anywhere, a user who never configured
 pubcheck) is told apart from the others so a caller can choose.</p>
-<p><code class="docutils literal notranslate"><span class="pre">review_targets</span></code> and <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> must be lists of strings: any other value (a
-string, which would split into letters) makes <code class="docutils literal notranslate"><span class="pre">config_status</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;invalid&quot;</span></code> and the
-setting empty, so a caller that fails closed holds everything. <code class="docutils literal notranslate"><span class="pre">house_owners</span></code>
-entries are stripped and must then be GitHub logins (<a class="reference internal" href="#pubcheck.base.GITHUB_LOGIN" title="pubcheck.base.GITHUB_LOGIN"><code class="xref py py-data docutils literal notranslate"><span class="pre">GITHUB_LOGIN</span></code></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">review_targets</span></code>, <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> and <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> must be lists of strings:
+any other value (a string, which would split into letters) makes <code class="docutils literal notranslate"><span class="pre">config_status</span></code>
+<code class="docutils literal notranslate"><span class="pre">&quot;invalid&quot;</span></code> and the setting empty, so a caller that fails closed holds everything.
+The entries of the last two are stripped, and must then be GitHub logins
+(<a class="reference internal" href="#pubcheck.base.GITHUB_LOGIN" title="pubcheck.base.GITHUB_LOGIN"><code class="xref py py-data docutils literal notranslate"><span class="pre">GITHUB_LOGIN</span></code></a>) and addresses with their channel (<a class="reference internal" href="#pubcheck.base.is_own_identity" title="pubcheck.base.is_own_identity"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_own_identity()</span></code></a>).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">settings</span><span class="p">({</span><span class="s2">"house_owners"</span><span class="p">:</span> <span class="p">[</span><span class="s2">" octo "</span><span class="p">]})[</span><span class="s2">"house_owners"</span><span class="p">]</span>
 </span><span data-line="2"><span class="go">('octo',)</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">settings</span><span class="p">({</span><span class="s2">"house_owners"</span><span class="p">:</span> <span class="s2">"octo"</span><span class="p">})[</span><span class="s2">"config_status"</span><span class="p">]</span>
 </span><span data-line="4"><span class="go">'invalid'</span>
 </span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">settings</span><span class="p">({</span><span class="s2">"house_owners"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"octo/*"</span><span class="p">]})[</span><span class="s2">"config_status"</span><span class="p">]</span>
 </span><span data-line="6"><span class="go">'invalid'</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">settings</span><span class="p">({</span><span class="s2">"own_identities"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"octo@example.org"</span><span class="p">]})[</span><span class="s2">"config_status"</span><span class="p">]</span>
+</span><span data-line="8"><span class="go">'invalid'</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -492,7 +542,7 @@ entries are stripped and must then be GitHub logins (<a class="reference interna
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=056c92e6"></script>
+      <script src="../_static/documentation_options.js?v=a11416ff"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

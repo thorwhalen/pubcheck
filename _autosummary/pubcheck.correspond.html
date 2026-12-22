@@ -378,19 +378,22 @@ else the patterns would have found.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.correspond.disclosure_audience">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">disclosure_audience</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/correspond.html#disclosure_audience"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.correspond.disclosure_audience" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">disclosure_audience</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">own_identities</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/correspond.html#disclosure_audience"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.correspond.disclosure_audience" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">audience</span></code> as the record <a class="reference internal" href="pubcheck.html#pubcheck.check" title="pubcheck.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.check()</span></code></a> takes, so that a reader nobody
 could list, or may not know, is never assumed cleared.</p>
 <ul class="simple">
 <li><p>The scope is kept, except that it becomes <code class="docutils literal notranslate"><span class="pre">public</span></code> (every unlisted reader a
 stranger) when a <code class="docutils literal notranslate"><span class="pre">named</span></code> audience, or a GitHub repository, has readers correspond
-could not list, or the draft goes to an address the audience does not have. A group’s or an organisation’s unlisted members are judged at the
-clearance recorded for it.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">operator</span></code> (the GitHub login of <code class="docutils literal notranslate"><span class="pre">private_owner</span></code>) is marked <code class="docutils literal notranslate"><span class="pre">is_self</span></code>, listed or
+could not list, or the draft goes to an address the audience does not have. A
+group’s or an organisation’s unlisted members are judged at the clearance recorded
+for it.</p></li>
+<li><p>A reader of an email this draft does not go to (an earlier draft’s copy) is left out.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">operator</span></code> (the GitHub login of <code class="docutils literal notranslate"><span class="pre">private_owner</span></code>) and <code class="docutils literal notranslate"><span class="pre">own_identities</span></code>
+(<code class="docutils literal notranslate"><span class="pre">channel:address</span></code>, the setting) are marked <code class="docutils literal notranslate"><span class="pre">is_self</span></code>, listed or
 not: nothing is held back from them, and their own name is on the post anyway.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">readers_know_each_other</span></code> lets the readers’ own names through. It is false when one
-is hidden from the others (a Bcc address, an invitation not accepted yet), when the
-audience of an email has a reader this draft does not go to, or when
+is hidden from the others (a Bcc address but the operator’s, an invitation not
+accepted yet), or when
 the scope became <code class="docutils literal notranslate"><span class="pre">public</span></code>: a reader nobody could list may not know them either.</p></li>
 </ul>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">R</span> <span class="o">=</span> <span class="k">lambda</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="s2">"R"</span><span class="p">,</span> <span class="p">(),</span> <span class="p">{</span><span class="s2">"channel"</span><span class="p">:</span> <span class="s2">"github"</span><span class="p">,</span> <span class="s2">"native_id"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">})()</span>
@@ -404,6 +407,11 @@ the scope became <code class="docutils literal notranslate"><span class="pre">pu
 </span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">disclosure_audience</span><span class="p">(</span><span class="s2">"github:acme/app#1"</span><span class="p">,</span> <span class="n">A</span><span class="p">(</span><span class="n">readers</span><span class="o">=</span><span class="p">[</span><span class="n">R</span><span class="p">(</span><span class="n">handle</span><span class="o">=</span><span class="s2">"ada"</span><span class="p">,</span> <span class="n">authority</span><span class="o">=</span><span class="n">PENDING</span><span class="p">)]))</span>
 </span><span data-line="10"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span><span class="p">[</span><span class="s2">"readers_know_each_other"</span><span class="p">]</span>
 </span><span data-line="11"><span class="go">False</span>
+</span><span data-line="12"><span class="gp">&gt;&gt;&gt; </span><span class="n">mail</span> <span class="o">=</span> <span class="p">[</span><span class="n">R</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="s2">"email"</span><span class="p">,</span> <span class="n">native_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">@example.org"</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ada"</span><span class="p">,</span> <span class="s2">"me"</span><span class="p">)]</span>
+</span><span data-line="13"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">disclosure_audience</span><span class="p">(</span><span class="s2">"email:ada@example.org"</span><span class="p">,</span> <span class="n">A</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="s2">"named"</span><span class="p">,</span> <span class="n">readers</span><span class="o">=</span><span class="n">mail</span><span class="p">),</span>
+</span><span data-line="14"><span class="gp">... </span>    <span class="n">own_identities</span><span class="o">=</span><span class="p">[</span><span class="s2">"email:me@example.org"</span><span class="p">])</span>
+</span><span data-line="15"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">"native_id"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"is_self"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">d</span><span class="p">[</span><span class="s2">"readers"</span><span class="p">]]</span>
+</span><span data-line="16"><span class="go">[('ada@example.org', False), ('me@example.org', True)]</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -509,7 +517,7 @@ asked only for a would-be house target, dry run or not, within its own
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=056c92e6"></script>
+      <script src="../_static/documentation_options.js?v=a11416ff"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

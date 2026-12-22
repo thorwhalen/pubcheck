@@ -73,20 +73,21 @@ still grants access and a mention still notifies a person.
 
 ### Functions
 
-| [`credential`](#pubcheck.detectors.credential)(text, ctx)                    | Credential-shaped strings, named by pattern; the secret itself is never returned.    |
-|-------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`dictionary_words`](#pubcheck.detectors.dictionary_words)()                       | Lowercased words of the system dictionary; empty when the machine has none.          |
-| [`findings`](#pubcheck.detectors.findings)(texts, ctx, \*[, detectors])    | `[(category, term)]`, each once, found by `detectors` in any of `texts`.             |
-| [`is_common`](#pubcheck.detectors.is_common)(word)                          | A stop word or a dictionary word (any case).                                         |
-| [`is_scanner_finding`](#pubcheck.detectors.is_scanner_finding)(finding)              | True for a credential an external scanner found (its term is `<scanner>:<rule>`).    |
-| [`mention`](#pubcheck.detectors.mention)(text, ctx)                       | `@login` and `@org/team` outside code spans and blocks: each notifies someone.       |
-| [`owner_relation`](#pubcheck.detectors.owner_relation)(text, ctx)                | Phrases that relay the owner's own preferences, corrections or relations.            |
-| [`private_doc_ref`](#pubcheck.detectors.private_doc_ref)(text, ctx)               | References to a private artefact: "see the owner digest", "in the private notes".    |
-| [`private_ref`](#pubcheck.detectors.private_ref)(text, ctx)                   | Private repos, companions, the operator's private patterns and this machine's paths. |
-| [`private_repo_names`](#pubcheck.detectors.private_repo_names)(private_slugs[, ...]) | Bare names of private repos distinctive enough to flag without their owner.          |
-| [`registry`](#pubcheck.detectors.registry)(text, ctx)                      | The registry's terms for this repo (`ctx["terms"]`) found in the text.               |
-| [`scanner_credential`](#pubcheck.detectors.scanner_credential)(text, ctx)            | What an external secret scanner finds, named `<scanner>:<rule id>`.                  |
-| [`session_link`](#pubcheck.detectors.session_link)(text, ctx)                  | Claude session links (not on commits, whose session links a commit hook strips).     |
+| [`credential`](#pubcheck.detectors.credential)(text, ctx)                    | Credential-shaped strings, named by pattern; the secret itself is never returned.                      |
+|-------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| [`dictionary_words`](#pubcheck.detectors.dictionary_words)()                       | Lowercased words of the system dictionary; empty when the machine has none.                            |
+| [`findings`](#pubcheck.detectors.findings)(texts, ctx, \*[, detectors])    | `[(category, term)]`, each once, found by `detectors` in any of `texts`.                               |
+| [`is_common`](#pubcheck.detectors.is_common)(word)                          | A stop word or a dictionary word (any case).                                                           |
+| [`is_scanner_finding`](#pubcheck.detectors.is_scanner_finding)(finding)              | True for a credential an external scanner found (its term is `<scanner>:<rule>`).                      |
+| [`mention`](#pubcheck.detectors.mention)(text, ctx)                       | `@login` and `@org/team` outside code spans and blocks: each notifies someone.                         |
+| [`names_term`](#pubcheck.detectors.names_term)(text, term)                   | Whether `text` has `term` as [`registry()`](#pubcheck.detectors.registry) looks for it. |
+| [`owner_relation`](#pubcheck.detectors.owner_relation)(text, ctx)                | Phrases that relay the owner's own preferences, corrections or relations.                              |
+| [`private_doc_ref`](#pubcheck.detectors.private_doc_ref)(text, ctx)               | References to a private artefact: "see the owner digest", "in the private notes".                      |
+| [`private_ref`](#pubcheck.detectors.private_ref)(text, ctx)                   | Private repos, companions, the operator's private patterns and this machine's paths.                   |
+| [`private_repo_names`](#pubcheck.detectors.private_repo_names)(private_slugs[, ...]) | Bare names of private repos distinctive enough to flag without their owner.                            |
+| [`registry`](#pubcheck.detectors.registry)(text, ctx)                      | The registry's terms for this repo (`ctx["terms"]`) found in the text.                                 |
+| [`scanner_credential`](#pubcheck.detectors.scanner_credential)(text, ctx)            | What an external secret scanner finds, named `<scanner>:<rule id>`.                                    |
+| [`session_link`](#pubcheck.detectors.session_link)(text, ctx)                  | Claude session links (not on commits, whose session links a commit hook strips).                       |
 
 ### Exceptions
 
@@ -196,6 +197,13 @@ False
 
 `@login` and `@org/team` outside code spans and blocks: each notifies someone.
 
+### pubcheck.detectors.names_term(text, term)
+
+Whether `text` has `term` as [`registry()`](#pubcheck.detectors.registry) looks for it.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### pubcheck.detectors.owner_relation(text, ctx)
 
 Phrases that relay the owner’s own preferences, corrections or relations.
@@ -235,6 +243,19 @@ machine nothing can be told apart from a word, so no name counts (see the tests)
 ### pubcheck.detectors.registry(text, ctx)
 
 The registry’s terms for this repo (`ctx["terms"]`) found in the text.
+
+An organisation or a project may be named like the operator’s own GitHub login: that
+term is not looked for in the name of a repository of theirs that is known to exist
+(`ctx["own_repositories"]`), alone or in its GitHub address.
+
+```pycon
+>>> ctx = {"terms": ["Octo"], "own_repositories": ["octo/app"]}
+>>> [registry(t, ctx) for t in ("see octo/app#2.", "https://github.com/octo/app.git")]
+[[], []]
+>>> [bool(registry(t, ctx)) for t in ("the Octo launch", "octo/wren", "octo/app2",
+...     "clients/octo/app", "https://gitlab.com/octo/app", "octo/app.xlsx")]
+[True, True, True, True, True, True]
+```
 
 ### pubcheck.detectors.scanner_credential(text, ctx)
 

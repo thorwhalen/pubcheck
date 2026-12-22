@@ -28,6 +28,7 @@ pubcheck.detectors
       is_common
       is_scanner_finding
       mention
+      names_term
       owner_relation
       private_doc_ref
       private_ref

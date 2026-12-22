@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-22 06:28 UTC** from commit 455e1f9 on branch main, for **pubcheck 0.0.20** (from pyproject.toml).
+This documentation was built on **2026-12-22 12:29 UTC** from commit d46b163 on branch main, for **pubcheck 0.0.21** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f |
+| Commit              | d46b163c672bd2ae1a573027c68a9049f06a77c3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 50990212500                                                                   |
+| Run          | 51057377623                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f (in the history of the built commit) |
+| Event commit | d46b163c672bd2ae1a573027c68a9049f06a77c3 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.20, the same as the documented version.
+Latest release: 0.0.21, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f
+git checkout d46b163c672bd2ae1a573027c68a9049f06a77c3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

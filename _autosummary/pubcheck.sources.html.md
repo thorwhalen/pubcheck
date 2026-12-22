@@ -43,20 +43,22 @@ For a shared target the same question is asked about its own readers
 
 ### Functions
 
-| [`audience_vocabulary`](#pubcheck.sources.audience_vocabulary)(audience, \*, budget)         | `(rows, available)`: the names that at least one of `audience`'s readers may not see.                                             |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| [`cache_key`](#pubcheck.sources.cache_key)(remote_url)                             | The cache's file name for a remote.                                                                                               |
-| [`cached_visibility`](#pubcheck.sources.cached_visibility)(\*[, now, directory])           | `{slug (lowercase): is_private}` from every fresh entry of the shared visibility cache.                                           |
-| [`companion_exists`](#pubcheck.sources.companion_exists)(slug, cache, \*, budget)         | Whether `slug` exists (remembered a day); `None` when it cannot be asked.                                                         |
-| [`gh_repo_view`](#pubcheck.sources.gh_repo_view)(slug, \*, budget)                    | `True` private, `False` public, `"missing"` no such repo, `None` unknown.                                                         |
-| [`look_up_named`](#pubcheck.sources.look_up_named)(texts, cache, \*, budget[, ...])    | `(private, unanswered)`: the private repositories `texts` name that `cache` does not know, and how many could not be asked about. |
-| [`lookup_visibility`](#pubcheck.sources.lookup_visibility)(slug, cache, \*, budget[, ...]) | `True` private, `False` public, `None` unknown (does not exist, or offline).                                                      |
-| [`origin`](#pubcheck.sources.origin)(directory, \*, budget)                     | `(slug, remote url)` of `directory`'s `origin`, or `(None, None)`.                                                                |
-| [`parse_slug`](#pubcheck.sources.parse_slug)(remote_url)                            | `owner/repo` from a github.com remote URL, else `None`.                                                                           |
-| [`repo_readership`](#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause]) | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`.                  |
-| [`terms_for`](#pubcheck.sources.terms_for)(vocab, repo)                            | The terms to scan for when posting to `repo`.                                                                                     |
-| [`vocabulary`](#pubcheck.sources.vocabulary)(\*, budget)                            | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.                                |
-| [`write_visibility`](#pubcheck.sources.write_visibility)(slug, is_private[, remote])      | Record a verdict in the shared cache's format.                                                                                    |
+| [`audience_vocabulary`](#pubcheck.sources.audience_vocabulary)(audience, \*, budget[, named])   | `(rows, available)`: the names that at least one of `audience`'s readers may not see.                                                                                                                          |
+|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`cache_key`](#pubcheck.sources.cache_key)(remote_url)                                | The cache's file name for a remote.                                                                                                                                                                            |
+| [`cached_visibility`](#pubcheck.sources.cached_visibility)(\*[, now, directory])              | `{slug (lowercase): is_private}` from every fresh entry of the shared visibility cache.                                                                                                                        |
+| [`companion_exists`](#pubcheck.sources.companion_exists)(slug, cache, \*, budget)            | Whether `slug` exists (remembered a day); `None` when it cannot be asked.                                                                                                                                      |
+| [`gh_repo_view`](#pubcheck.sources.gh_repo_view)(slug, \*, budget)                       | `True` private, `False` public, `"missing"` no such repo, `None` unknown.                                                                                                                                      |
+| [`look_up_named`](#pubcheck.sources.look_up_named)(texts, cache, \*, budget[, ...])       | `(private, unanswered)`: the private repositories `texts` name that `cache` does not know, and how many could not be asked about.                                                                              |
+| [`lookup_visibility`](#pubcheck.sources.lookup_visibility)(slug, cache, \*, budget[, ...])    | `True` private, `False` public, `None` unknown (does not exist, or offline).                                                                                                                                   |
+| [`origin`](#pubcheck.sources.origin)(directory, \*, budget)                        | `(slug, remote url)` of `directory`'s `origin`, or `(None, None)`.                                                                                                                                             |
+| [`own_logins`](#pubcheck.sources.own_logins)(audience)                                 | The operator's GitHub logins among the readers of `audience`.                                                                                                                                                  |
+| [`own_repositories`](#pubcheck.sources.own_repositories)(audience, cache, target)            | The repositories of the operator ([`own_logins()`](#pubcheck.sources.own_logins)) that are known to exist: the `target`, those of the visibility `cache`, and the public ones looked up lately. |
+| [`parse_slug`](#pubcheck.sources.parse_slug)(remote_url)                               | `owner/repo` from a github.com remote URL, else `None`.                                                                                                                                                        |
+| [`repo_readership`](#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause])    | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`.                                                                                               |
+| [`terms_for`](#pubcheck.sources.terms_for)(vocab, repo)                               | The terms to scan for when posting to `repo`.                                                                                                                                                                  |
+| [`vocabulary`](#pubcheck.sources.vocabulary)(\*, budget)                               | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.                                                                                                             |
+| [`write_visibility`](#pubcheck.sources.write_visibility)(slug, is_private[, remote])         | Record a verdict in the shared cache's format.                                                                                                                                                                 |
 
 ### pubcheck.sources.MAX_READERSHIP_PAUSE *= 0.5*
 
@@ -86,7 +88,7 @@ organisation, outsiders.
 
 Tries of the readership lookup (a second only when the first returned no JSON).
 
-### pubcheck.sources.audience_vocabulary(audience, `*`, budget)
+### pubcheck.sources.audience_vocabulary(audience, \*, budget, named=<function <lambda>>)
 
 `(rows, available)`: the names that at least one of `audience`’s readers may not see.
 
@@ -104,7 +106,8 @@ person acquaint can name, a reader or not: the seal may hold for a reader it cou
 match to that person. Without it a reader’s name is withheld from the others. It is the
 operator’s post, so the handle of a reader marked `is_self` is always left out as a
 person’s name, and so is the record acquaint says that address belongs to (never one
-that only shares the handle).
+that only shares the handle). acquaint is asked whose address it is only when
+`named(term)` says that the text has another term of a record with that handle.
 
 An answer about an audience is asked fresh and never cached: tiers and seals change, and
 a copy made for other readers, even the public one, may lack a name sealed from one of
@@ -157,6 +160,18 @@ when there is no answer.
 
 `(slug, remote url)` of `directory`’s `origin`, or `(None, None)`.
 
+### pubcheck.sources.own_logins(audience)
+
+The operator’s GitHub logins among the readers of `audience`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### pubcheck.sources.own_repositories(audience, cache, target)
+
+The repositories of the operator ([`own_logins()`](#pubcheck.sources.own_logins)) that are known to exist: the
+`target`, those of the visibility `cache`, and the public ones looked up lately.
+
 ### pubcheck.sources.parse_slug(remote_url)
 
 `owner/repo` from a github.com remote URL, else `None`.
@@ -188,9 +203,12 @@ person’s term equal to the owner goes alone. Short terms and common lowercase 
 
 `(rows, available)`: acquaint’s public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.
 
-When acquaint cannot answer, a copy up to `VOCAB_MAX_AGE` old serves. `available`
+When acquaint cannot answer, or could not read one of its records, a copy up to
+`VOCAB_MAX_AGE` old serves (with the names acquaint did give). `available`
 is False when there is nothing usable: no answer, no copy young enough, or an empty
-vocabulary (records not synced to this machine check no name at all).
+vocabulary (records not synced to this machine check no name at all). It is False too
+when a record could not be read and no copy serves; the names acquaint did give are
+still returned.
 
 ### pubcheck.sources.write_visibility(slug, is_private, remote=None)
 

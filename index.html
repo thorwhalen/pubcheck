@@ -175,7 +175,8 @@ data-aria-dark="Switch to auto color mode">
 <li><p><code class="docutils literal notranslate"><span class="pre">audience</span></code> is what <code class="docutils literal notranslate"><span class="pre">pubcheck.correspond.disclosure_audience</span></code> makes of correspond’s <code class="docutils literal notranslate"><span class="pre">Audience</span></code>. acquaint judges each listed reader by the tier and links you recorded for them, and the members nobody can list at the clearance recorded for their organisation or group, or as strangers when there is none.</p></li>
 <li><p>The readers’ own names pass (unless the record is sealed from somebody: a person acquaint can name, or a name it does not know), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers’ names are held too.</p></li>
 <li><p>With no <code class="docutils literal notranslate"><span class="pre">audience</span></code>, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.</p></li>
-<li><p>The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> and the write is held, as for a public target.</p></li>
+<li><p>The answer about an audience is asked fresh for each write. When acquaint cannot give it, or says that it could not read one of its records (it says so of a person’s main file, not yet of the others), an unattended check is <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> and the write is held. A public target is treated the same, except that a copy of the answer up to seven days old serves first.</p></li>
+<li><p>You are never a reader to hide a name from. correspond marks you on some channels; list your own addresses under <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> for the others (your address in Cc, or your login when <code class="docutils literal notranslate"><span class="pre">private_owner</span></code> is an organisation). An email to your own addresses only is not checked, not even for credentials, like any other conversation with yourself. An address that may be a mailing list (<code class="docutils literal notranslate"><span class="pre">team</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code> or <code class="docutils literal notranslate"><span class="pre">list</span></code> in its name, say) is always checked, yours or not.</p></li>
 </ul>
 <p>To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.</p>
 </section>
@@ -249,10 +250,15 @@ data-aria-dark="Switch to auto color mode">
 <td><p>(config only)</p></td>
 <td><p>none: GitHub organisations that are your own, e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;octo&quot;]</span></code>; see below</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">own_identities</span></code></p></td>
+<td><p>(config only)</p></td>
+<td><p>none: your own addresses, e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;github:octo&quot;,</span> <span class="pre">&quot;email:octo&#64;example.org&quot;,</span> <span class="pre">&quot;discord:80351110224678912&quot;]</span></code>; see below</p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">review_targets</span></code> and <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.</p>
+<p><code class="docutils literal notranslate"><span class="pre">review_targets</span></code>, <code class="docutils literal notranslate"><span class="pre">house_owners</span></code> and <code class="docutils literal notranslate"><span class="pre">own_identities</span></code> must be lists of strings: any other value makes the config invalid, and correspond’s check then holds every write.</p>
+<p><code class="docutils literal notranslate"><span class="pre">own_identities</span></code> says which readers are you, as <code class="docutils literal notranslate"><span class="pre">channel:address</span></code>: on GitHub your login, in an email the address, on another channel the id it gives your account, not a display name or a handle, where correspond lists the readers (it does for a direct chat, not for a Slack channel). An entry with no channel, or with a pattern, makes the config invalid. List only an address that nobody else reads: names are not held back from it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">house_owners</span></code> turns on a fourth audience for correspond writes, besides public, shared and you alone. A private repository owned by one of these organisations, with no outside collaborator and no pending invitation to the repository, is read only by the organisation’s members, who may see references to your own private work. In a house post <code class="docutils literal notranslate"><span class="pre">private_patterns</span></code> and this machine’s paths are not applied, and a private repository of a house owner (or its companion, when <code class="docutils literal notranslate"><span class="pre">private_owner</span></code> is one) is not flagged; a private repository that is not a house owner’s is still held, as are credentials and &#64;mentions. What no house member may see belongs under <code class="docutils literal notranslate"><span class="pre">review_targets</span></code>.</p>
 <p>List an organisation only if every member of it, present and future, and every app installed on its repositories may read references to your other private work. Invitations to the organisation itself are not checked (a repository’s are), and a user account listed here never makes a house target. Entries are GitHub logins, compared ASCII case-insensitively; anything else (a pattern, a blank) makes the config invalid.</p>
 <p>A write is a house write only when correspond’s audience has scope <code class="docutils literal notranslate"><span class="pre">org</span></code> with every collaborator and invitation listed, and one fresh GitHub GraphQL call (its own 4 s, tried again only when no JSON came back) answers for the repository asked about (not one it was transferred or renamed to) and says private (not internal), owned by an organisation, and zero outside collaborators. Anything less, including a failed or slow call, checks the write as shared, with the check’s full budget. A dry run makes the same call. A write to a would-be house target may wait up to about 4 seconds longer for that call. A review target is always held, whatever its owner.</p>
@@ -271,7 +277,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 06:28 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f">455e1f9</a> (main) · pubcheck 0.0.20 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 12:29 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/d46b163c672bd2ae1a573027c68a9049f06a77c3">d46b163</a> (main) · pubcheck 0.0.21 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -306,7 +312,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=056c92e6"></script>
+      <script src="_static/documentation_options.js?v=a11416ff"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

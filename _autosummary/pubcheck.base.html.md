@@ -32,6 +32,8 @@ True
 | [`DFLT_SETTINGS`](#pubcheck.base.DFLT_SETTINGS)        | The settings and their defaults.                                                                                                                     |
 | [`STRING_LIST_SETTINGS`](#pubcheck.base.STRING_LIST_SETTINGS) | The settings that must be lists of strings; anything else makes the config "invalid".                                                                |
 | [`GITHUB_LOGIN`](#pubcheck.base.GITHUB_LOGIN)         | what a `house_owners` entry and a house target's owner must be before they are compared.                                                             |
+| [`OWN_GITHUB_LOGIN`](#pubcheck.base.OWN_GITHUB_LOGIN)     | The operator's own login may also be an enterprise's (`octo_acme`) or an app's (`octo-app[bot]`).                                                    |
+| [`OWN_IDENTITY`](#pubcheck.base.OWN_IDENTITY)         | a channel, a colon, one address (no blank, no pattern).                                                                                              |
 | [`SETTINGS_ENV`](#pubcheck.base.SETTINGS_ENV)         | config only).                                                                                                                                        |
 
 ### Functions
@@ -39,6 +41,7 @@ True
 | [`ascii_lower`](#pubcheck.base.ascii_lower)(text)                       | `text` with ASCII letters lowercased only: a look-alike never folds into a login.                                             |
 |------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
 | [`cache_dir`](#pubcheck.base.cache_dir)()                             | Where the vocabulary and the companion answers are cached.                                                                    |
+| [`is_own_identity`](#pubcheck.base.is_own_identity)(entry)                  | Whether `entry` is one address with its channel, as `own_identities` lists them.                                              |
 | [`log_event`](#pubcheck.base.log_event)(\*\*fields)                   | Append one event to the private log; never raises.                                                                            |
 | [`settings`](#pubcheck.base.settings)([overrides])                   | [`DFLT_SETTINGS`](#pubcheck.base.DFLT_SETTINGS), then the config file, then the environment, then `overrides`. |
 | [`text_hash`](#pubcheck.base.text_hash)(\*texts)                      | A short hash of the texts: pairs log events and desk items without copying the text.                                          |
@@ -87,7 +90,7 @@ which runs on until its own end.
 
 Whether a lookup ran out of time or was skipped for lack of it.
 
-### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'house_owners': (), 'private_issues': None, 'private_owner': None, 'private_patterns': (), 'review_targets': ()}*
+### pubcheck.base.DFLT_SETTINGS *= {'budget_seconds': 12.0, 'credential_scanner': None, 'hold_label': 'escalate', 'hold_repo': None, 'house_owners': (), 'own_identities': (), 'private_issues': None, 'private_owner': None, 'private_patterns': (), 'review_targets': ()}*
 
 The settings and their defaults. Everything that names the operator’s own repos or
 folders is unset by default and lives in their config file, never in this code:
@@ -117,6 +120,18 @@ and a house target’s owner must be before they are compared.
 * **Type:**
   A GitHub login (ASCII letters, digits, inner hyphens)
 
+### pubcheck.base.OWN_GITHUB_LOGIN *= re.compile('[A-Za-z0-9](?:[A-Za-z0-9_-]\*[A-Za-z0-9])?(?:\\\\[bot\\\\])?', re.ASCII)*
+
+The operator’s own login may also be an enterprise’s (`octo_acme`) or an app’s
+(`octo-app[bot]`).
+
+### pubcheck.base.OWN_IDENTITY *= re.compile('([a-z][a-z0-9_-]\*):([^\\\\s\*?]+)', re.ASCII)*
+
+a channel, a colon, one address (no blank, no pattern).
+
+* **Type:**
+  An `own_identities` entry
+
 ### pubcheck.base.REAP_SECONDS *= 0.2*
 
 Seconds to reap a killed lookup (its pipes may be held by a process outside its group).
@@ -132,7 +147,7 @@ config only).
 
 A check slower than this (seconds) logs what its lookups cost, to find the slow one.
 
-### pubcheck.base.STRING_LIST_SETTINGS *= ('review_targets', 'house_owners')*
+### pubcheck.base.STRING_LIST_SETTINGS *= ('review_targets', 'house_owners', 'own_identities')*
 
 The settings that must be lists of strings; anything else makes the config “invalid”.
 
@@ -154,6 +169,20 @@ Where the vocabulary and the companion answers are cached.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### pubcheck.base.is_own_identity(entry)
+
+Whether `entry` is one address with its channel, as `own_identities` lists them.
+
+```pycon
+>>> [is_own_identity(e) for e in ("github:octo", "email:octo@example.org", "slack:U0123")]
+[True, True, True]
+>>> [is_own_identity(e) for e in ("octo", "github:@octo", "email:octo", "email:*@example.org")]
+[False, False, False, False]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### pubcheck.base.log_event(\*\*fields)
 
@@ -177,10 +206,11 @@ Append one event to the private log; never raises.
 file as an empty one. `"absent"` (no file anywhere, a user who never configured
 pubcheck) is told apart from the others so a caller can choose.
 
-`review_targets` and `house_owners` must be lists of strings: any other value (a
-string, which would split into letters) makes `config_status` `"invalid"` and the
-setting empty, so a caller that fails closed holds everything. `house_owners`
-entries are stripped and must then be GitHub logins ([`GITHUB_LOGIN`](#pubcheck.base.GITHUB_LOGIN)).
+`review_targets`, `house_owners` and `own_identities` must be lists of strings:
+any other value (a string, which would split into letters) makes `config_status`
+`"invalid"` and the setting empty, so a caller that fails closed holds everything.
+The entries of the last two are stripped, and must then be GitHub logins
+([`GITHUB_LOGIN`](#pubcheck.base.GITHUB_LOGIN)) and addresses with their channel ([`is_own_identity()`](#pubcheck.base.is_own_identity)).
 
 ```pycon
 >>> settings({"house_owners": [" octo "]})["house_owners"]
@@ -188,6 +218,8 @@ entries are stripped and must then be GitHub logins ([`GITHUB_LOGIN`](#pubcheck.
 >>> settings({"house_owners": "octo"})["config_status"]
 'invalid'
 >>> settings({"house_owners": ["octo/*"]})["config_status"]
+'invalid'
+>>> settings({"own_identities": ["octo@example.org"]})["config_status"]
 'invalid'
 ```
 

@@ -179,20 +179,23 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### pubcheck.correspond.disclosure_audience(target, audience, `*`, draft=None, operator=None)
+### pubcheck.correspond.disclosure_audience(target, audience, `*`, draft=None, operator=None, own_identities=())
 
 `audience` as the record [`pubcheck.check()`](pubcheck.html.md#pubcheck.check) takes, so that a reader nobody
 could list, or may not know, is never assumed cleared.
 
 - The scope is kept, except that it becomes `public` (every unlisted reader a
   stranger) when a `named` audience, or a GitHub repository, has readers correspond
-  could not list, or the draft goes to an address the audience does not have. A group’s or an organisation’s unlisted members are judged at the
-  clearance recorded for it.
-- `operator` (the GitHub login of `private_owner`) is marked `is_self`, listed or
+  could not list, or the draft goes to an address the audience does not have. A
+  group’s or an organisation’s unlisted members are judged at the clearance recorded
+  for it.
+- A reader of an email this draft does not go to (an earlier draft’s copy) is left out.
+- `operator` (the GitHub login of `private_owner`) and `own_identities`
+  (`channel:address`, the setting) are marked `is_self`, listed or
   not: nothing is held back from them, and their own name is on the post anyway.
 - `readers_know_each_other` lets the readers’ own names through. It is false when one
-  is hidden from the others (a Bcc address, an invitation not accepted yet), when the
-  audience of an email has a reader this draft does not go to, or when
+  is hidden from the others (a Bcc address but the operator’s, an invitation not
+  accepted yet), or when
   the scope became `public`: a reader nobody could list may not know them either.
 
 ```pycon
@@ -207,6 +210,11 @@ could list, or may not know, is never assumed cleared.
 >>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada", authority=PENDING)]))
 >>> d["readers_know_each_other"]
 False
+>>> mail = [R(channel="email", native_id=f"{n}@example.org") for n in ("ada", "me")]
+>>> d = disclosure_audience("email:ada@example.org", A(scope="named", readers=mail),
+...     own_identities=["email:me@example.org"])
+>>> [(r["native_id"], r["is_self"]) for r in d["readers"]]
+[('ada@example.org', False), ('me@example.org', True)]
 ```
 
 * **Return type:**

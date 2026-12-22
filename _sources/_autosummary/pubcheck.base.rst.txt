@@ -14,6 +14,8 @@ pubcheck.base
       DFLT_SETTINGS
       STRING_LIST_SETTINGS
       GITHUB_LOGIN
+      OWN_GITHUB_LOGIN
+      OWN_IDENTITY
       SETTINGS_ENV
    
    .. rubric:: Functions
@@ -22,6 +24,7 @@ pubcheck.base
    
       ascii_lower
       cache_dir
+      is_own_identity
       log_event
       settings
       text_hash
