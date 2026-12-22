@@ -55,6 +55,8 @@ VOCAB_MAX_AGE = (
 COMPANION_TTL = 24 * 60 * 60
 #: The most lookups one check makes for the repositories its text names, and their seconds.
 NAMED_LOOKUPS = 5
+#: How many times its limit a lookup may ask in all, when what it finds is public.
+NAMED_ROUNDS = 4
 NAMED_SECONDS = 4.0
 NAMED_MISSING_TTL = 60 * 60
 ACQUAINT_CANDIDATES = ("~/.pyenv/shims/acquaint", "~/.local/bin/acquaint")
@@ -87,8 +89,28 @@ def cache_key(remote_url):
     return re.sub(r"[^A-Za-z0-9._-]", "_", remote_url)
 
 
+def _read_json(file: Path):
+    """What ``file`` holds; ``None`` when it cannot be read."""
+    try:
+        return json.loads(file.read_text())
+    except (OSError, ValueError, RecursionError):  # the last: nested too deep
+        return None
+
+
+def _is_recent(when, *, ttl: float, now: float) -> bool:
+    """Whether ``when``, read from a file that may be damaged, is a time of the last
+    ``ttl`` seconds.
+
+    >>> [_is_recent(w, ttl=60, now=100) for w in (50, 40, 101, 10**400, True, "50", None)]
+    [True, False, False, False, False, False, False]
+    """
+    # compared, not subtracted: a huge integer does not fit a float
+    return type(when) in (int, float) and now - ttl < when <= now
+
+
 def cached_visibility(*, now=None, directory=None):
-    """``{slug (lowercase): is_private}`` from every fresh entry of the shared visibility cache."""
+    """``{slug (lowercase): is_private}`` from every fresh entry of the shared visibility
+    cache; a damaged file is passed over."""
     now = time.time() if now is None else now
     d = directory or _visibility_dir()
     out = {}
@@ -97,14 +119,15 @@ def cached_visibility(*, now=None, directory=None):
     except OSError:
         return out
     for f in files:
-        try:
-            data = json.loads(f.read_text())
-        except (OSError, ValueError):
+        data = _read_json(f)
+        if not isinstance(data, dict):
             continue
-        slug = data.get("slug") or parse_slug(data.get("remote", ""))
-        checked, private = data.get("checked_at"), data.get("is_private")
-        if slug and isinstance(private, bool) and isinstance(checked, (int, float)):
-            if 0 <= now - checked < VISIBILITY_TTL:
+        slug, remote = data.get("slug"), data.get("remote")
+        if not slug and isinstance(remote, str):
+            slug = parse_slug(remote)
+        private = data.get("is_private")
+        if slug and isinstance(slug, str) and isinstance(private, bool):
+            if _is_recent(data.get("checked_at"), ttl=VISIBILITY_TTL, now=now):
                 out[slug.lower()] = private
     return out
 
@@ -259,18 +282,13 @@ def lookup_visibility(slug, cache, *, budget: Budget, remote=None):
 
 def _existence() -> dict:
     """``{slug (lowercase): {exists, private, checked_at}}``: the answers of the last day."""
-    try:
-        known = json.loads((cache_dir() / "companions.json").read_text())
-    except (OSError, ValueError, RecursionError):  # the last: nested too deep
-        return {}
+    known, now = _read_json(cache_dir() / "companions.json"), time.time()
     if not isinstance(known, dict):
         return {}
-    now = time.time()
 
     def recent(hit):
         when = hit.get("checked_at") if isinstance(hit, dict) else None
-        # compared, not subtracted: a huge integer does not fit a float
-        return type(when) in (int, float) and now - COMPANION_TTL < when <= now
+        return _is_recent(when, ttl=COMPANION_TTL, now=now)
 
     return {slug: hit for slug, hit in known.items() if recent(hit)}
 
@@ -323,8 +341,10 @@ def look_up_named(
     """``(private, unanswered)``: the private repositories ``texts`` name that ``cache``
     does not know, and how many could not be asked about.
 
-    At most ``limit`` are looked up (:func:`~pubcheck.named.named_slugs`' first),
-    :data:`NAMED_LOOKUPS` at a time, within ``seconds`` and leaving ``reserve`` seconds of
+    At most ``limit`` are looked up (:func:`~pubcheck.named.named_slugs`' first), not
+    counting those that prove public (a list of requirements would take every place), nor
+    more than :data:`NAMED_ROUNDS` times that in all; :data:`NAMED_LOOKUPS` at a time, within
+    ``seconds`` and leaving ``reserve`` seconds of
     ``budget`` for what comes after. Neither ``target`` nor those of ``skip_owners`` are
     asked about, and a text with a credential in it (held for that) is not read at all. A
     former name of ``target``, which GitHub answers for with the target, is not private.
@@ -362,10 +382,15 @@ def look_up_named(
     ]
     if not named:
         return [], 0
-    asked = named[:limit]
     share = Budget(min(seconds, budget.left(float("inf")) - reserve))
-    with ThreadPoolExecutor(min(len(asked), NAMED_LOOKUPS)) as pool:
-        found = dict(zip(asked, pool.map(lambda slug: _view(slug, budget=share), asked)))
+    found: dict[str, tuple] = {}
+    places, waiting = limit, named[: limit * NAMED_ROUNDS]
+    with ThreadPoolExecutor(min(len(waiting), NAMED_LOOKUPS)) as pool:
+        while places > 0 and waiting:  # out of time, each is unanswered at once
+            asked, waiting = waiting[:places], waiting[places:]
+            answers = pool.map(lambda slug: _view(slug, budget=share), asked)
+            found.update(zip(asked, answers))
+            places -= sum(found[slug][0] is not False for slug in asked)
     budget.lookups += share.lookups
     own = {s for s, (_, name) in found.items() if name.lower() == (target or "").lower()}
     named = [slug for slug in named if slug not in own]
