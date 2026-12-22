@@ -238,7 +238,7 @@ def check(
     caller already knows (correspond's audience). ``shared`` says the target is private
     but read by others than the operator (it implies a known, non-public visibility):
     :data:`~pubcheck.detectors.SHARED_DETECTORS` run. ``audience`` says who its readers
-    are, as a correspond ``Audience`` record (see
+    are, as :func:`pubcheck.correspond.disclosure_audience` writes them (see
     :func:`~pubcheck.sources.audience_vocabulary`): the names one of them may not see are
     withheld. Without it the readers are unknown, and the names withheld are those a public
     reader may not see. It is ignored unless ``shared``, and for a ``house``.
@@ -391,7 +391,7 @@ def _judge(
                 f"the text is longer than {MAX_TEXT} characters, which is not checked"
             )
             return logged("unavailable", reason=verdict.reason)
-        if house:  # its detectors look for no names
+        if house or not texts:  # its detectors look for no names; a close has no text
             vocab, available = [], True
         else:
             vocab, available = audience_vocabulary(readers if shared else None, budget=b)

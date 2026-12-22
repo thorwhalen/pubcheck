@@ -294,7 +294,8 @@ def _acquaint():
 
 def _disclosure(audience: str, budget: Budget) -> dict | None:
     """acquaint's disclosure answer for ``audience`` (JSON), or ``None`` when it has none
-    (not installed, out of time, a failure, an answer without a vocabulary)."""
+    (not installed, out of time, a failure, an answer without a vocabulary, or with a row
+    that does not say which term of which record it withholds)."""
     exe = _acquaint()
     if not exe:
         return None
@@ -307,16 +308,17 @@ def _disclosure(audience: str, budget: Budget) -> dict | None:
         return None
     if not isinstance(answer, dict) or not isinstance(answer.get("vocabulary"), list):
         return None
+    for row in answer["vocabulary"]:
+        if not isinstance(row, dict):
+            return None
+        if not all(isinstance(row.get(k), str) for k in ("term", "entity")):
+            return None
     return answer
 
 
 def _rows(answer: Mapping) -> list[dict]:
     """The ``{term, entity}`` rows of a disclosure answer's vocabulary."""
-    return [
-        {"term": v.get("term"), "entity": v.get("entity")}
-        for v in answer["vocabulary"]
-        if isinstance(v, dict)
-    ]
+    return [{"term": v["term"], "entity": v["entity"]} for v in answer["vocabulary"]]
 
 
 def _fetch_vocabulary(budget: Budget):
@@ -339,46 +341,55 @@ def _vocabulary_file() -> tuple[list, bool] | None:
 def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
     """``(rows, available)``: the names that at least one of ``audience``'s readers may not see.
 
-    ``audience`` is a correspond ``Audience`` record (``ref``, ``scope``, ``readers``,
-    ``complete``), which acquaint judges: each listed reader by their own clearance, the
-    readers it cannot list as strangers or at their organisation's recorded clearance.
-    ``None`` means the readers are unknown: every name a public reader may not see is
-    withheld (:func:`vocabulary`).
+    ``audience`` is the record :func:`pubcheck.correspond.disclosure_audience` makes of a
+    correspond ``Audience``, which acquaint judges: each listed reader by their own
+    clearance, the readers it cannot list as strangers or at their organisation's recorded
+    clearance. Any other mapping (one that does not say ``readers_know_each_other``, such
+    as an ``Audience`` as correspond writes it) has not been checked for readers nobody
+    could list, so it is judged as read by strangers too. ``None`` means the readers are
+    unknown: every name a public reader may not see is withheld (:func:`vocabulary`).
 
     With ``audience["readers_know_each_other"]`` true, the listed readers' own names are
     left out (they are who the post is written to), except for a record sealed from one of
-    them. Without it a reader's name is withheld from the others. The operator's own (the
-    person with the handle of a reader marked ``is_self``) are always left out: it is their
-    post.
+    them, or whose seal acquaint could not resolve. Without it a reader's name is withheld
+    from the others. The operator's own (the one person with the handle of a reader marked
+    ``is_self``; nobody's when two have it) are always left out: it is their post.
 
     Asked fresh and never cached: tiers and seals change, and a copy made for other
     readers, even the public one, may lack a name sealed from one of these. So when
-    acquaint cannot answer, or knows no record at all, ``available`` is False.
+    acquaint cannot answer, knows no record at all, or could not read one of them (its
+    terms are then a best effort), ``available`` is False.
     """
     if audience is None:
         return vocabulary(budget=budget)
+    if not isinstance(audience.get("readers_know_each_other"), bool):
+        audience = {**audience, "scope": "public"}
     from_file = _vocabulary_file()
     if from_file is not None:
         return from_file
     answer = _disclosure(json.dumps(dict(audience)), budget)
-    if answer is None or not answer.get("entities"):
+    gaps = (answer or {}).get("gaps") or {}
+    if answer is None or not answer.get("entities") or gaps.get("unreadable"):
         return [], False
-    rows = [v for v in answer["vocabulary"] if isinstance(v, dict)]
+    rows = answer["vocabulary"]
     own = {
         str(r.get("handle")).lower()
         for r in audience.get("readers") or ()
         if r.get("is_self") and r.get("handle")
     }
     present = {
-        v.get("entity")
+        v["entity"]
         for v in rows
-        if str(v.get("term")).lower() in own
-        and str(v.get("entity")).startswith("person:")
+        if v["term"].lower() in own and v["entity"].startswith("person:")
     }
+    if len(present) > 1:  # a handle two people have, on two platforms
+        present = set()
     people = answer.get("people")
     if audience.get("readers_know_each_other") is True and isinstance(people, dict):
         present |= {f"person:{slug}" for slug in people}
-    kept = [v for v in rows if v.get("entity") not in present or v.get("sealed_from")]
+    # "person:ada: <the seal that names nobody>"
+    present -= {str(g).partition(": ")[0] for g in gaps.get("unresolved_seals") or ()}
+    kept = [v for v in rows if v["entity"] not in present or v.get("sealed_from")]
     return _rows({"vocabulary": kept}), True
 
 

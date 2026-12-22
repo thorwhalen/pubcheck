@@ -117,6 +117,10 @@ NAMED, OPERATOR, ORG = "named", "operator", "org"
 UNLISTED = "collaborators and team members the gh account cannot list"
 #: The same for invitations it could not list (an invited person reads once they accept).
 UNLISTED_INVITES = "invitations to the repository that the gh account cannot list (an invited person reads it once they accept)"
+#: In the reader class of a GitHub repository every organisation of an enterprise reads.
+INTERNAL = "(internal visibility)"
+#: correspond's ``widening`` flag of an email to what may be a mailing list.
+LIST = "list_expansion"
 #: correspond's ``authority`` of a reader who was invited and has not accepted yet.
 PENDING = "pending invitation"
 HOUSE_WORDS = "a private repository of the operator's own organisations"
@@ -288,26 +292,29 @@ def _org_without_invitations(audience: Any) -> bool:
 
 def _readers_listed(audience: Any) -> bool:
     """Whether a ``named`` or GitHub audience lists its readers well enough to judge it by
-    them. A complete one does; an email does (its addresses; correspond never calls one
-    complete, since a mailbox can forward); a GitHub repository does unless its
-    collaborators or invitations could not be listed. Anything else may have a reader
-    nobody listed.
+    them. A complete one does; an email does unless an address may be a mailing list
+    (correspond never calls one complete, since a mailbox can forward); a GitHub repository
+    does unless its collaborators or invitations could not be listed, or the whole
+    enterprise reads it. Anything else may have a reader nobody listed.
 
     >>> R = lambda channel: type("R", (), {"channel": channel})()
-    >>> A = lambda complete=False, readers=(), classes=(): type(
-    ...     "A", (), {"complete": complete, "readers": readers, "classes": classes})()
+    >>> A = lambda complete=False, readers=(), classes=(), widening=(): type("A", (), {
+    ...     "complete": complete, "readers": readers, "classes": classes, "widening": widening})()
     >>> [_readers_listed(a) for a in (A(True), A(readers=[R("email")]), A(readers=[R("github")]))]
     [True, True, True]
     >>> [_readers_listed(a) for a in (A(), A(readers=[R("gdrive")]),
-    ...     A(readers=[R("github")], classes=[UNLISTED_INVITES]))]
-    [False, False, False]
+    ...     A(readers=[R("email")], widening=[LIST]),
+    ...     A(readers=[R("github")], classes=[UNLISTED_INVITES]),
+    ...     A(readers=[R("github")], classes=[f"every member {INTERNAL}"]))]
+    [False, False, False, False, False]
     """
     if getattr(audience, "complete", False) is True:
         return True
     channels = {str(getattr(r, "channel", "")) for r in _readers(audience)}
     if channels == {"email"}:
-        return True
-    return channels == {"github"} and not _unlisted_classes(audience)
+        return LIST not in (getattr(audience, "widening", ()) or ())
+    internal = any(INTERNAL in str(c) for c in getattr(audience, "classes", ()) or ())
+    return channels == {"github"} and not internal and not _unlisted_classes(audience)
 
 
 def _readers(audience: Any) -> list:
@@ -336,7 +343,8 @@ def disclosure_audience(
     - ``operator`` (the GitHub login of ``private_owner``) is marked ``is_self``, listed or
       not: nothing is held back from them, and their own name is on the post anyway.
     - ``readers_know_each_other`` lets the readers' own names through. It is false when one
-      is hidden from the others: a Bcc address, or an invitation not accepted yet.
+      is hidden from the others (a Bcc address, an invitation not accepted yet), or when
+      the scope became ``public``: a reader nobody could list may not know them either.
 
     >>> R = lambda **kw: type("R", (), {"channel": "github", "native_id": "1", **kw})()
     >>> A = lambda **kw: type("A", (), {"scope": "org", "classes": (), **kw})()
@@ -344,8 +352,8 @@ def disclosure_audience(
     >>> d["scope"], [(r["handle"], r["is_self"]) for r in d["readers"]], d["readers_know_each_other"]
     ('org', [('Me', True), ('ada', False)], True)
     >>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada")], classes=[UNLISTED]))
-    >>> d["scope"]
-    'public'
+    >>> d["scope"], d["readers_know_each_other"]
+    ('public', False)
     >>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada", authority=PENDING)]))
     >>> d["readers_know_each_other"]
     False
@@ -354,7 +362,9 @@ def disclosure_audience(
     on_github = target.startswith("github:")
     if (scope == NAMED or on_github) and not _readers_listed(audience):
         scope = PUBLIC
-    hidden = bool(getattr(draft, "bcc", ()) or ()) or _has_pending(audience)
+    hidden = (
+        scope == PUBLIC or bool(getattr(draft, "bcc", ()) or ()) or _has_pending(audience)
+    )
 
     def is_operator(reader, channel, handle) -> bool:
         if getattr(reader, "is_self", False) is True:
