@@ -107,7 +107,7 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.core.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.core.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None, named_private=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
@@ -133,8 +133,12 @@ with no owners excuses no repository). `public` with `shared` or `house` is a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.
 
 An unattended check asks GitHub for the visibility instead of trusting a cached
-“private” (a repo made public today must not pass unscanned), and holds a text longer
-than `MAX_TEXT` as unavailable.
+“private” (a repo made public today must not pass unscanned), asks about the
+repositories the text names that this machine never looked up (a few, see
+[`look_up_named()`](pubcheck.sources.html.md#pubcheck.sources.look_up_named); a caller that has asked already, as
+[`pubcheck.diff`](pubcheck.diff.html.md#module-pubcheck.diff) does once for a whole change, passes the private ones as
+`named_private` and nothing is asked), and holds a text longer than `MAX_TEXT` as
+unavailable.
 
 * **Return type:**
   [`Verdict`](#pubcheck.core.Verdict)

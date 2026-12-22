@@ -16,9 +16,10 @@ naming where and which categories, never the text itself.
 
 ### Module Attributes
 
-| [`BODY`](#pubcheck.diff.BODY)   | The place name of the PR body among the checked texts.                                         |
-|---------------------------------------------------------|------------------------------------------------------------------------------------------------|
-| [`CHUNK`](#pubcheck.diff.CHUNK)  | Characters per check; below `MAX_TEXT` (longer texts are held unchecked) with room for `more`. |
+| [`BODY`](#pubcheck.diff.BODY)                    | The place name of the PR body among the checked texts.                                         |
+|--------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`CHUNK`](#pubcheck.diff.CHUNK)                   | Characters per check; below `MAX_TEXT` (longer texts are held unchecked) with room for `more`. |
+| [`NAMED_LOOKUPS_IN_CHANGE`](#pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE) | The most repositories one unattended change is looked up for, and the seconds it takes.        |
 
 ### Functions
 
@@ -53,6 +54,10 @@ One text of a change that did not pass: where, the decision and the categories.
 #### *property* exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
 1 for a flag, 2 for anything that could not be checked.
+
+### pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE *= 20*
+
+The most repositories one unattended change is looked up for, and the seconds it takes.
 
 ### pubcheck.diff.added_lines(base='origin/main', `*`, repo_dir=None, head='HEAD')
 

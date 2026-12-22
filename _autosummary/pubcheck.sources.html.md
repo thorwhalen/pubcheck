@@ -7,7 +7,9 @@ What the check looks up: a repo’s visibility, the acquaint registry, private c
 24 h; one JSON file per remote: `remote`, `slug`, `is_private`, `checked_at`). Every
 fresh entry is read, whatever its remote spelling. A miss asks `gh repo view` and records
 the answer in the same format. Unknown (offline, no `gh`, no such repo) is `None`,
-which the check treats as public.
+which the check treats as public. An unattended check also asks about the repositories
+its text names and the cache does not know ([`look_up_named()`](#pubcheck.sources.look_up_named)), so that one nobody
+worked in on this machine is not published by its name.
 
 **Readership** ([`repo_readership()`](#pubcheck.sources.repo_readership)) is one fresh GraphQL call, never cached: a
 repository’s visibility, whether an organisation owns it, and how many outside
@@ -32,27 +34,29 @@ For a shared target the same question is asked about its own readers
 
 ### Module Attributes
 
-| [`READERSHIP_QUERY`](#pubcheck.sources.READERSHIP_QUERY)     | the name GitHub answers for (a transferred or renamed repository is followed to its new name), visibility, organisation, outsiders.   |
-|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| [`READERSHIP_TRIES`](#pubcheck.sources.READERSHIP_TRIES)     | Tries of the readership lookup (a second only when the first returned no JSON).                                                       |
-| [`READERSHIP_PAUSE`](#pubcheck.sources.READERSHIP_PAUSE)     | Seconds between two tries of the readership lookup.                                                                                   |
-| [`MAX_READERSHIP_PAUSE`](#pubcheck.sources.MAX_READERSHIP_PAUSE) | a write is waiting.                                                                                                                   |
+| [`NAMED_LOOKUPS`](#pubcheck.sources.NAMED_LOOKUPS)        | The most lookups one check makes for the repositories its text names, and their seconds.                                            |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| [`READERSHIP_QUERY`](#pubcheck.sources.READERSHIP_QUERY)     | the name GitHub answers for (a transferred or renamed repository is followed to its new name), visibility, organisation, outsiders. |
+| [`READERSHIP_TRIES`](#pubcheck.sources.READERSHIP_TRIES)     | Tries of the readership lookup (a second only when the first returned no JSON).                                                     |
+| [`READERSHIP_PAUSE`](#pubcheck.sources.READERSHIP_PAUSE)     | Seconds between two tries of the readership lookup.                                                                                 |
+| [`MAX_READERSHIP_PAUSE`](#pubcheck.sources.MAX_READERSHIP_PAUSE) | a write is waiting.                                                                                                                 |
 
 ### Functions
 
-| [`audience_vocabulary`](#pubcheck.sources.audience_vocabulary)(audience, \*, budget)         | `(rows, available)`: the names that at least one of `audience`'s readers may not see.                            |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| [`cache_key`](#pubcheck.sources.cache_key)(remote_url)                             | The cache's file name for a remote.                                                                              |
-| [`cached_visibility`](#pubcheck.sources.cached_visibility)(\*[, now, directory])           | `{slug (lowercase): is_private}` from every fresh entry of the shared visibility cache.                          |
-| [`companion_exists`](#pubcheck.sources.companion_exists)(slug, cache, \*, budget)         | Whether `slug` exists (remembered a day); `None` when it cannot be asked.                                        |
-| [`gh_repo_view`](#pubcheck.sources.gh_repo_view)(slug, \*, budget)                    | `True` private, `False` public, `"missing"` no such repo, `None` unknown.                                        |
-| [`lookup_visibility`](#pubcheck.sources.lookup_visibility)(slug, cache, \*, budget[, ...]) | `True` private, `False` public, `None` unknown (does not exist, or offline).                                     |
-| [`origin`](#pubcheck.sources.origin)(directory, \*, budget)                     | `(slug, remote url)` of `directory`'s `origin`, or `(None, None)`.                                               |
-| [`parse_slug`](#pubcheck.sources.parse_slug)(remote_url)                            | `owner/repo` from a github.com remote URL, else `None`.                                                          |
-| [`repo_readership`](#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause]) | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`. |
-| [`terms_for`](#pubcheck.sources.terms_for)(vocab, repo)                            | The terms to scan for when posting to `repo`.                                                                    |
-| [`vocabulary`](#pubcheck.sources.vocabulary)(\*, budget)                            | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.               |
-| [`write_visibility`](#pubcheck.sources.write_visibility)(slug, is_private[, remote])      | Record a verdict in the shared cache's format.                                                                   |
+| [`audience_vocabulary`](#pubcheck.sources.audience_vocabulary)(audience, \*, budget)         | `(rows, available)`: the names that at least one of `audience`'s readers may not see.                                             |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| [`cache_key`](#pubcheck.sources.cache_key)(remote_url)                             | The cache's file name for a remote.                                                                                               |
+| [`cached_visibility`](#pubcheck.sources.cached_visibility)(\*[, now, directory])           | `{slug (lowercase): is_private}` from every fresh entry of the shared visibility cache.                                           |
+| [`companion_exists`](#pubcheck.sources.companion_exists)(slug, cache, \*, budget)         | Whether `slug` exists (remembered a day); `None` when it cannot be asked.                                                         |
+| [`gh_repo_view`](#pubcheck.sources.gh_repo_view)(slug, \*, budget)                    | `True` private, `False` public, `"missing"` no such repo, `None` unknown.                                                         |
+| [`look_up_named`](#pubcheck.sources.look_up_named)(texts, cache, \*, budget[, ...])    | `(private, unanswered)`: the private repositories `texts` name that `cache` does not know, and how many could not be asked about. |
+| [`lookup_visibility`](#pubcheck.sources.lookup_visibility)(slug, cache, \*, budget[, ...]) | `True` private, `False` public, `None` unknown (does not exist, or offline).                                                      |
+| [`origin`](#pubcheck.sources.origin)(directory, \*, budget)                     | `(slug, remote url)` of `directory`'s `origin`, or `(None, None)`.                                                                |
+| [`parse_slug`](#pubcheck.sources.parse_slug)(remote_url)                            | `owner/repo` from a github.com remote URL, else `None`.                                                                           |
+| [`repo_readership`](#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause]) | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`.                  |
+| [`terms_for`](#pubcheck.sources.terms_for)(vocab, repo)                            | The terms to scan for when posting to `repo`.                                                                                     |
+| [`vocabulary`](#pubcheck.sources.vocabulary)(\*, budget)                            | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.                                |
+| [`write_visibility`](#pubcheck.sources.write_visibility)(slug, is_private[, remote])      | Record a verdict in the shared cache's format.                                                                                    |
 
 ### pubcheck.sources.MAX_READERSHIP_PAUSE *= 0.5*
 
@@ -60,6 +64,10 @@ a write is waiting.
 
 * **Type:**
   The longest pause between two tries, whatever a caller asks
+
+### pubcheck.sources.NAMED_LOOKUPS *= 5*
+
+The most lookups one check makes for the repositories its text names, and their seconds.
 
 ### pubcheck.sources.READERSHIP_PAUSE *= 0.25*
 
@@ -118,6 +126,27 @@ Whether `slug` exists (remembered a day); `None` when it cannot be asked.
 ### pubcheck.sources.gh_repo_view(slug, `*`, budget)
 
 `True` private, `False` public, `"missing"` no such repo, `None` unknown.
+
+### pubcheck.sources.look_up_named(texts, cache, `*`, budget, owners=(), skip_owners=(), target=None, limit=5, seconds=4.0, reserve=0.0)
+
+`(private, unanswered)`: the private repositories `texts` name that `cache`
+does not know, and how many could not be asked about.
+
+At most `limit` are looked up ([`named_slugs()`](pubcheck.named.html.md#pubcheck.named.named_slugs)’ first),
+[`NAMED_LOOKUPS`](#pubcheck.sources.NAMED_LOOKUPS) at a time, within `seconds` and leaving `reserve` seconds of
+`budget` for what comes after. Neither `target` nor those of `skip_owners` are
+asked about, and a text with a credential in it (held for that) is not read at all.
+
+The answers are for the caller: neither `cache` nor the visibility cache on disk
+learns them, or a text could change what other checks do (a private one would excuse a
+later post *to* it from being scanned, a public one would free the bare name of the
+operator’s own private repository). They are remembered apart: a public one for a day, one
+GitHub does not show this account for an hour (another account may see it). A private one is
+asked about again each time, since it may have been opened; what is remembered serves
+when there is no answer.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### pubcheck.sources.lookup_visibility(slug, cache, `*`, budget, remote=None)
 

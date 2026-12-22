@@ -8,6 +8,7 @@ pubcheck.sources
 
    .. autosummary::
    
+      NAMED_LOOKUPS
       READERSHIP_QUERY
       READERSHIP_TRIES
       READERSHIP_PAUSE
@@ -22,6 +23,7 @@ pubcheck.sources
       cached_visibility
       companion_exists
       gh_repo_view
+      look_up_named
       lookup_visibility
       origin
       parse_slug

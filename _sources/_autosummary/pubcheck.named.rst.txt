@@ -1,0 +1,12 @@
+pubcheck.named
+==============
+
+.. automodule:: pubcheck.named
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      named_slugs
+   

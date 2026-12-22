@@ -31,6 +31,7 @@
    detectors
    diff
    hold
+   named
    rewrite
    sources
    sweep

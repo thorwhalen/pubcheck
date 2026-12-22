@@ -77,6 +77,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.store.html">pubcheck.hold.store</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.named.html">pubcheck.named</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.rewrite.html">pubcheck.rewrite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sources.html">pubcheck.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sweep.html">pubcheck.sweep</a></li>
@@ -102,6 +103,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.diff.DiffFinding.exit_code"><code class="docutils literal notranslate"><span class="pre">DiffFinding.exit_code</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE"><code class="docutils literal notranslate"><span class="pre">NAMED_LOOKUPS_IN_CHANGE</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.diff.added_lines"><code class="docutils literal notranslate"><span class="pre">added_lines()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.diff.check_diff"><code class="docutils literal notranslate"><span class="pre">check_diff()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.diff.check_texts"><code class="docutils literal notranslate"><span class="pre">check_texts()</span></code></a></li>
@@ -170,6 +172,9 @@ naming where and which categories, never the text itself.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.diff.CHUNK" title="pubcheck.diff.CHUNK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CHUNK</span></code></a></p></td>
 <td><p>Characters per check; below <code class="docutils literal notranslate"><span class="pre">MAX_TEXT</span></code> (longer texts are held unchecked) with room for <code class="docutils literal notranslate"><span class="pre">more</span></code>.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE" title="pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAMED_LOOKUPS_IN_CHANGE</span></code></a></p></td>
+<td><p>The most repositories one unattended change is looked up for, and the seconds it takes.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -236,6 +241,12 @@ naming where and which categories, never the text itself.</p>
 <dd><p>1 for a flag, 2 for anything that could not be checked.</p>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.diff.</span></span><span class="sig-name descname"><span class="pre">NAMED_LOOKUPS_IN_CHANGE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE" title="Link to this definition">#</a></dt>
+<dd><p>The most repositories one unattended change is looked up for, and the seconds it takes.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -380,7 +391,7 @@ that N chunks make one lookup, not N. A target that cannot be named stays as giv
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8bafd125"></script>
+      <script src="../_static/documentation_options.js?v=056c92e6"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

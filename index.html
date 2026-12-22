@@ -77,6 +77,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="_autosummary/pubcheck.hold.store.html">pubcheck.hold.store</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.named.html">pubcheck.named</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.rewrite.html">pubcheck.rewrite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.sources.html">pubcheck.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.sweep.html">pubcheck.sweep</a></li>
@@ -150,7 +151,7 @@ data-aria-dark="Switch to auto color mode">
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">registry</span></code>: names from the owner’s acquaint records that its readers may not see (<code class="docutils literal notranslate"><span class="pre">acquaint</span> <span class="pre">disclosure</span> <span class="pre">--audience</span> <span class="pre">'{&quot;scope&quot;:</span> <span class="pre">&quot;public&quot;}'</span></code>, or the shared conversation’s own audience);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">owner-relation</span></code>: the owner’s own preferences, corrections or relations (“the operator stated”, “my agents”);</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">private-ref</span></code>: repos known to be private, private companions, this machine’s home folder, and your own <code class="docutils literal notranslate"><span class="pre">private_patterns</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">private-ref</span></code>: repos known to be private, private companions, this machine’s home folder, and your own <code class="docutils literal notranslate"><span class="pre">private_patterns</span></code>. An <strong>unattended</strong> check also asks GitHub about up to five repositories the text names that this machine never looked up, within four seconds (<code class="docutils literal notranslate"><span class="pre">pubcheck.diff</span></code>: up to twenty for a whole change, within eight). One it could not ask about (no time left, <code class="docutils literal notranslate"><span class="pre">gh</span></code> signed out or refused) does not hold the post, and the event log, where the check writes one, counts it (<code class="docutils literal notranslate"><span class="pre">named_lookup_gap</span></code>);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">session-link</span></code>: Claude session links;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">credential</span></code>: credential-shaped strings (the patterns of <code class="docutils literal notranslate"><span class="pre">openloops.egress</span></code>), plus what an external secret scanner finds when you set <code class="docutils literal notranslate"><span class="pre">credential_scanner</span></code>;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">mention</span></code>: <code class="docutils literal notranslate"><span class="pre">&#64;login</span></code> and <code class="docutils literal notranslate"><span class="pre">&#64;org/team</span></code> outside code, for an <strong>unattended</strong> writer only, since a mention notifies a person.</p></li>
@@ -172,7 +173,7 @@ data-aria-dark="Switch to auto color mode">
 <p>A private repository with outside collaborators, an organisation’s repository, a group chat or an email is read by some people, not by everyone you work with. correspond’s check scans such a write (<code class="docutils literal notranslate"><span class="pre">check(text,</span> <span class="pre">repo=...,</span> <span class="pre">shared=True,</span> <span class="pre">audience=...)</span></code>) for credentials, session links, your other private work, &#64;mentions, and the names one of its readers may not see: a post to client A’s repository that names client B is held.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">audience</span></code> is what <code class="docutils literal notranslate"><span class="pre">pubcheck.correspond.disclosure_audience</span></code> makes of correspond’s <code class="docutils literal notranslate"><span class="pre">Audience</span></code>. acquaint judges each listed reader by the tier and links you recorded for them, and the members nobody can list at the clearance recorded for their organisation or group, or as strangers when there is none.</p></li>
-<li><p>The readers’ own names pass (unless the record is sealed from a person acquaint can name), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers’ names are held too.</p></li>
+<li><p>The readers’ own names pass (unless the record is sealed from somebody: a person acquaint can name, or a name it does not know), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers’ names are held too.</p></li>
 <li><p>With no <code class="docutils literal notranslate"><span class="pre">audience</span></code>, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.</p></li>
 <li><p>The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> and the write is held, as for a public target.</p></li>
 </ul>
@@ -270,7 +271,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 01:20 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/2c69e3d908284c67af03bd56a39d755ca217275c">2c69e3d</a> (main) · pubcheck 0.0.18 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 02:21 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/f5d27f7272057923ea3b033e6bfa2e38cd546803">f5d27f7</a> (main) · pubcheck 0.0.20 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -305,7 +306,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=8bafd125"></script>
+      <script src="_static/documentation_options.js?v=056c92e6"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

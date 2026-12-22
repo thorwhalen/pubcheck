@@ -1,4 +1,4 @@
-> built 2026-12-22 01:20 UTC from 2c69e3d (main) · pubcheck 0.0.18. Details: build_info.json
+> built 2026-12-22 02:21 UTC from f5d27f7 (main) · pubcheck 0.0.20. Details: build_info.json
 
 # index.html.md
 
@@ -23,7 +23,7 @@ A private target passes untouched. A public one, or one whose visibility is unkn
 
 - `registry`: names from the owner’s acquaint records that its readers may not see (`acquaint disclosure --audience '{"scope": "public"}'`, or the shared conversation’s own audience);
 - `owner-relation`: the owner’s own preferences, corrections or relations (“the operator stated”, “my agents”);
-- `private-ref`: repos known to be private, private companions, this machine’s home folder, and your own `private_patterns`;
+- `private-ref`: repos known to be private, private companions, this machine’s home folder, and your own `private_patterns`. An **unattended** check also asks GitHub about up to five repositories the text names that this machine never looked up, within four seconds (`pubcheck.diff`: up to twenty for a whole change, within eight). One it could not ask about (no time left, `gh` signed out or refused) does not hold the post, and the event log, where the check writes one, counts it (`named_lookup_gap`);
 - `session-link`: Claude session links;
 - `credential`: credential-shaped strings (the patterns of `openloops.egress`), plus what an external secret scanner finds when you set `credential_scanner`;
 - `mention`: `@login` and `@org/team` outside code, for an **unattended** writer only, since a mention notifies a person.
@@ -43,7 +43,7 @@ An attended writer (an agent session someone is driving) proceeds without the re
 A private repository with outside collaborators, an organisation’s repository, a group chat or an email is read by some people, not by everyone you work with. correspond’s check scans such a write (`check(text, repo=..., shared=True, audience=...)`) for credentials, session links, your other private work, @mentions, and the names one of its readers may not see: a post to client A’s repository that names client B is held.
 
 - `audience` is what `pubcheck.correspond.disclosure_audience` makes of correspond’s `Audience`. acquaint judges each listed reader by the tier and links you recorded for them, and the members nobody can list at the clearance recorded for their organisation or group, or as strangers when there is none.
-- The readers’ own names pass (unless the record is sealed from a person acquaint can name), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers’ names are held too.
+- The readers’ own names pass (unless the record is sealed from somebody: a person acquaint can name, or a name it does not know), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers’ names are held too.
 - With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.
 - The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is `unavailable` and the write is held, as for a public target.
 
@@ -184,7 +184,7 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None, named_private=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
@@ -210,8 +210,12 @@ with no owners excuses no repository). `public` with `shared` or `house` is a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.
 
 An unattended check asks GitHub for the visibility instead of trusting a cached
-“private” (a repo made public today must not pass unscanned), and holds a text longer
-than `MAX_TEXT` as unavailable.
+“private” (a repo made public today must not pass unscanned), asks about the
+repositories the text names that this machine never looked up (a few, see
+[`look_up_named()`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.look_up_named); a caller that has asked already, as
+[`pubcheck.diff`](_autosummary/pubcheck.diff.html.md#module-pubcheck.diff) does once for a whole change, passes the private ones as
+`named_private` and nothing is asked), and holds a text longer than `MAX_TEXT` as
+unavailable.
 
 * **Return type:**
   [`Verdict`](_autosummary/pubcheck.core.html.md#pubcheck.core.Verdict)
@@ -256,6 +260,7 @@ the key, and the text stays in the local store (`local_only` in the answer).
 | [`detectors`](_autosummary/pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
 | [`diff`](_autosummary/pubcheck.diff.html.md#module-pubcheck.diff)             | Check what a change adds: the added lines of each file, plus a PR body, one text at a time.            |
 | [`hold`](_autosummary/pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
+| [`named`](_autosummary/pubcheck.named.html.md#module-pubcheck.named)           | Which repositories a text names, the surest to be one first.                                           |
 | [`rewrite`](_autosummary/pubcheck.rewrite.html.md#module-pubcheck.rewrite)       | Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.          |
 | [`sources`](_autosummary/pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
 | [`sweep`](_autosummary/pubcheck.sweep.html.md#module-pubcheck.sweep)           | Audit what was already published: gather an account's public texts, scan them with pubcheck.           |
@@ -585,7 +590,7 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.core.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.core.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None, named_private=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
@@ -611,8 +616,12 @@ with no owners excuses no repository). `public` with `shared` or `house` is a
 reason. `context` adds fields to the log event (a session id, a tool name), never text.
 
 An unattended check asks GitHub for the visibility instead of trusting a cached
-“private” (a repo made public today must not pass unscanned), and holds a text longer
-than `MAX_TEXT` as unavailable.
+“private” (a repo made public today must not pass unscanned), asks about the
+repositories the text names that this machine never looked up (a few, see
+[`look_up_named()`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.look_up_named); a caller that has asked already, as
+[`pubcheck.diff`](_autosummary/pubcheck.diff.html.md#module-pubcheck.diff) does once for a whole change, passes the private ones as
+`named_private` and nothing is asked), and holds a text longer than `MAX_TEXT` as
+unavailable.
 
 * **Return type:**
   [`Verdict`](_autosummary/pubcheck.core.html.md#pubcheck.core.Verdict)
@@ -1176,9 +1185,10 @@ naming where and which categories, never the text itself.
 
 ### Module Attributes
 
-| [`BODY`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.BODY)   | The place name of the PR body among the checked texts.                                         |
-|---------------------------------------------------------|------------------------------------------------------------------------------------------------|
-| [`CHUNK`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.CHUNK)  | Characters per check; below `MAX_TEXT` (longer texts are held unchecked) with room for `more`. |
+| [`BODY`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.BODY)                    | The place name of the PR body among the checked texts.                                         |
+|--------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`CHUNK`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.CHUNK)                   | Characters per check; below `MAX_TEXT` (longer texts are held unchecked) with room for `more`. |
+| [`NAMED_LOOKUPS_IN_CHANGE`](_autosummary/pubcheck.diff.html.md#pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE) | The most repositories one unattended change is looked up for, and the seconds it takes.        |
 
 ### Functions
 
@@ -1213,6 +1223,10 @@ One text of a change that did not pass: where, the decision and the categories.
 #### *property* exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
 1 for a flag, 2 for anything that could not be checked.
+
+### pubcheck.diff.NAMED_LOOKUPS_IN_CHANGE *= 20*
+
+The most repositories one unattended change is looked up for, and the seconds it takes.
 
 ### pubcheck.diff.added_lines(base='origin/main', `*`, repo_dir=None, head='HEAD')
 
@@ -1690,6 +1704,49 @@ Record an approval for `key` (see [`pubcheck.hold.approve()`](_autosummary/pubch
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
+# _autosummary/pubcheck.named.html.md
+
+# pubcheck.named
+
+Which repositories a text names, the surest to be one first.
+
+A text is full of `a/b` that is no repository (a file, a package scope, “and/or”), and
+asking GitHub costs time, so [`named_slugs()`](_autosummary/pubcheck.named.html.md#pubcheck.named.named_slugs) ranks what it finds and its caller asks
+about the first few. It reads the forms people write: a GitHub address (web, API, ssh,
+raw), a badge or notebook address that carries one, `owner/repo#12`, an API path, and a
+plain `owner/repo`, alone or at the start of a longer path. What reads like random
+characters (a key, a checksum) is left out, since asking about it sends it away: a rule
+of thumb, which misses a short piece of one and drops a name that looks like one.
+
+```pycon
+>>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
+['acme/vault', 'clientco/merger', 'src/main.py']
+>>> named_slugs(["https://github.com/acme/vault.git, x/y/z and me/notes."], owners=["Me"])
+['acme/vault', 'me/notes', 'x/y']
+```
+
+### Functions
+
+| [`named_slugs`](_autosummary/pubcheck.named.html.md#pubcheck.named.named_slugs)(texts, \*[, owners])   | The `owner/repo` slugs `texts` name, each once, the surest to be a repository first: in a GitHub address or with an issue number; then by one of `owners` (those already known to have repositories); then a plain `owner/repo`; then the first two parts of a longer path; then two plain words; last what reads like a file, a directory or a package scope.   |
+|-------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### pubcheck.named.named_slugs(texts, `*`, owners=())
+
+The `owner/repo` slugs `texts` name, each once, the surest to be a repository
+first: in a GitHub address or with an issue number; then by one of `owners` (those
+already known to have repositories); then a plain `owner/repo`; then the first two
+parts of a longer path; then two plain words; last what reads like a file, a directory
+or a package scope.
+
+```pycon
+>>> named_slugs(["@babel/core@7.1 a.b/c src/a.py#L1 gh api /repos/acme/vault/pulls"])
+['acme/vault', 'babel/core', 'src/a.py']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
 # _autosummary/pubcheck.rewrite.html.md
 
 # pubcheck.rewrite
@@ -1780,7 +1837,9 @@ What the check looks up: a repo’s visibility, the acquaint registry, private c
 24 h; one JSON file per remote: `remote`, `slug`, `is_private`, `checked_at`). Every
 fresh entry is read, whatever its remote spelling. A miss asks `gh repo view` and records
 the answer in the same format. Unknown (offline, no `gh`, no such repo) is `None`,
-which the check treats as public.
+which the check treats as public. An unattended check also asks about the repositories
+its text names and the cache does not know ([`look_up_named()`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.look_up_named)), so that one nobody
+worked in on this machine is not published by its name.
 
 **Readership** ([`repo_readership()`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.repo_readership)) is one fresh GraphQL call, never cached: a
 repository’s visibility, whether an organisation owns it, and how many outside
@@ -1805,27 +1864,29 @@ For a shared target the same question is asked about its own readers
 
 ### Module Attributes
 
-| [`READERSHIP_QUERY`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.READERSHIP_QUERY)     | the name GitHub answers for (a transferred or renamed repository is followed to its new name), visibility, organisation, outsiders.   |
-|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| [`READERSHIP_TRIES`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.READERSHIP_TRIES)     | Tries of the readership lookup (a second only when the first returned no JSON).                                                       |
-| [`READERSHIP_PAUSE`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.READERSHIP_PAUSE)     | Seconds between two tries of the readership lookup.                                                                                   |
-| [`MAX_READERSHIP_PAUSE`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.MAX_READERSHIP_PAUSE) | a write is waiting.                                                                                                                   |
+| [`NAMED_LOOKUPS`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.NAMED_LOOKUPS)        | The most lookups one check makes for the repositories its text names, and their seconds.                                            |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| [`READERSHIP_QUERY`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.READERSHIP_QUERY)     | the name GitHub answers for (a transferred or renamed repository is followed to its new name), visibility, organisation, outsiders. |
+| [`READERSHIP_TRIES`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.READERSHIP_TRIES)     | Tries of the readership lookup (a second only when the first returned no JSON).                                                     |
+| [`READERSHIP_PAUSE`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.READERSHIP_PAUSE)     | Seconds between two tries of the readership lookup.                                                                                 |
+| [`MAX_READERSHIP_PAUSE`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.MAX_READERSHIP_PAUSE) | a write is waiting.                                                                                                                 |
 
 ### Functions
 
-| [`audience_vocabulary`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.audience_vocabulary)(audience, \*, budget)         | `(rows, available)`: the names that at least one of `audience`'s readers may not see.                            |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| [`cache_key`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.cache_key)(remote_url)                             | The cache's file name for a remote.                                                                              |
-| [`cached_visibility`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.cached_visibility)(\*[, now, directory])           | `{slug (lowercase): is_private}` from every fresh entry of the shared visibility cache.                          |
-| [`companion_exists`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.companion_exists)(slug, cache, \*, budget)         | Whether `slug` exists (remembered a day); `None` when it cannot be asked.                                        |
-| [`gh_repo_view`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.gh_repo_view)(slug, \*, budget)                    | `True` private, `False` public, `"missing"` no such repo, `None` unknown.                                        |
-| [`lookup_visibility`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.lookup_visibility)(slug, cache, \*, budget[, ...]) | `True` private, `False` public, `None` unknown (does not exist, or offline).                                     |
-| [`origin`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.origin)(directory, \*, budget)                     | `(slug, remote url)` of `directory`'s `origin`, or `(None, None)`.                                               |
-| [`parse_slug`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.parse_slug)(remote_url)                            | `owner/repo` from a github.com remote URL, else `None`.                                                          |
-| [`repo_readership`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause]) | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`. |
-| [`terms_for`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.terms_for)(vocab, repo)                            | The terms to scan for when posting to `repo`.                                                                    |
-| [`vocabulary`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.vocabulary)(\*, budget)                            | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.               |
-| [`write_visibility`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.write_visibility)(slug, is_private[, remote])      | Record a verdict in the shared cache's format.                                                                   |
+| [`audience_vocabulary`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.audience_vocabulary)(audience, \*, budget)         | `(rows, available)`: the names that at least one of `audience`'s readers may not see.                                             |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| [`cache_key`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.cache_key)(remote_url)                             | The cache's file name for a remote.                                                                                               |
+| [`cached_visibility`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.cached_visibility)(\*[, now, directory])           | `{slug (lowercase): is_private}` from every fresh entry of the shared visibility cache.                                           |
+| [`companion_exists`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.companion_exists)(slug, cache, \*, budget)         | Whether `slug` exists (remembered a day); `None` when it cannot be asked.                                                         |
+| [`gh_repo_view`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.gh_repo_view)(slug, \*, budget)                    | `True` private, `False` public, `"missing"` no such repo, `None` unknown.                                                         |
+| [`look_up_named`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.look_up_named)(texts, cache, \*, budget[, ...])    | `(private, unanswered)`: the private repositories `texts` name that `cache` does not know, and how many could not be asked about. |
+| [`lookup_visibility`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.lookup_visibility)(slug, cache, \*, budget[, ...]) | `True` private, `False` public, `None` unknown (does not exist, or offline).                                                      |
+| [`origin`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.origin)(directory, \*, budget)                     | `(slug, remote url)` of `directory`'s `origin`, or `(None, None)`.                                                                |
+| [`parse_slug`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.parse_slug)(remote_url)                            | `owner/repo` from a github.com remote URL, else `None`.                                                                           |
+| [`repo_readership`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.repo_readership)(slug, \*, budget[, tries, pause]) | Who may read `slug`, fresh from GitHub: `{name_with_owner, visibility, in_organization, outside_collaborators}`.                  |
+| [`terms_for`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.terms_for)(vocab, repo)                            | The terms to scan for when posting to `repo`.                                                                                     |
+| [`vocabulary`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.vocabulary)(\*, budget)                            | `(rows, available)`: acquaint's public-audience vocabulary `[{term, entity}]`, cached `VOCAB_TTL`.                                |
+| [`write_visibility`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.write_visibility)(slug, is_private[, remote])      | Record a verdict in the shared cache's format.                                                                                    |
 
 ### pubcheck.sources.MAX_READERSHIP_PAUSE *= 0.5*
 
@@ -1833,6 +1894,10 @@ a write is waiting.
 
 * **Type:**
   The longest pause between two tries, whatever a caller asks
+
+### pubcheck.sources.NAMED_LOOKUPS *= 5*
+
+The most lookups one check makes for the repositories its text names, and their seconds.
 
 ### pubcheck.sources.READERSHIP_PAUSE *= 0.25*
 
@@ -1891,6 +1956,27 @@ Whether `slug` exists (remembered a day); `None` when it cannot be asked.
 ### pubcheck.sources.gh_repo_view(slug, `*`, budget)
 
 `True` private, `False` public, `"missing"` no such repo, `None` unknown.
+
+### pubcheck.sources.look_up_named(texts, cache, `*`, budget, owners=(), skip_owners=(), target=None, limit=5, seconds=4.0, reserve=0.0)
+
+`(private, unanswered)`: the private repositories `texts` name that `cache`
+does not know, and how many could not be asked about.
+
+At most `limit` are looked up ([`named_slugs()`](_autosummary/pubcheck.named.html.md#pubcheck.named.named_slugs)’ first),
+[`NAMED_LOOKUPS`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.NAMED_LOOKUPS) at a time, within `seconds` and leaving `reserve` seconds of
+`budget` for what comes after. Neither `target` nor those of `skip_owners` are
+asked about, and a text with a credential in it (held for that) is not read at all.
+
+The answers are for the caller: neither `cache` nor the visibility cache on disk
+learns them, or a text could change what other checks do (a private one would excuse a
+later post *to* it from being scanned, a public one would free the bare name of the
+operator’s own private repository). They are remembered apart: a public one for a day, one
+GitHub does not show this account for an hour (another account may see it). A private one is
+asked about again each time, since it may have been opened; what is remembered serves
+when there is no answer.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### pubcheck.sources.lookup_visibility(slug, cache, `*`, budget, remote=None)
 
@@ -2077,16 +2163,18 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-22 01:20 UTC** from commit 2c69e3d on branch main, for **pubcheck 0.0.18** (from pyproject.toml).
+This documentation was built on **2026-12-22 02:21 UTC** from commit f5d27f7 on branch main, for **pubcheck 0.0.20** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.20) is ahead of the latest release on PyPI (0.0.19): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2c69e3d908284c67af03bd56a39d755ca217275c |
+| Commit              | f5d27f7272057923ea3b033e6bfa2e38cd546803 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2097,9 +2185,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 50943414673                                                                   |
+| Run          | 50952830857                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2c69e3d908284c67af03bd56a39d755ca217275c (in the history of the built commit) |
+| Event commit | f2286a63191b89a6bc2f82516f988d0cfbc28a47 (in the history of the built commit) |
 
 ## Tools
 
@@ -2124,13 +2212,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.18, the same as the documented version.
+Latest release: 0.0.19, older than the documented version (0.0.20).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 2c69e3d908284c67af03bd56a39d755ca217275c
+git checkout f5d27f7272057923ea3b033e6bfa2e38cd546803
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

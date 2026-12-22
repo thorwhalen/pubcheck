@@ -10,6 +10,7 @@ pubcheck.diff
    
       BODY
       CHUNK
+      NAMED_LOOKUPS_IN_CHANGE
    
    .. rubric:: Functions
 
