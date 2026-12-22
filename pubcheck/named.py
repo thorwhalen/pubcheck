@@ -5,7 +5,8 @@ asking GitHub costs time, so :func:`named_slugs` ranks what it finds and its cal
 about the first few. It reads the forms people write: a GitHub address (web, API, ssh,
 raw), a badge or notebook address that carries one, ``owner/repo#12``, an API path, and a
 plain ``owner/repo``, alone or at the start of a longer path. What reads like random
-characters (a key, a checksum) is never offered: asking about it would send it away.
+characters (a key, a checksum) is left out, since asking about it sends it away: a rule
+of thumb, which misses a short piece of one and drops a name that looks like one.
 
 >>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
 ['acme/vault', 'clientco/merger', 'src/main.py']
