@@ -8,7 +8,7 @@ runs, so a name wrapped across lines still matches. ``term`` is what a local aut
 to reword the text; it never leaves the machine (the CLI prints it only with ``--terms``,
 and the log never holds it). A credential's term is its pattern name, never the secret.
 
-- ``registry``: a term of an acquaint record a public reader may not see;
+- ``registry``: a term of an acquaint record the target's readers may not see;
 - ``owner-relation``: "the operator stated", "the owner's preference", "my agents"…
   (text inside double quotes, curly quotes or backticks is skipped: a quoted phrase is an
   example, not a claim);
@@ -29,8 +29,9 @@ and the log never holds it). A credential's term is its pattern name, never the 
   author chose to notify.
 
 A **shared** target (private, but read by others than the operator: outside collaborators,
-an organisation) gets :data:`SHARED_DETECTORS`: its readers may see their own names and the
-work they share, so ``registry`` and ``owner-relation`` do not run. ``private-ref`` still
+an organisation) gets :data:`SHARED_DETECTORS`: its readers may see the work they share, so
+``owner-relation`` does not run. ``registry`` runs on the names at least one of its readers
+may not see (another client's, say), never the target's own organisation's. ``private-ref`` still
 runs in full: any other private repo, even one of the same owner, may have readers the
 target's do not (outside collaborators read one repository, not the organisation).
 If the target is later made public, what was posted to it was checked only this far.
@@ -503,8 +504,10 @@ DETECTORS: tuple[Detector, ...] = (
 #: An unattended writer also holds every @mention: nobody chose to notify that person.
 UNATTENDED_DETECTORS: tuple[Detector, ...] = DETECTORS + (mention,)
 #: For a shared target (private, read by others than the operator): what such readers may
-#: not see. Their own names and relations to the operator are theirs to read.
+#: not see. Their relations to the operator are theirs to read, and so are their own names,
+#: which ``ctx["terms"]`` leaves out (:func:`pubcheck.sources.audience_vocabulary`).
 SHARED_DETECTORS: tuple[Detector, ...] = (
+    registry,
     private_ref,
     private_doc_ref,
     session_link,

@@ -16,7 +16,10 @@ house target; any doubt is ``None``, and the target is then checked as shared.
 (``acquaint disclosure --audience '{"scope": "public"}' --json``), cached an hour in
 ``~/.cache/public-text-guard/`` (``term`` and ``entity`` only, mode 0600). A stale cache
 serves when acquaint cannot be asked. ``$PUBLIC_TEXT_GUARD_VOCAB_FILE`` names a JSON list
-to use instead (tests).
+to use instead, whatever the audience (tests).
+
+For a shared target the same question is asked about its own readers
+(:func:`audience_vocabulary`), fresh each time.
 
 >>> parse_slug("git@github.com:octo/app.git")
 'octo/app'
@@ -31,6 +34,7 @@ import os
 import re
 import shutil
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 from pubcheck.base import Budget, cache_dir, write_private
@@ -288,24 +292,94 @@ def _acquaint():
     return None
 
 
-def _fetch_vocabulary(budget: Budget):
+def _disclosure(audience: str, budget: Budget) -> dict | None:
+    """acquaint's disclosure answer for ``audience`` (JSON), or ``None`` when it has none
+    (not installed, out of time, a failure, an answer without a vocabulary)."""
     exe = _acquaint()
     if not exe:
         return None
-    r = budget.run([exe, "disclosure", "--audience", PUBLIC_AUDIENCE, "--json"])
+    r = budget.run([exe, "disclosure", "--audience", audience, "--json"])
     if r is None or r.returncode != 0:
         return None
     try:
-        rows = json.loads(r.stdout).get("vocabulary")
-    except (ValueError, AttributeError):
+        answer = json.loads(r.stdout)
+    except ValueError:
         return None
-    if not isinstance(rows, list):
+    if not isinstance(answer, dict) or not isinstance(answer.get("vocabulary"), list):
         return None
+    return answer
+
+
+def _rows(answer: Mapping) -> list[dict]:
+    """The ``{term, entity}`` rows of a disclosure answer's vocabulary."""
     return [
         {"term": v.get("term"), "entity": v.get("entity")}
-        for v in rows
+        for v in answer["vocabulary"]
         if isinstance(v, dict)
     ]
+
+
+def _fetch_vocabulary(budget: Budget):
+    answer = _disclosure(PUBLIC_AUDIENCE, budget)
+    return None if answer is None else _rows(answer)
+
+
+def _vocabulary_file() -> tuple[list, bool] | None:
+    """``(rows, available)`` from ``$PUBLIC_TEXT_GUARD_VOCAB_FILE``, or ``None`` when it is unset."""
+    override = os.environ.get(VOCAB_FILE_ENV)
+    if not override:
+        return None
+    try:
+        rows = json.loads(Path(override).read_text())
+    except (OSError, ValueError):
+        return [], False
+    return rows, bool(rows)
+
+
+def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
+    """``(rows, available)``: the names that at least one of ``audience``'s readers may not see.
+
+    ``audience`` is a correspond ``Audience`` record (``ref``, ``scope``, ``readers``,
+    ``complete``), which acquaint judges: each listed reader by their own clearance, the
+    readers it cannot list as strangers or at their organisation's recorded clearance.
+    ``None`` means the readers are unknown: every name a public reader may not see is
+    withheld (:func:`vocabulary`).
+
+    With ``audience["readers_know_each_other"]`` true, the listed readers' own names are
+    left out (they are who the post is written to), except for a record sealed from one of
+    them. Without it a reader's name is withheld from the others. The operator's own (the
+    person with the handle of a reader marked ``is_self``) are always left out: it is their
+    post.
+
+    Asked fresh and never cached: tiers and seals change, and a copy made for other
+    readers, even the public one, may lack a name sealed from one of these. So when
+    acquaint cannot answer, or knows no record at all, ``available`` is False.
+    """
+    if audience is None:
+        return vocabulary(budget=budget)
+    from_file = _vocabulary_file()
+    if from_file is not None:
+        return from_file
+    answer = _disclosure(json.dumps(dict(audience)), budget)
+    if answer is None or not answer.get("entities"):
+        return [], False
+    rows = [v for v in answer["vocabulary"] if isinstance(v, dict)]
+    own = {
+        str(r.get("handle")).lower()
+        for r in audience.get("readers") or ()
+        if r.get("is_self") and r.get("handle")
+    }
+    present = {
+        v.get("entity")
+        for v in rows
+        if str(v.get("term")).lower() in own
+        and str(v.get("entity")).startswith("person:")
+    }
+    people = answer.get("people")
+    if audience.get("readers_know_each_other") is True and isinstance(people, dict):
+        present |= {f"person:{slug}" for slug in people}
+    kept = [v for v in rows if v.get("entity") not in present or v.get("sealed_from")]
+    return _rows({"vocabulary": kept}), True
 
 
 def vocabulary(*, budget: Budget):
@@ -315,13 +389,9 @@ def vocabulary(*, budget: Budget):
     is False when there is nothing usable: no answer, no copy young enough, or an empty
     vocabulary (records not synced to this machine check no name at all).
     """
-    override = os.environ.get(VOCAB_FILE_ENV)
-    if override:
-        try:
-            rows = json.loads(Path(override).read_text())
-        except (OSError, ValueError):
-            return [], False
-        return rows, bool(rows)
+    from_file = _vocabulary_file()
+    if from_file is not None:
+        return from_file
     cache = cache_dir() / "vocabulary.json"
     old = None
     try:
