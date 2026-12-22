@@ -2635,6 +2635,7 @@ PASSWORDS = [
     "'password' => 's3 cr/etPass'",
     "tool --password s3cr/etPass",
     "password: s3cr/etPass|",
+    "password: s3cr/etPass#1r3",
 ]
 
 
@@ -2665,6 +2666,17 @@ def test_nothing_of_a_password_leaves(env, github, text):
         "https://ada:p@proxy.org/https://github.com/clientco/merger",
         "https://ada:p@proxy.org/github.com/clientco/merger@v1",
         "https://ada:s3cr/et@github.com/clientco/merger@v1",
+        "https://ada:s3cr@GitHub.com/clientco/merger.git",
+        "ssh://git@Github.com:22/clientco/merger.git",
+        "https://gitpod.io#https://github.com/clientco/merger",
+        "https://example.org?a:b=x&repo=clientco/merger",
+        "https://example.org?repo=https://github.com/clientco/merger",
+        "password_store_repo: clientco/merger/tree/main",
+        "PASSWORD_MANAGER_REPO=clientco/merger",
+        "passwordless: clientco/merger",
+        "1password: clientco/merger",
+        "2nd_pass: clientco/merger",
+        "password: 'see clientco/merger and the wiki'",
         "{app:http://localhost:3000,repo:clientco/merger}",
         "http://localhost:3000,clientco/merger,@ada",
         "Fix lost password: clientco/merger#12",

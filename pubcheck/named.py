@@ -9,7 +9,8 @@ left out, since asking about it sends it away: the user name and password of an 
 and, but for what surely is a repository (a GitHub address, an API path, an issue number),
 what is written as a password (``password: a/b``, a plain repository there too) and what
 reads like random characters (a key, a checksum). These are rules of thumb: they miss a
-password with a comma in it or a short piece of a key, and drop a name that looks like one.
+password with a comma in it or a short piece of a key, and drop a name that looks like
+one, or that a short code follows (``owner/repo/v2/B3/2026Q1/x9``).
 
 >>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
 ['acme/vault', 'clientco/merger', 'src/main.py']
@@ -32,7 +33,7 @@ _GITHUB = (
     r"(?:(?:(?:www|api|ssh|codeload)\.)?github\.com|github\.com-[\w-]+|github\.dev"
     r"|raw\.githubusercontent\.com|ghcr\.io|\w+\.pkg\.github\.com)"
 )
-_GITHUB_HOST = re.compile(_GITHUB, re.ASCII)
+_GITHUB_HOST = re.compile(_GITHUB, re.ASCII | re.I)
 #: What a user name and a password in an address are written with: none of what ends an
 #: address in a list, a table, a link or a quote, nor the start of another address.
 _CREDENTIALS = r"(?:(?!://)[^\s\"'<>`,;|()\[\]{}]){0,500}"
@@ -40,8 +41,8 @@ _CREDENTIALS = r"(?:(?!://)[^\s\"'<>`,;|()\[\]{}]){0,500}"
 #: the first dotted one, else the last. Only after a ``:`` may it hold a slash.
 _USER = re.compile(
     rf"://(?!{_GITHUB}[:/])(?!(?:[\w-]+\.)+[\w-]+:\d+(?![\w@:]))"
-    r"(?:[^\s\"'<>`,;|()\[\]{}/:@]{0,100}@"
-    r"|[^\s\"'<>`,;|()\[\]{}/:@]{0,100}:(?:"
+    r"(?:[^\s\"'<>`,;|()\[\]{}/:@?#]{0,100}@"
+    r"|[^\s\"'<>`,;|()\[\]{}/:@?#]{0,100}:(?!//)(?:"
     rf"{_CREDENTIALS}?@(?={_GITHUB}[:/])"
     rf"|{_CREDENTIALS}?@(?=(?:[\w-]+\.)+[\w-]+(?:[:/]|(?![\w@.-])))"
     rf"|{_CREDENTIALS}@"
@@ -49,11 +50,12 @@ _USER = re.compile(
     rf"|(?!\d+(?![\w@:.$~-])|\d*[$@]){_CREDENTIALS}))",
     re.ASCII | re.I,
 )
-#: What is written as a password: its value, to the closing quote or the end of a word.
+#: What is written as a password: its value, a word or two quoted ones (more is prose).
 _PASSWORD = re.compile(
-    r"(?:(?:pass(?:word|wd|phrase)|(?<=_)pass|(?<![\w${])pwd|(?<!\w)pass(?==))\w{0,30}"
+    r"(?:(?:(?<!\d)pass(?:word|wd|phrase)|(?<![\w${])pwd|(?<![^\W_])pass(?==))"
+    r"(?:s|_?\d{1,3}|_(?:admin|db|dev|prod|production|root|staging|test|user))?"
     r"[\"'`*_]{0,3}[ \t]{0,9}[:=]=?>?[ \t*]{0,9}|--pass(?:word|wd)?[ \t=]{1,9})"
-    r"(\"[^\"\n]{1,200}\"|'[^'\n]{1,200}'|`[^`\n]{1,200}`|[^\s\"'`<>,;&|()\[\]{}]+)",
+    r"(\"[^\"\s]+(?: [^\"\s]+)?\"|'[^'\s]+(?: [^'\s]+)?'|`[^`\s]+(?: [^`\s]+)?`|[^\s\"'`<>,;&|()\[\]{}]+)",
     re.I,
 )
 #: An account's name; an underscore only in those an enterprise manages.
@@ -66,7 +68,7 @@ _BROWSER = re.compile(
     r"(?:AppleWebKit|Chrome|Edg|Firefox|Gecko|Mobile|Mozilla|OPR|Safari|Version)/[\d.]+",
     re.I,
 )
-_ISSUE = re.compile(r"#\d")
+_ISSUE = re.compile(r"#\d{1,9}(?![^\W_])", re.ASCII)
 _NUMBERED = {"issues", "pull", "discussions", "milestone"}
 #: What follows a repository in the path of one of its pages.
 _PAGES = _NUMBERED | {
@@ -261,7 +263,7 @@ def _in_encoded(path: str, before: str, after: str) -> bool:
     ``==`` that ends it (a version follows that of ``owner/repo==1.0``)."""
     if "://" in path:  # git+https://…
         return False
-    padded = after.startswith("==") and not after[2:].isalnum()
+    padded = after.startswith("==") and not after[2:3].isalnum()
     return padded or _joined(before) or _joined(after[:2])
 
 
@@ -281,7 +283,7 @@ def named_slugs(texts: Iterable[str], *, owners: Iterable[str] = ()) -> list[str
         passwords = [m.span(1) for m in _PASSWORD.finditer(text)]
         for m in _PATH.finditer(text):
             before = text[max(0, m.start() - 2) : m.start()]
-            after = text[m.end() : m.end() + 3]
+            after = text[m.end() : m.end() + 12]
             if _ENCODED.match(m[0]) or _in_encoded(m[0], before, after):
                 continue
             while passwords and passwords[0][1] <= m.start():
