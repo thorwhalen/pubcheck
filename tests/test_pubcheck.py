@@ -1842,6 +1842,8 @@ records = {{
 if mode == "namesake":  # the operator's own record is not withheld
     del records["person:me"]
     records["person:dov"] = (["Dov Larch", "octo"], "telegram:octo")
+if mode == "project-octo":
+    records["project:octo"] = (["Octo"],)
 readers = [
     r["channel"] + ":" + (r["handle"] or r["native_id"] or "")
     for r in audience.get("readers", [])
@@ -1860,7 +1862,7 @@ for ref, (terms, *_) in records.items():
 print(json.dumps({{
     "people": {{p.split(":")[1]: {{}} for p in people}},
     "entities": {{}} if mode == "empty" else {{
-        ref: {{"sealed_from": ["heron"] if mode == "sealed-elsewhere" and "ada" in ref else []}}
+        ref: {{"sealed_from": ["gil"] if mode == "sealed-elsewhere" and "ada" in ref else []}}
         for ref in records
     }},
     "vocabulary": {{"empty": [], "no-term": [{{"name": "Bram Osier"}}], "strings": ["x"]}}.get(
@@ -1895,22 +1897,24 @@ def acquaint(env, monkeypatch):
     return A
 
 
-def _held_for(
-    text, *, readers=(), scope="org", ref="github:heron/app", bcc=(), classes=(), **kw
-):
+def _held_for(text, *, readers=(), scope="org", ref="github:heron/app", classes=(), **kw):
     """The categories ``before_send`` holds ``text`` for, or ``None`` when it passes.
+    ``cc=`` and ``bcc=`` are the draft's; ``external=`` is the audience's.
     ``audience=`` gives the whole audience, such as one an adapter computed."""
     from correspond.errors import NeedsApproval
     from correspond.model import Audience, ConversationRef, Draft
 
     audience = kw.get("audience") or Audience(
-        ref=ref, scope=scope, readers=tuple(readers), classes=tuple(classes)
+        ref=ref,
+        scope=scope,
+        readers=tuple(readers),
+        classes=tuple(classes),
+        external=kw.get("external"),
     )
+    draft = Draft(text=text, cc=kw.get("cc", ()), bcc=kw.get("bcc", ()))
     check_ = make_before_send(hold=lambda v, **kw: {"url": "x"})
     try:
-        check_(
-            ConversationRef.parse(ref), Draft(text=text, bcc=bcc), audience, dry_run=True
-        )
+        check_(ConversationRef.parse(ref), draft, audience, dry_run=True)
     except NeedsApproval as error:
         assert "Quill" not in str(error) + json.dumps(error.details)
         return error.details["categories"] or error.details["decision"]
@@ -1983,7 +1987,7 @@ def test_an_email_is_judged_by_its_addresses(env, acquaint):
     assert _held_for("Dear Ada Quill,", readers=[ada], **kw) is None
     assert acquaint.asked()[-1]["scope"] == "named"
     assert _held_for("Bram Osier says hi", readers=[ada], **kw) == "registry"
-    assert _held_for("Bram Osier, in copy", readers=[ada, bram], **kw) is None
+    assert _held_for("Bram Osier", readers=[ada, bram], cc=[bram.handle], **kw) is None
     # copied blind: Ada must not learn that Bram is there
     bcc = ("bram@example.org",)
     assert _held_for("Bram Osier", readers=[ada, bram], bcc=bcc, **kw) == "registry"
@@ -2061,22 +2065,28 @@ def test_a_namesake_of_the_operator_is_not_the_operator(env, acquaint):
 
 
 @needs_correspond
-@pytest.mark.parametrize(
-    "copied", [{"cc": ("bram@example.org",)}, {"bcc": ("bram@example.org",)}]
-)
-def test_an_address_the_audience_does_not_have_is_a_stranger(env, acquaint, copied):
-    """correspond reuses a conversation's audience for a while, whatever the next draft adds."""
-    from correspond.model import Audience, Draft
+@pytest.mark.parametrize("copies", ["cc", "bcc"])
+def test_the_copies_of_an_earlier_draft_are_not_this_one_s(env, acquaint, copies):
+    """correspond reuses a conversation's audience for a while, whatever the next draft's copies."""
+    ada, bram = _mail("ada@example.org"), _mail("bram@example.org")
+    kw = dict(scope="named", ref="email:ada@example.org")
+    copied = {copies: ("Bram <bram@example.org>",)}
+    # worked out before Bram was added: a stranger, and Ada's name is not theirs to read
+    assert _held_for("Hi Ada Quill", readers=[ada], **kw) is None
+    assert _held_for("Hi Ada Quill", readers=[ada], **copied, **kw) == "registry"
+    # also when the audience, without Bram, was the operator's own domain: not checked at all
+    own = dict(readers=[ada], external=False, **kw)
+    assert _held_for("Kestrel Labs", **own) is None
+    assert _held_for("Kestrel Labs", **own, **copied) == "registry"
+    # worked out when Bram was copied, and he no longer is: Ada may not learn that he was
+    assert _held_for("Bram Osier is in", readers=[ada, bram], **kw) == "registry"
 
-    ref, ada = "email:ada@example.org", _mail("ada@example.org")
-    audience = Audience(ref=ref, scope="named", readers=(ada,))
-    for draft, scope in (
-        (Draft(text="x"), "named"),
-        (Draft(text="x", **copied), "public"),
-    ):
-        got = disclosure_audience(ref, audience, draft=draft)
-        assert got["scope"] == scope
-        assert got["readers_know_each_other"] is (scope == "named")
+
+@needs_correspond
+def test_only_a_person_goes_by_the_operator_s_handle(env, acquaint):
+    acquaint.mode("project-octo")
+    readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for("the Octo launch", readers=readers) == "registry"
 
 
 def test_an_audience_nobody_checked_for_unlisted_readers_is_public(env, acquaint):

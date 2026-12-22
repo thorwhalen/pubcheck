@@ -366,11 +366,12 @@ def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
     unknown: every name a public reader may not see is withheld (:func:`vocabulary`).
 
     With ``audience["readers_know_each_other"]`` true, the listed readers' own names are
-    left out (they are who the post is written to), except for a record sealed from
-    anybody: a seal may hold for a reader acquaint could not match to a person. Without it a
-    reader's name is withheld from the others. It is the operator's post, so the handle of a
-    reader marked ``is_self`` is always left out, and so is the record acquaint says that
-    address belongs to (never one that only shares the handle).
+    left out (they are who the post is written to), except for a record sealed from a
+    person acquaint can name, a reader or not: the seal may hold for a reader it could not
+    match to that person. Without it a reader's name is withheld from the others. It is the
+    operator's post, so the handle of a reader marked ``is_self`` is always left out as a
+    person's name, and so is the record acquaint says that address belongs to (never one
+    that only shares the handle).
 
     An answer about an audience is asked fresh and never cached: tiers and seals change, and
     a copy made for other readers, even the public one, may lack a name sealed from one of
@@ -407,7 +408,7 @@ def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
         if r.get("is_self") is True and r.get("handle")
     }
     # asked only when a withheld term is the operator's handle
-    withheld = {v["term"].lower() for v in rows} & set(own)
+    withheld = {v["term"].lower().lstrip("@") for v in rows} & set(own)
     operator = {_record_of(own[handle], budget) for handle in withheld} - {None}
     present = set()
     if audience["readers_know_each_other"] is True:
@@ -418,7 +419,7 @@ def audience_vocabulary(audience: Mapping | None, *, budget: Budget):
     kept = [
         v
         for v in rows
-        if v["term"].lower() not in own
+        if not (v["term"].lower() in own and v["entity"].startswith("person:"))
         and v["entity"] not in operator
         and (v["entity"] not in present or v.get("sealed_from"))
     ]

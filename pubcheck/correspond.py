@@ -94,6 +94,7 @@ import fnmatch
 from collections.abc import Callable, Mapping, Sequence
 from email.utils import parseaddr
 from typing import Any
+from urllib.parse import unquote
 
 from pubcheck.base import GITHUB_LOGIN, Budget, ascii_lower, log_event, text_hash
 from pubcheck.base import settings as _settings
@@ -331,26 +332,57 @@ def _unlisted_classes(audience: Any) -> set[str]:
     }
 
 
-def _unjudged(draft: Any, readers: Sequence) -> bool:
-    """Whether ``draft`` goes to an email address that is not among ``readers``: the
-    audience may have been worked out for an earlier draft to the same conversation.
+def _addresses(reader: Any) -> set[str]:
+    values = (getattr(reader, "native_id", None), getattr(reader, "handle", None))
+    return {str(v).lower() for v in values if v}
+
+
+def _copied(draft: Any) -> set[str]:
+    """The email addresses ``draft`` is copied to (Cc, Bcc, and those it notifies)."""
+    named = [a for k in ("cc", "bcc", "notify") for a in getattr(draft, k, ()) or ()]
+    return {parseaddr(str(a))[1].lower() for a in named if "@" in str(a)[1:]}
+
+
+# correspond reuses a conversation's audience for a while, whatever the next draft's
+# copies are, so an audience may lack a reader of this draft, or have one it does not go to.
+
+
+def _unjudged(draft: Any, audience: Any) -> bool:
+    """Whether ``draft`` goes to an email address that is not among the audience's readers.
 
     >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
+    >>> A = lambda *handles: type("A", (), {"readers": [R(h) for h in handles]})()
     >>> D = lambda **kw: type("D", (), kw)()
-    >>> _unjudged(D(cc=["Ada <Ada@example.org>"]), [R("ada@example.org")])
+    >>> _unjudged(D(cc=["Ada <Ada@example.org>"]), A("ada@example.org"))
     False
-    >>> _unjudged(D(bcc=["bram@example.org"]), [R("ada@example.org")]), _unjudged(None, [])
+    >>> _unjudged(D(bcc=["bram@example.org"]), A("ada@example.org")), _unjudged(None, A())
     (True, False)
     """
-    known = {
-        str(v).lower()
-        for r in readers
-        for v in (getattr(r, "native_id", None), getattr(r, "handle", None))
-        if v
-    }
-    named = [a for k in ("cc", "bcc", "notify") for a in getattr(draft, k, ()) or ()]
-    copied = {str(a): parseaddr(str(a))[1].lower() for a in named if "@" in str(a)[1:]}
-    return any(address not in known for address in copied.values())
+    known = {a for r in _readers(audience) for a in _addresses(r)}
+    return bool(_copied(draft) - known)
+
+
+def _not_a_reader(target: str, draft: Any, audience: Any) -> bool:
+    """Whether the audience of an email has a reader this ``draft`` does not go to.
+
+    >>> R = lambda handle: type("R", (), {"channel": "email", "native_id": handle, "handle": handle})()
+    >>> A = lambda *handles: type("A", (), {"readers": [R(h) for h in handles]})()
+    >>> D = lambda **kw: type("D", (), kw)()
+    >>> both = A("Ada@example.org", "bram@example.org")
+    >>> _not_a_reader("email:ada@example.org?folder=x", D(cc=["bram@example.org"]), both)
+    False
+    >>> _not_a_reader("email:ada@example.org", D(), both), _not_a_reader("github:a/b", D(), both)
+    (True, False)
+    """
+    channel, _, place = target.partition(":")
+    if channel != "email" or draft is None:
+        return False
+    to = {unquote(place.partition("?")[0]).lower()} | _copied(draft)
+    return any(
+        not (_addresses(r) & to)
+        for r in _readers(audience)
+        if getattr(r, "is_self", False) is not True
+    )
 
 
 def disclosure_audience(
@@ -366,7 +398,8 @@ def disclosure_audience(
     - ``operator`` (the GitHub login of ``private_owner``) is marked ``is_self``, listed or
       not: nothing is held back from them, and their own name is on the post anyway.
     - ``readers_know_each_other`` lets the readers' own names through. It is false when one
-      is hidden from the others (a Bcc address, an invitation not accepted yet), or when
+      is hidden from the others (a Bcc address, an invitation not accepted yet), when the
+      audience of an email has a reader this draft does not go to, or when
       the scope became ``public``: a reader nobody could list may not know them either.
 
     >>> R = lambda **kw: type("R", (), {"channel": "github", "native_id": "1", **kw})()
@@ -384,10 +417,13 @@ def disclosure_audience(
     readers, scope = _readers(audience), _scope(audience)
     on_github = target.startswith("github:")
     unlisted = (scope == NAMED or on_github) and not _readers_listed(audience)
-    if unlisted or _unjudged(draft, readers):
+    if unlisted or _unjudged(draft, audience):
         scope = PUBLIC
     hidden = (
-        scope == PUBLIC or bool(getattr(draft, "bcc", ()) or ()) or _has_pending(audience)
+        scope == PUBLIC
+        or bool(getattr(draft, "bcc", ()) or ())
+        or _has_pending(audience)
+        or _not_a_reader(target, draft, audience)
     )
 
     def is_operator(reader, channel, handle) -> bool:
@@ -537,7 +573,9 @@ def make_before_send(
         # one is not an empty setting: what it would say is unknown, so everything is held
         unknown = conf["config_status"] not in ("ok", "absent")
         review = "" if unknown else review_target(target, conf["review_targets"])
-        shared = not _is_public(audience) and (_is_shared(audience) or bool(review))
+        shared = not _is_public(audience) and (
+            _is_shared(audience) or _unjudged(draft, audience) or bool(review)
+        )
         if not unknown and not _is_public(audience) and not shared:
             return None
         # a review target is always held, and an unknown config may hide one: never house
