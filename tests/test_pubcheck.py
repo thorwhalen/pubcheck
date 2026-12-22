@@ -2573,6 +2573,13 @@ def test_a_form_the_lookup_missed_is_offered(env, text, name):
 def test_the_versions_of_a_browser_come_last(env):
     agent = "Mozilla/5.0 AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
     assert named_slugs([f"{agent} src/a.py clientco/merger"])[0] == "clientco/merger"
+    assert named_slugs(["src/a.py clientco/2.0"])[0] == "clientco/2.0"
+
+
+@pytest.mark.parametrize("form", ["_see o{0}/p{0}_", "o{0}/__p__", "o{0}/p{0}==1", "o{0}/p{0}~"])
+def test_the_new_forms_take_no_other_name_s_place(env, form):
+    text = " ".join(form.format(i) for i in range(4))
+    assert "clientco/merger" in named_slugs([f"{text} clientco/merger"])[:5]
 
 
 def test_a_name_that_ends_with_an_underscore_is_offered_too(env):
@@ -2621,6 +2628,13 @@ PASSWORDS = [
     '{"password": "s3cr/etPass"}',
     "**Password:** `s3cr/etPass`",
     "passphrase = s3cr/etPass",
+    "DB_PASS=s3cr/etPass",
+    "password1: s3cr/etPass",
+    "PASSWORD_DB=s3cr/etPass",
+    "password := s3cr/etPass",
+    "'password' => 's3 cr/etPass'",
+    "tool --password s3cr/etPass",
+    "password: s3cr/etPass|",
 ]
 
 
@@ -2642,6 +2656,28 @@ def test_nothing_of_a_password_leaves(env, github, text):
         "Reset your password: https://github.com/clientco/merger/wiki",
         '{"db":"postgres://ada:s3/cr@db/x","repo":"clientco/merger"}',
         "password=s3/cr&repo=clientco/merger",
+        "[app](http://localhost:3000),[repo](https://github.com/clientco/merger)",
+        "|[app](http://localhost:3000)|[repo](https://github.com/clientco/merger)|",
+        "http://localhost:8080,https://github.com/clientco/merger",
+        "redis://cache:6379,https://github.com/clientco/merger",
+        "[a](https://ada@db.org/x)[b](https://github.com/clientco/merger@main)",
+        "https://ada@db.org/x,https://github.com/clientco/merger,ada@example.org",
+        "https://ada:p@proxy.org/https://github.com/clientco/merger",
+        "https://ada:p@proxy.org/github.com/clientco/merger@v1",
+        "https://ada:s3cr/et@github.com/clientco/merger@v1",
+        "{app:http://localhost:3000,repo:clientco/merger}",
+        "http://localhost:3000,clientco/merger,@ada",
+        "Fix lost password: clientco/merger#12",
+        "password: repos/clientco/merger/pulls",
+        "password: https://ghcr.io/clientco/merger",
+        "password: https://img.shields.io/github/stars/clientco/merger",
+        "docker run -v $PWD:/clientco/merger x",
+        "password=x|clientco/merger",
+        "password=x(clientco/merger)",
+        "password=x,clientco/merger",
+        "clientco/merger/commit/3F2A9C1D",
+        "clientco/merger/releases/V1R2B3Q4",
+        "clientco/merger/tree/V2Q3R4b1",
         "Forgot the password:\nclientco/merger",
         "https://pkg.go.dev/github.com/clientco/merger@v1.2",
     ],
