@@ -84,12 +84,18 @@ DFLT_SETTINGS = {
     # work. Invitations to the organisation itself are not checked (a repository's are); a
     # user account listed here never makes a house target. See :mod:`pubcheck.correspond`.
     "house_owners": (),
+    # the operator's own addresses, as "channel:address" (config only): a reader at one of
+    # them is the operator. On GitHub the login, in an email the address, elsewhere the
+    # channel's own id for the account ("slack:U0123ABCD"), never a name anyone can take.
+    "own_identities": (),
 }
 #: The settings that must be lists of strings; anything else makes the config "invalid".
-STRING_LIST_SETTINGS = ("review_targets", "house_owners")
+STRING_LIST_SETTINGS = ("review_targets", "house_owners", "own_identities")
 #: A GitHub login (ASCII letters, digits, inner hyphens): what a ``house_owners`` entry
 #: and a house target's owner must be before they are compared.
 GITHUB_LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", re.ASCII)
+#: An ``own_identities`` entry: a channel, a colon, one address (no blank, no pattern).
+OWN_IDENTITY = re.compile(r"([a-z][a-z0-9_-]*):([^\s*?]+)", re.ASCII)
 #: The environment variable that overrides each setting (``private_patterns``: config only).
 SETTINGS_ENV = {
     "hold_repo": "PUBCHECK_HOLD_REPO",
@@ -240,16 +246,19 @@ def settings(overrides: Mapping | None = None) -> dict:
     file as an empty one. ``"absent"`` (no file anywhere, a user who never configured
     pubcheck) is told apart from the others so a caller can choose.
 
-    ``review_targets`` and ``house_owners`` must be lists of strings: any other value (a
-    string, which would split into letters) makes ``config_status`` ``"invalid"`` and the
-    setting empty, so a caller that fails closed holds everything. ``house_owners``
-    entries are stripped and must then be GitHub logins (:data:`GITHUB_LOGIN`).
+    ``review_targets``, ``house_owners`` and ``own_identities`` must be lists of strings:
+    any other value (a string, which would split into letters) makes ``config_status``
+    ``"invalid"`` and the setting empty, so a caller that fails closed holds everything.
+    The entries of the last two are stripped, and must then be GitHub logins
+    (:data:`GITHUB_LOGIN`) and addresses with their channel (:func:`is_own_identity`).
 
     >>> settings({"house_owners": [" octo "]})["house_owners"]
     ('octo',)
     >>> settings({"house_owners": "octo"})["config_status"]
     'invalid'
     >>> settings({"house_owners": ["octo/*"]})["config_status"]
+    'invalid'
+    >>> settings({"own_identities": ["octo@example.org"]})["config_status"]
     'invalid'
     """
     out = dict(DFLT_SETTINGS)
@@ -283,12 +292,33 @@ def settings(overrides: Mapping | None = None) -> dict:
             )
             values = ()
         out[key] = tuple(values)
-    owners = tuple(o.strip() for o in out["house_owners"])
-    if not all(GITHUB_LOGIN.fullmatch(o) for o in owners):
-        out["config_status"] = "invalid"  # a pattern or a blank is not an owner
-        owners = ()
-    out["house_owners"] = owners
+    for key, valid in (
+        ("house_owners", GITHUB_LOGIN.fullmatch),
+        ("own_identities", is_own_identity),
+    ):
+        entries = tuple(entry.strip() for entry in out[key])
+        if not all(map(valid, entries)):
+            out["config_status"] = "invalid"  # e.g. a pattern or a blank
+            entries = ()
+        out[key] = entries
     return out
+
+
+def is_own_identity(entry: str) -> bool:
+    """Whether ``entry`` is one address with its channel, as ``own_identities`` lists them.
+
+    >>> [is_own_identity(e) for e in ("github:octo", "email:octo@example.org", "slack:U0123")]
+    [True, True, True]
+    >>> [is_own_identity(e) for e in ("octo", "github:@octo", "email:octo", "email:*@example.org")]
+    [False, False, False, False]
+    """
+    found = OWN_IDENTITY.fullmatch(entry)
+    if not found:
+        return False
+    channel, address = found.groups()
+    if channel == "github":
+        return bool(GITHUB_LOGIN.fullmatch(address))
+    return channel != "email" or bool(re.fullmatch(r"[^@]+@[^@]+", address))
 
 
 def ascii_lower(text: str) -> str:

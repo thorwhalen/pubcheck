@@ -184,10 +184,34 @@ def _term_pattern(term):
     return re.compile(rf"(?<![\w-]){body}(?![\w-])", flags)
 
 
+def names_term(text: str, term: str) -> bool:
+    """Whether ``text`` has ``term`` as :func:`registry` looks for it."""
+    return bool(_term_pattern(term).search(text))
+
+
 def registry(text, ctx):
-    """The registry's terms for this repo (``ctx["terms"]``) found in the text."""
+    """The registry's terms for this repo (``ctx["terms"]``) found in the text.
+
+    An organisation or a project may be named like the operator's own GitHub login
+    (``ctx["own_logins"]``): that term is not looked for where the login, as it is
+    written, is the owner of a repository.
+
+    >>> ctx = {"terms": ["Octo"], "own_logins": ["octo"]}
+    >>> [registry(t, ctx) for t in ("see octo/app", "the Octo launch", "Octo/Wren")]
+    [[], [('registry', 'Octo')], [('registry', 'Octo')]]
+    """
+    own = {login.lower(): login for login in ctx.get("own_logins", ())}
+
+    def without_own_paths(term):
+        login = own.get(term.lower())
+        if login is None:
+            return text
+        return re.sub(rf"(?<![\w-]){re.escape(login)}(?=/[\w.-])", " ", text)
+
     return [
-        ("registry", t) for t in ctx.get("terms", ()) if _term_pattern(t).search(text)
+        ("registry", t)
+        for t in ctx.get("terms", ())
+        if names_term(without_own_paths(t), t)
     ]
 
 

@@ -139,7 +139,8 @@ def test_private_refs_and_session_links():
     }
     for text in [
         "$PP/_agent_work/x/report.md",
-        f"/Users/{getpass.getuser()}/proj",
+        # root's home is not looked for by its user name
+        *([f"/Users/{getpass.getuser()}/proj"] if getpass.getuser() != "root" else []),
         "octo/_app#3",
         "~/work/proj/t/x",
     ]:
@@ -1826,7 +1827,10 @@ import json, pathlib, sys
 root = pathlib.Path({root!r})
 mode = (root / "mode").read_text() if (root / "mode").exists() else ""
 if sys.argv[1] == "resolve":
-    known = {{"github:octo": "people/me"}} if mode != "namesake" else {{}}
+    with open(root / "resolved.txt", "a") as f:
+        f.write(sys.argv[2] + "\\n")
+    known = {{"github:octo": "people/me"}} if mode not in ("namesake", "at-login") else {{}}
+    known |= {{"email:octo@example.org": "people/me"}} if mode == "at-login" else {{}}
     found = [{{"key": known[a]}} for a in [sys.argv[2].lower()] if a in known]
     answer = {{"ok": bool(found), "matches": found}}
     print(json.dumps(answer) if "--json" in sys.argv else "a sentence")
@@ -1846,6 +1850,8 @@ records = {{
 if mode == "namesake":  # the operator's own record is not withheld
     del records["person:me"]
     records["person:dov"] = (["Dov Larch", "octo"], "telegram:octo")
+if mode == "at-login":  # known by an address, the login recorded with its @
+    records["person:me"] = (["Octavia Twin", "@octo", "octo@example.org"],)
 if mode == "project-octo":
     records["project:octo"] = (["Octo"],)
 readers = [
@@ -1861,7 +1867,8 @@ for reader in readers:
 rows = []
 for ref, (terms, *_) in records.items():
     sealed = ["bram"] if mode == "sealed" and ref == "person:ada" else []
-    if strangers or any(reader != ref for reader in people):
+    told = {{"person:ada": ["org:kestrel"]}} if mode == "told" else {{}}  # cleared for it
+    if strangers or any(ref not in [p, *told.get(p, [])] for p in people):
         rows += [{{"term": t, "entity": ref, "sealed_from": sealed}} for t in terms]
 print(json.dumps({{
     "people": {{p.split(":")[1]: {{}} for p in people}},
@@ -1893,6 +1900,11 @@ def acquaint(env, monkeypatch):
         def asked():
             f = env.root / "asked.jsonl"
             return [json.loads(x) for x in f.read_text().splitlines()]
+
+        @staticmethod
+        def resolved():
+            f = env.root / "resolved.txt"
+            return f.read_text().split() if f.exists() else []
 
         @staticmethod
         def mode(name):
@@ -2084,6 +2096,9 @@ def test_the_copies_of_an_earlier_draft_are_not_this_one_s(env, acquaint, copies
     assert _held_for("Kestrel Labs", **own, **copied) == "registry"
     # worked out when Bram was copied, and he no longer is: Ada may not learn that he was
     assert _held_for("Bram Osier is in", readers=[ada, bram], **kw) == "registry"
+    # and what she may read is not held on his account
+    assert _held_for("Hi Ada Quill", readers=[ada, bram], **kw) is None
+    assert [r["handle"] for r in acquaint.asked()[-1]["readers"]] == [ada.handle, "octo"]
 
 
 @needs_correspond
@@ -2091,6 +2106,154 @@ def test_only_a_person_goes_by_the_operator_s_handle(env, acquaint):
     acquaint.mode("project-octo")
     readers = [_gh("octo"), _gh("adaq")]
     assert _held_for("the Octo launch", readers=readers) == "registry"
+
+
+def _own(env, *identities, owner="octo"):
+    """Configure ``own_identities`` (and ``private_owner``)."""
+    config = CONFIG.replace('"octo"', f'"{owner}"', 1)
+    config += f"own_identities = {json.dumps(identities)}\n"
+    (env.root / "config.toml").write_text(config)
+
+
+@needs_correspond
+def test_the_operator_s_own_address_in_copy_is_not_a_stranger(env, acquaint):
+    acquaint.mode("told")  # Ada may read about Kestrel Labs
+    ada, me = _mail("ada@example.org"), _mail("Octo@example.org")
+    kw = dict(scope="named", ref="email:ada@example.org", cc=[me.handle], external=True)
+    text = "Kestrel Labs is in"
+    assert _held_for(text, readers=[ada, me], **kw) == "registry"
+    _own(env, "email:octo@example.org")
+    assert _held_for(text, readers=[ada, me], **kw) is None
+    # nor when the audience was worked out before the copy was added
+    assert _held_for(text, readers=[ada], **kw) is None
+    assert acquaint.asked()[-1]["scope"] == "named"
+    # everybody else still counts, and what Ada may not read is still held
+    assert _held_for("Bram Osier too", readers=[ada, me], **kw) == "registry"
+    for stranger in ("octo@example.com", "oct\u00f6@example.org"):
+        other = {**kw, "cc": [me.handle, stranger]}
+        assert _held_for(text, readers=[ada, me], **other) == "registry", stranger
+
+
+@needs_correspond
+def test_a_look_alike_letter_is_not_the_operator_s_address(env, acquaint):
+    acquaint.mode("told")
+    _own(env, "email:kit@example.org")
+    kelvin = "\u212ait@example.org"  # str.lower() makes it kit@example.org
+    kw = dict(scope="named", ref="email:ada@example.org", cc=[kelvin], external=True)
+    readers = [_mail("ada@example.org")]
+    assert _held_for("Kestrel Labs is in", readers=readers, **kw) == "registry"
+    readers += [_mail(kelvin)]
+    assert _held_for("Kestrel Labs is in", readers=readers, **kw) == "registry"
+
+
+@needs_correspond
+def test_all_the_operator_s_addresses_are_known_beside_a_marked_one(env, acquaint):
+    from correspond.model import ChannelIdentity
+
+    marked = ChannelIdentity(channel="slack", native_id="U9", handle="o", is_self=True)
+    kw = dict(readers=[marked, _mail("ada@example.org")], scope="group")
+    assert _held_for("Octavia Twin", ref="slack:C0123ABCD", **kw) is None
+    assert {"channel": "github", "handle": "octo", "is_self": True} in acquaint.asked()[
+        -1
+    ]["readers"]
+
+
+@needs_correspond
+def test_the_operator_s_login_beside_an_organisation_s(env, acquaint):
+    """``private_owner`` may be an organisation: the operator's own login is listed apart."""
+    acquaint.mode("told")
+    kw = dict(readers=[_gh("gil"), _gh("adaq")], scope="named")
+    _own(env, owner="gil-org")
+    assert _held_for("Kestrel Labs is in", **kw) == "registry"
+    _own(env, "github:Gil", owner="gil-org")
+    assert _held_for("Kestrel Labs is in", **kw) is None
+
+
+@needs_correspond
+def test_an_email_to_the_operator_alone_is_not_checked(env, acquaint):
+    me, also = _mail("octo@example.org"), _mail("octo@example.com")
+    kw = dict(scope="named", ref="email:octo@example.org", external=True)
+    copied = dict(cc=[also.handle], **kw)
+    assert _held_for("Bram Osier", readers=[me], **kw) == "registry"
+    _own(env, "email:octo@example.org", "email:octo@example.com")
+    assert _held_for("Bram Osier", readers=[me], **kw) is None
+    assert _held_for("Bram Osier", readers=[me, also], **copied) is None
+    # a copy to somebody the audience does not have yet
+    late = dict(bcc=["ada@example.org"], **kw)
+    assert _held_for("Bram Osier", readers=[me], **late) == "registry"
+
+
+@needs_correspond
+def test_a_handle_like_the_operator_s_elsewhere_is_not_the_operator(env, acquaint):
+    from correspond.model import ChannelIdentity
+
+    _own(env, "slack:U01", "email:octo@example.org")
+    for channel, native_id, own in (
+        ("slack", "U01", True),
+        ("slack", "U02", False),
+        ("telegram", "U01", False),
+    ):
+        reader = ChannelIdentity(channel=channel, native_id=native_id, handle="U01")
+        _held_for("x", readers=[reader], scope="group", ref=f"{channel}:C0123ABCD")
+        assert acquaint.asked()[-1]["readers"][0]["is_self"] is own, (channel, native_id)
+
+
+@needs_correspond
+def test_an_own_identity_without_a_channel_holds_every_write(env):
+    _own(env, "octo@example.org")
+    assert settings()["own_identities"] == ()
+    assert _held_for("Fixed.", readers=[_gh("adaq")]) == "unavailable"
+
+
+@needs_correspond
+def test_whose_address_it_is_is_asked_only_when_the_text_says_a_name(env, acquaint):
+    readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for("Fixed, see octo/app.", readers=readers) is None
+    assert acquaint.resolved() == []
+    assert _held_for("Octavia Twin fixed it", readers=readers) is None
+    assert acquaint.resolved() == ["github:octo"]
+
+
+@needs_correspond
+def test_the_operator_s_login_may_be_recorded_with_its_at_sign(env, acquaint):
+    acquaint.mode("at-login")
+    readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for("Fixed, see octo/app", readers=readers) is None
+    # the record is the operator's by any of their addresses
+    assert _held_for("Octavia Twin fixed it", readers=readers) == "registry"
+    _own(env, "github:octo", "email:octo@example.org")
+    assert _held_for("Octavia Twin fixed it", readers=readers) is None
+
+
+@needs_correspond
+def test_a_project_named_like_the_login_is_not_named_by_a_path(env, acquaint):
+    acquaint.mode("project-octo")
+    readers = [_gh("octo"), _gh("adaq")]
+    assert _held_for("see octo/app and github.com/octo/dol", readers=readers) is None
+    for text in ("the Octo launch", "Octo/Wren", "see octo/app for octo"):
+        assert _held_for(text, readers=readers) == "registry", text
+
+
+@pytest.mark.parametrize("copy", [True, False])
+def test_a_public_post_does_not_rest_on_a_record_nobody_could_read(env, acquaint, copy):
+    """The names of a record that does not parse are a best effort: a whole copy serves, else nothing."""
+    kw = dict(repo=PUBLIC, log=False)
+    if copy:
+        assert check("Fixed.", unattended=True, **kw).decision == "pass"
+        cached = env.root / "cache" / "vocabulary.json"
+        old = json.loads(cached.read_text())
+        rows = [v for v in old["vocabulary"] if v["term"] != "Bram Osier"]
+        old = {"checked_at": time.time() - 2 * s.VOCAB_TTL, "vocabulary": rows}
+        cached.write_text(json.dumps(old))
+    acquaint.mode("unreadable")
+    got = check("Fixed.", unattended=True, **kw)
+    assert got.decision == ("pass" if copy else "unavailable")
+    # what acquaint did give is looked for, with a copy or without
+    for unattended in (True, False):
+        verdict = check("Bram Osier asked", unattended=unattended, **kw)
+        assert verdict.categories == ["registry"]
+    if copy:
+        assert json.loads(cached.read_text()) == old  # a partial answer is not kept
 
 
 def test_an_audience_nobody_checked_for_unlisted_readers_is_public(env, acquaint):

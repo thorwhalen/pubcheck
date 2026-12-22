@@ -67,6 +67,7 @@ from pubcheck.detectors import (
     Finding,
     dictionary_words,
     findings,
+    names_term,
 )
 from pubcheck.sources import (
     audience_vocabulary,
@@ -76,6 +77,7 @@ from pubcheck.sources import (
     look_up_named,
     lookup_visibility,
     origin,
+    own_logins,
     terms_for,
 )
 
@@ -403,7 +405,11 @@ def _judge(
         if house or not texts:  # its detectors look for no names
             vocab, available = [], True
         else:
-            vocab, available = audience_vocabulary(readers if shared else None, budget=b)
+            vocab, available = audience_vocabulary(
+                readers if shared else None,
+                budget=b,
+                named=lambda term: any(names_term(t, term) for t in texts),
+            )
             verdict.registry = "available" if available else "unavailable"
         if unattended and named_private is None:  # never looked up is no reason to pass
             named_private, unanswered = look_up_named(
@@ -426,6 +432,7 @@ def _judge(
             "repo": repo or "",
             "surface": surface,
             "terms": terms_for(vocab, repo),
+            "own_logins": own_logins(readers) if shared else (),
             "private_slugs": [s for s, p in cache.items() if p],
             "public_slugs": [s for s, p in cache.items() if p is False],
             "named_private": named_private or (),
