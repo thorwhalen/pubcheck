@@ -20,7 +20,10 @@ are checked with the text.
 A **shared** audience (a group, an organisation, or named readers that include someone
 other than the operator, such as a private repository with outside collaborators) is
 checked the same way with the shared detectors (`check(..., shared=True)`): credentials,
-session links, the operator’s other private work and paths, and @mentions. Only an
+session links, the operator’s other private work and paths, @mentions, and names of people
+and organisations that one of its readers may not see ([`disclosure_audience()`](#pubcheck.correspond.disclosure_audience): the
+readers correspond listed are judged one by one, the others as strangers or at their
+organisation’s recorded clearance). Only an
 audience of the operator alone (their own devices, a private repository nobody else
 reads) passes unchanged.
 
@@ -92,6 +95,8 @@ Not covered: the contents of attached files (the check reads prose, not files).
 | [`UNLISTED`](#pubcheck.correspond.UNLISTED)                                      | correspond's reader class for a GitHub repository whose collaborators it could not list (its own constant when correspond is importable, this copy otherwise).   |
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`UNLISTED_INVITES`](#pubcheck.correspond.UNLISTED_INVITES)                              | The same for invitations it could not list (an invited person reads once they accept).                                                                           |
+| [`INTERNAL`](#pubcheck.correspond.INTERNAL)                                      | In the reader class of a GitHub repository every organisation of an enterprise reads.                                                                            |
+| [`LIST`](#pubcheck.correspond.LIST)                                          | correspond's `widening` flag of an email to what may be a mailing list.                                                                                          |
 | [`PENDING`](#pubcheck.correspond.PENDING)                                       | correspond's `authority` of a reader who was invited and has not accepted yet.                                                                                   |
 | [`HOUSE_LOOKUP_SECONDS`](#pubcheck.correspond.HOUSE_LOOKUP_SECONDS)                          | Seconds the house readership lookup may take (at most the configured budget); the check that follows keeps its own full budget, whatever the lookup did.         |
 | [`CREDENTIAL`](#pubcheck.correspond.CREDENTIAL)                                    | The category of a credential finding, the built-in patterns' or the external scanner's.                                                                          |
@@ -104,6 +109,7 @@ Not covered: the contents of attached files (the check reads prose, not files).
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`before_send_no_desk`](#pubcheck.correspond.before_send_no_desk)(ref, draft, audience, \*)    | The same check for a caller that shows held writes itself (an approvals page): `before_send = "pubcheck.correspond:before_send_no_desk"`.                                                                                                                                                                                       |
 | [`card_text`](#pubcheck.correspond.card_text)(verdict, text[, title])                | What an approvals card may show in place of a held draft's text, or `None` when the text may be shown as is (no credential was found).                                                                                                                                                                                          |
+| [`disclosure_audience`](#pubcheck.correspond.disclosure_audience)(target, audience, \*[, ...]) | `audience` as the record [`pubcheck.check()`](pubcheck.html.md#pubcheck.check) takes, so that a reader nobody could list, or may not know, is never assumed cleared.                                                                                                                                 |
 | [`is_house_readership`](#pubcheck.correspond.is_house_readership)(facts, slug)                 | Whether a [`pubcheck.sources.repo_readership()`](pubcheck.sources.html.md#pubcheck.sources.repo_readership) answer for `slug` makes a house target: about `slug` itself (GitHub follows a transfer or a rename to another owner), private (not internal), owned by an organisation, no outside collaborator. |
 | [`make_before_send`](#pubcheck.correspond.make_before_send)(\*[, config, hold, check, ...]) | A correspond `before_send` check; `config` overrides pubcheck's settings (`hold_repo`…).                                                                                                                                                                                                                                        |
 | [`review_target`](#pubcheck.correspond.review_target)(target, patterns)                  | The first of `patterns` that `target` (a correspond reference) matches, or `""`.                                                                                                                                                                                                                                                |
@@ -116,6 +122,14 @@ The category of a credential finding, the built-in patterns’ or the external s
 
 Seconds the house readership lookup may take (at most the configured budget); the check
 that follows keeps its own full budget, whatever the lookup did.
+
+### pubcheck.correspond.INTERNAL *= '(internal visibility)'*
+
+In the reader class of a GitHub repository every organisation of an enterprise reads.
+
+### pubcheck.correspond.LIST *= 'list_expansion'*
+
+correspond’s `widening` flag of an email to what may be a mailing list.
 
 ### pubcheck.correspond.PENDING *= 'pending invitation'*
 
@@ -164,6 +178,39 @@ True
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### pubcheck.correspond.disclosure_audience(target, audience, `*`, draft=None, operator=None)
+
+`audience` as the record [`pubcheck.check()`](pubcheck.html.md#pubcheck.check) takes, so that a reader nobody
+could list, or may not know, is never assumed cleared.
+
+- The scope is kept, except that it becomes `public` (every unlisted reader a
+  stranger) when a `named` audience, or a GitHub repository, has readers correspond
+  could not list, or the draft goes to an address the audience does not have. A group’s or an organisation’s unlisted members are judged at the
+  clearance recorded for it.
+- `operator` (the GitHub login of `private_owner`) is marked `is_self`, listed or
+  not: nothing is held back from them, and their own name is on the post anyway.
+- `readers_know_each_other` lets the readers’ own names through. It is false when one
+  is hidden from the others (a Bcc address, an invitation not accepted yet), when the
+  audience of an email has a reader this draft does not go to, or when
+  the scope became `public`: a reader nobody could list may not know them either.
+
+```pycon
+>>> R = lambda **kw: type("R", (), {"channel": "github", "native_id": "1", **kw})()
+>>> A = lambda **kw: type("A", (), {"scope": "org", "classes": (), **kw})()
+>>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="Me"), R(handle="ada")]), operator="me")
+>>> d["scope"], [(r["handle"], r["is_self"]) for r in d["readers"]], d["readers_know_each_other"]
+('org', [('Me', True), ('ada', False)], True)
+>>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada")], classes=[UNLISTED]))
+>>> d["scope"], d["readers_know_each_other"]
+('public', False)
+>>> d = disclosure_audience("github:acme/app#1", A(readers=[R(handle="ada", authority=PENDING)]))
+>>> d["readers_know_each_other"]
+False
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### pubcheck.correspond.is_house_readership(facts, slug)
 

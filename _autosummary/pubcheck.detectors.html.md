@@ -10,7 +10,7 @@ runs, so a name wrapped across lines still matches. `term` is what a local autho
 to reword the text; it never leaves the machine (the CLI prints it only with `--terms`,
 and the log never holds it). A credential’s term is its pattern name, never the secret.
 
-- `registry`: a term of an acquaint record a public reader may not see;
+- `registry`: a term of an acquaint record the target’s readers may not see;
 - `owner-relation`: “the operator stated”, “the owner’s preference”, “my agents”…
   (text inside double quotes, curly quotes or backticks is skipped: a quoted phrase is an
   example, not a claim);
@@ -31,8 +31,9 @@ and the log never holds it). A credential’s term is its pattern name, never th
   author chose to notify.
 
 A **shared** target (private, but read by others than the operator: outside collaborators,
-an organisation) gets [`SHARED_DETECTORS`](#pubcheck.detectors.SHARED_DETECTORS): its readers may see their own names and the
-work they share, so `registry` and `owner-relation` do not run. `private-ref` still
+an organisation) gets [`SHARED_DETECTORS`](#pubcheck.detectors.SHARED_DETECTORS): its readers may see the work they share, so
+`owner-relation` does not run. `registry` runs on the names at least one of its readers
+may not see (another client’s, say), never the target’s own organisation’s. `private-ref` still
 runs in full: any other private repo, even one of the same owner, may have readers the
 target’s do not (outside collaborators read one repository, not the organisation).
 If the target is later made public, what was posted to it was checked only this far.
@@ -127,10 +128,11 @@ Environment variables that would switch a scanner’s live validation on; never 
 
 Seconds the scanner may take, within what is left of the check’s budget.
 
-### pubcheck.detectors.SHARED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
+### pubcheck.detectors.SHARED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
 
 what such readers may
-not see. Their own names and relations to the operator are theirs to read.
+not see. Their relations to the operator are theirs to read, and so are their own names,
+which `ctx["terms"]` leaves out ([`pubcheck.sources.audience_vocabulary()`](pubcheck.sources.html.md#pubcheck.sources.audience_vocabulary)).
 
 * **Type:**
   For a shared target (private, read by others than the operator)

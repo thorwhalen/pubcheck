@@ -62,7 +62,7 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
@@ -70,12 +70,16 @@ Check `text` (and `title`) for publication to `repo`; never raises.
 people a post notifies as `@login`). `public` skips the visibility lookup when the
 caller already knows (correspond’s audience). `shared` says the target is private
 but read by others than the operator (it implies a known, non-public visibility):
-[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed.
+[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run. `audience` says who its readers
+are, as [`pubcheck.correspond.disclosure_audience()`](pubcheck.correspond.html.md#pubcheck.correspond.disclosure_audience) writes them (see
+[`audience_vocabulary()`](pubcheck.sources.html.md#pubcheck.sources.audience_vocabulary)): the names one of them may not see are
+withheld. Without it the readers are unknown, and the names withheld are those a public
+reader may not see. It is ignored unless `shared`, and for a `house`.
 `house` says the target is private and read only by members of the operator’s own
 organisations (the caller has made sure of it, as correspond’s `before_send` does):
 it is checked as `shared` is (and implies it), but with
-[`HOUSE_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.HOUSE_DETECTORS), and the verdict’s visibility is
-`"house"`. `house_owners` are the owners whose private repositories a house post
+[`HOUSE_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.HOUSE_DETECTORS) (no names, so no registry is needed), and
+the verdict’s visibility is `"house"`. `house_owners` are the owners whose private repositories a house post
 may name (the caller’s, which made it a house; none by default, so a house check
 with no owners excuses no repository). `public` with `shared` or `house` is a
 `ValueError`. `repo_dir` names a checkout whose

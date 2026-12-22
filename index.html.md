@@ -17,7 +17,7 @@ v.decision, v.categories  # ('flag', ['owner-relation'])
 
 A private target passes untouched. A public one, or one whose visibility is unknown, is scanned for:
 
-- `registry`: names from the owner’s acquaint records that a public reader may not see (`acquaint disclosure --audience '{"scope": "public"}'`);
+- `registry`: names from the owner’s acquaint records that its readers may not see (`acquaint disclosure --audience '{"scope": "public"}'`, or the shared conversation’s own audience);
 - `owner-relation`: the owner’s own preferences, corrections or relations (“the operator stated”, “my agents”);
 - `private-ref`: repos known to be private, private companions, this machine’s home folder, and your own `private_patterns`;
 - `session-link`: Claude session links;
@@ -33,6 +33,17 @@ An attended writer (an agent session someone is driving) proceeds without the re
 - **Python**: `pubcheck.check(text, repo=..., title=..., unattended=...)` returns a `Verdict`.
 - **CLI**: `public-text-guard check --repo OWNER/REPO [--unattended] [--title T] [--hold TARGET] [--terms]`, the text on stdin. `--terms` adds the matched terms, for a local author who has to reword; `--hold` files a held post as a desk item. `--deadline UNIX_TIME` is when the caller gives up (a hook that kills the command at a timeout passes it): the check counts its budget from its own start and answers a second before the earlier of the two, so a loaded machine gets a verdict instead of a killed process. A check that ran out of time, or took over 3 s, logs what each lookup cost (`slow_check`, program names and seconds only).
 - **correspond**: at the top of `~/.config/correspond/config.toml`, `before_send = "pubcheck.correspond:before_send"`. Every write to a public audience is checked unattended; a held one raises correspond’s `NeedsApproval` with the categories, and on a real send (not a dry run) becomes a desk item.
+
+## Shared targets: names their readers may not see
+
+A private repository with outside collaborators, an organisation’s repository, a group chat or an email is read by some people, not by everyone you work with. correspond’s check scans such a write (`check(text, repo=..., shared=True, audience=...)`) for credentials, session links, your other private work, @mentions, and the names one of its readers may not see: a post to client A’s repository that names client B is held.
+
+- `audience` is what `pubcheck.correspond.disclosure_audience` makes of correspond’s `Audience`. acquaint judges each listed reader by the tier and links you recorded for them, and the members nobody can list at the clearance recorded for their organisation or group, or as strangers when there is none.
+- The readers’ own names pass (unless the record is sealed from a person acquaint can name), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers’ names are held too.
+- With no `audience`, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.
+- The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is `unavailable` and the write is held, as for a public target.
+
+To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.
 
 ## Sweep: audit what is already published
 

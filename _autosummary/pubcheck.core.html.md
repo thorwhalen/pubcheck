@@ -19,8 +19,12 @@ An unknown visibility (offline, no `gh`, no such repo, no repo named) is public.
 A **shared** target is private but read by people other than the operator (a private
 repository with outside collaborators, an organisation’s repository): `shared=True`
 checks it with [`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS), which leave out what such
-readers are meant to see (their own names) and keep what they are not (credentials,
-session links, the operator’s other private work and paths, @mentions when unattended).
+readers are meant to see (the operator’s relation to them) and keep what they are not
+(credentials, session links, the operator’s other private work and paths, @mentions when
+unattended, and names of people and organisations that one of them may not see). Which
+names depends on who reads: `audience` says so, and without it the readers are unknown
+and every name a public reader may not see is withheld, except the target’s own
+organisation’s.
 
 ```pycon
 >>> check("the owner asked; ping @octocat", repo="o/r", shared=True, unattended=False, log=False).decision
@@ -67,7 +71,7 @@ operator’s own private work (`house_owners`, passed with the call, names whose
 | [`Verdict`](#pubcheck.core.Verdict)(decision[, repo, visibility, ...])   | What the check decided about one text, and why; `to_json()` never holds the text.   |
 |-----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 
-### pubcheck.core.HINTS *= {'credential': 'carries a credential-shaped string (a token, a key, a password in a URL)', 'mention': '@mentions someone, which notifies them: posting it is messaging them', 'owner-relation': 'relays the owner\\'s own preferences, corrections or relations ("the operator stated", "my agents")', 'private-doc-ref': 'points a reader at a private document (a digest, notes, a tracker) they cannot open', 'private-ref': 'points at a private repo, working folder or local path', 'registry': "names a person or org from the owner's acquaint records that a public reader may not see", 'session-link': 'carries a Claude session link (strip it)'}*
+### pubcheck.core.HINTS *= {'credential': 'carries a credential-shaped string (a token, a key, a password in a URL)', 'mention': '@mentions someone, which notifies them: posting it is messaging them', 'owner-relation': 'relays the owner\\'s own preferences, corrections or relations ("the operator stated", "my agents")', 'private-doc-ref': 'points a reader at a private document (a digest, notes, a tracker) they cannot open', 'private-ref': 'points at a private repo, working folder or local path', 'registry': "names a person or org from the owner's acquaint records that its readers may not see", 'session-link': 'carries a Claude session link (strip it)'}*
 
 One line per category, for the author who has to reword.
 
@@ -103,7 +107,7 @@ The verdict as JSON: categories, never the text; the matched terms only on reque
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### pubcheck.core.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
+### pubcheck.core.check(text, `*`, repo=None, title=None, more=(), unattended=False, public=None, shared=False, house=False, house_owners=(), audience=None, surface='text', override=None, repo_dir=None, detectors=None, budget=None, writer='pubcheck', log=True, context=None)
 
 Check `text` (and `title`) for publication to `repo`; never raises.
 
@@ -111,12 +115,16 @@ Check `text` (and `title`) for publication to `repo`; never raises.
 people a post notifies as `@login`). `public` skips the visibility lookup when the
 caller already knows (correspond’s audience). `shared` says the target is private
 but read by others than the operator (it implies a known, non-public visibility):
-[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run, and the registry is not needed.
+[`SHARED_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.SHARED_DETECTORS) run. `audience` says who its readers
+are, as [`pubcheck.correspond.disclosure_audience()`](pubcheck.correspond.html.md#pubcheck.correspond.disclosure_audience) writes them (see
+[`audience_vocabulary()`](pubcheck.sources.html.md#pubcheck.sources.audience_vocabulary)): the names one of them may not see are
+withheld. Without it the readers are unknown, and the names withheld are those a public
+reader may not see. It is ignored unless `shared`, and for a `house`.
 `house` says the target is private and read only by members of the operator’s own
 organisations (the caller has made sure of it, as correspond’s `before_send` does):
 it is checked as `shared` is (and implies it), but with
-[`HOUSE_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.HOUSE_DETECTORS), and the verdict’s visibility is
-`"house"`. `house_owners` are the owners whose private repositories a house post
+[`HOUSE_DETECTORS`](pubcheck.detectors.html.md#pubcheck.detectors.HOUSE_DETECTORS) (no names, so no registry is needed), and
+the verdict’s visibility is `"house"`. `house_owners` are the owners whose private repositories a house post
 may name (the caller’s, which made it a house; none by default, so a house check
 with no owners excuses no repository). `public` with `shared` or `house` is a
 `ValueError`. `repo_dir` names a checkout whose

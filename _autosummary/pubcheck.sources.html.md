@@ -18,7 +18,10 @@ house target; any doubt is `None`, and the target is then checked as shared.
 (`acquaint disclosure --audience '{"scope": "public"}' --json`), cached an hour in
 `~/.cache/public-text-guard/` (`term` and `entity` only, mode 0600). A stale cache
 serves when acquaint cannot be asked. `$PUBLIC_TEXT_GUARD_VOCAB_FILE` names a JSON list
-to use instead (tests).
+to use instead, whatever the audience (tests).
+
+For a shared target the same question is asked about its own readers
+([`audience_vocabulary()`](#pubcheck.sources.audience_vocabulary)), fresh each time.
 
 ```pycon
 >>> parse_slug("git@github.com:octo/app.git")
@@ -37,8 +40,9 @@ to use instead (tests).
 
 ### Functions
 
-| [`cache_key`](#pubcheck.sources.cache_key)(remote_url)                             | The cache's file name for a remote.                                                                              |
+| [`audience_vocabulary`](#pubcheck.sources.audience_vocabulary)(audience, \*, budget)         | `(rows, available)`: the names that at least one of `audience`'s readers may not see.                            |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| [`cache_key`](#pubcheck.sources.cache_key)(remote_url)                             | The cache's file name for a remote.                                                                              |
 | [`cached_visibility`](#pubcheck.sources.cached_visibility)(\*[, now, directory])           | `{slug (lowercase): is_private}` from every fresh entry of the shared visibility cache.                          |
 | [`companion_exists`](#pubcheck.sources.companion_exists)(slug, cache, \*, budget)         | Whether `slug` exists (remembered a day); `None` when it cannot be asked.                                        |
 | [`gh_repo_view`](#pubcheck.sources.gh_repo_view)(slug, \*, budget)                    | `True` private, `False` public, `"missing"` no such repo, `None` unknown.                                        |
@@ -73,6 +77,31 @@ organisation, outsiders.
 ### pubcheck.sources.READERSHIP_TRIES *= 2*
 
 Tries of the readership lookup (a second only when the first returned no JSON).
+
+### pubcheck.sources.audience_vocabulary(audience, `*`, budget)
+
+`(rows, available)`: the names that at least one of `audience`’s readers may not see.
+
+`audience` is the record [`pubcheck.correspond.disclosure_audience()`](pubcheck.correspond.html.md#pubcheck.correspond.disclosure_audience) makes of a
+correspond `Audience`, which acquaint judges: each listed reader by their own
+clearance, the readers it cannot list as strangers or at their organisation’s recorded
+clearance. Any other mapping (one that does not say `readers_know_each_other`, such
+as an `Audience` as correspond writes it) has not been checked for readers nobody
+could list, so it is judged as read by strangers too. `None` means the readers are
+unknown: every name a public reader may not see is withheld ([`vocabulary()`](#pubcheck.sources.vocabulary)).
+
+With `audience["readers_know_each_other"]` true, the listed readers’ own names are
+left out (they are who the post is written to), except for a record sealed from a
+person acquaint can name, a reader or not: the seal may hold for a reader it could not
+match to that person. Without it a reader’s name is withheld from the others. It is the
+operator’s post, so the handle of a reader marked `is_self` is always left out as a
+person’s name, and so is the record acquaint says that address belongs to (never one
+that only shares the handle).
+
+An answer about an audience is asked fresh and never cached: tiers and seals change, and
+a copy made for other readers, even the public one, may lack a name sealed from one of
+these. So when acquaint cannot answer, knows no record at all, or could not read one of
+them, `available` is False; in the last case the rows it did give are still returned.
 
 ### pubcheck.sources.cache_key(remote_url)
 

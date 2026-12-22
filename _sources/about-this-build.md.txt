@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-16 18:24 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/d35cd8d5a66eb3dce4e8be7625fee798dadbb85c"><code>d35cd8d</code></a> on branch <code>main</code>, for **pubcheck 0.0.17** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 01:20 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/2c69e3d908284c67af03bd56a39d755ca217275c"><code>2c69e3d</code></a> on branch <code>main</code>, for **pubcheck 0.0.18** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/pubcheck/commit/d35cd8d5a66eb3dce4e8be7625fee798dadbb85c"><code>d35cd8d5a66eb3dce4e8be7625fee798dadbb85c</code></a> |
+| Commit | <a href="https://github.com/thorwhalen/pubcheck/commit/2c69e3d908284c67af03bd56a39d755ca217275c"><code>2c69e3d908284c67af03bd56a39d755ca217275c</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>thorwhalen/pubcheck</code> |
-| Run | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/49871094606">49871094606</a> |
+| Run | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/50943414673">50943414673</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>d35cd8d5a66eb3dce4e8be7625fee798dadbb85c</code> (in the history of the built commit) |
+| Event commit | <code>2c69e3d908284c67af03bd56a39d755ca217275c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.17/">0.0.17</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.18/">0.0.18</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout d35cd8d5a66eb3dce4e8be7625fee798dadbb85c
+git checkout 2c69e3d908284c67af03bd56a39d755ca217275c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

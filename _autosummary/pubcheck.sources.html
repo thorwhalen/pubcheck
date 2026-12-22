@@ -100,6 +100,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.sources.READERSHIP_PAUSE"><code class="docutils literal notranslate"><span class="pre">READERSHIP_PAUSE</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.READERSHIP_QUERY"><code class="docutils literal notranslate"><span class="pre">READERSHIP_QUERY</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.READERSHIP_TRIES"><code class="docutils literal notranslate"><span class="pre">READERSHIP_TRIES</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.sources.audience_vocabulary"><code class="docutils literal notranslate"><span class="pre">audience_vocabulary()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.cache_key"><code class="docutils literal notranslate"><span class="pre">cache_key()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.cached_visibility"><code class="docutils literal notranslate"><span class="pre">cached_visibility()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.sources.companion_exists"><code class="docutils literal notranslate"><span class="pre">companion_exists()</span></code></a></li>
@@ -166,7 +167,9 @@ house target; any doubt is <code class="docutils literal notranslate"><span clas
 (<code class="docutils literal notranslate"><span class="pre">acquaint</span> <span class="pre">disclosure</span> <span class="pre">--audience</span> <span class="pre">'{&quot;scope&quot;:</span> <span class="pre">&quot;public&quot;}'</span> <span class="pre">--json</span></code>), cached an hour in
 <code class="docutils literal notranslate"><span class="pre">~/.cache/public-text-guard/</span></code> (<code class="docutils literal notranslate"><span class="pre">term</span></code> and <code class="docutils literal notranslate"><span class="pre">entity</span></code> only, mode 0600). A stale cache
 serves when acquaint cannot be asked. <code class="docutils literal notranslate"><span class="pre">$PUBLIC_TEXT_GUARD_VOCAB_FILE</span></code> names a JSON list
-to use instead (tests).</p>
+to use instead, whatever the audience (tests).</p>
+<p>For a shared target the same question is asked about its own readers
+(<a class="reference internal" href="#pubcheck.sources.audience_vocabulary" title="pubcheck.sources.audience_vocabulary"><code class="xref py py-func docutils literal notranslate"><span class="pre">audience_vocabulary()</span></code></a>), fresh each time.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_slug</span><span class="p">(</span><span class="s2">"git@github.com:octo/app.git"</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">'octo/app'</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">terms_for</span><span class="p">([{</span><span class="s2">"term"</span><span class="p">:</span> <span class="s2">"Ada Quill"</span><span class="p">,</span> <span class="s2">"entity"</span><span class="p">:</span> <span class="s2">"person:a"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"term"</span><span class="p">:</span> <span class="s2">"AQ"</span><span class="p">,</span> <span class="s2">"entity"</span><span class="p">:</span> <span class="s2">"person:a"</span><span class="p">}],</span> <span class="s2">"o/r"</span><span class="p">)</span>
@@ -196,37 +199,40 @@ to use instead (tests).</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.cache_key" title="pubcheck.sources.cache_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cache_key</span></code></a>(remote_url)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.audience_vocabulary" title="pubcheck.sources.audience_vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">audience_vocabulary</span></code></a>(audience, *, budget)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(rows,</span> <span class="pre">available)</span></code>: the names that at least one of <code class="docutils literal notranslate"><span class="pre">audience</span></code>'s readers may not see.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.cache_key" title="pubcheck.sources.cache_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cache_key</span></code></a>(remote_url)</p></td>
 <td><p>The cache's file name for a remote.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.cached_visibility" title="pubcheck.sources.cached_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cached_visibility</span></code></a>(*[, now, directory])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.cached_visibility" title="pubcheck.sources.cached_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cached_visibility</span></code></a>(*[, now, directory])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{slug</span> <span class="pre">(lowercase):</span> <span class="pre">is_private}</span></code> from every fresh entry of the shared visibility cache.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.companion_exists" title="pubcheck.sources.companion_exists"><code class="xref py py-obj docutils literal notranslate"><span class="pre">companion_exists</span></code></a>(slug, cache, *, budget)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.companion_exists" title="pubcheck.sources.companion_exists"><code class="xref py py-obj docutils literal notranslate"><span class="pre">companion_exists</span></code></a>(slug, cache, *, budget)</p></td>
 <td><p>Whether <code class="docutils literal notranslate"><span class="pre">slug</span></code> exists (remembered a day); <code class="docutils literal notranslate"><span class="pre">None</span></code> when it cannot be asked.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.gh_repo_view" title="pubcheck.sources.gh_repo_view"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_repo_view</span></code></a>(slug, *, budget)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.gh_repo_view" title="pubcheck.sources.gh_repo_view"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_repo_view</span></code></a>(slug, *, budget)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> private, <code class="docutils literal notranslate"><span class="pre">False</span></code> public, <code class="docutils literal notranslate"><span class="pre">&quot;missing&quot;</span></code> no such repo, <code class="docutils literal notranslate"><span class="pre">None</span></code> unknown.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.lookup_visibility" title="pubcheck.sources.lookup_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lookup_visibility</span></code></a>(slug, cache, *, budget[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.lookup_visibility" title="pubcheck.sources.lookup_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lookup_visibility</span></code></a>(slug, cache, *, budget[, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> private, <code class="docutils literal notranslate"><span class="pre">False</span></code> public, <code class="docutils literal notranslate"><span class="pre">None</span></code> unknown (does not exist, or offline).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.origin" title="pubcheck.sources.origin"><code class="xref py py-obj docutils literal notranslate"><span class="pre">origin</span></code></a>(directory, *, budget)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.origin" title="pubcheck.sources.origin"><code class="xref py py-obj docutils literal notranslate"><span class="pre">origin</span></code></a>(directory, *, budget)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(slug,</span> <span class="pre">remote</span> <span class="pre">url)</span></code> of <code class="docutils literal notranslate"><span class="pre">directory</span></code>'s <code class="docutils literal notranslate"><span class="pre">origin</span></code>, or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.parse_slug" title="pubcheck.sources.parse_slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_slug</span></code></a>(remote_url)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.parse_slug" title="pubcheck.sources.parse_slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_slug</span></code></a>(remote_url)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">owner/repo</span></code> from a github.com remote URL, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.repo_readership" title="pubcheck.sources.repo_readership"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repo_readership</span></code></a>(slug, *, budget[, tries, pause])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.repo_readership" title="pubcheck.sources.repo_readership"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repo_readership</span></code></a>(slug, *, budget[, tries, pause])</p></td>
 <td><p>Who may read <code class="docutils literal notranslate"><span class="pre">slug</span></code>, fresh from GitHub: <code class="docutils literal notranslate"><span class="pre">{name_with_owner,</span> <span class="pre">visibility,</span> <span class="pre">in_organization,</span> <span class="pre">outside_collaborators}</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.terms_for" title="pubcheck.sources.terms_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">terms_for</span></code></a>(vocab, repo)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.terms_for" title="pubcheck.sources.terms_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">terms_for</span></code></a>(vocab, repo)</p></td>
 <td><p>The terms to scan for when posting to <code class="docutils literal notranslate"><span class="pre">repo</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.vocabulary" title="pubcheck.sources.vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vocabulary</span></code></a>(*, budget)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.vocabulary" title="pubcheck.sources.vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vocabulary</span></code></a>(*, budget)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(rows,</span> <span class="pre">available)</span></code>: acquaint's public-audience vocabulary <code class="docutils literal notranslate"><span class="pre">[{term,</span> <span class="pre">entity}]</span></code>, cached <code class="docutils literal notranslate"><span class="pre">VOCAB_TTL</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.sources.write_visibility" title="pubcheck.sources.write_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_visibility</span></code></a>(slug, is_private[, remote])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.sources.write_visibility" title="pubcheck.sources.write_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_visibility</span></code></a>(slug, is_private[, remote])</p></td>
 <td><p>Record a verdict in the shared cache's format.</p></td>
 </tr>
 </tbody>
@@ -266,6 +272,32 @@ organisation, outsiders.</p>
 <dt class="sig sig-object py" id="pubcheck.sources.READERSHIP_TRIES">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">READERSHIP_TRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#pubcheck.sources.READERSHIP_TRIES" title="Link to this definition">#</a></dt>
 <dd><p>Tries of the readership lookup (a second only when the first returned no JSON).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.sources.audience_vocabulary">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.sources.</span></span><span class="sig-name descname"><span class="pre">audience_vocabulary</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/sources.html#audience_vocabulary"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.sources.audience_vocabulary" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(rows,</span> <span class="pre">available)</span></code>: the names that at least one of <code class="docutils literal notranslate"><span class="pre">audience</span></code>’s readers may not see.</p>
+<p><code class="docutils literal notranslate"><span class="pre">audience</span></code> is the record <a class="reference internal" href="pubcheck.correspond.html#pubcheck.correspond.disclosure_audience" title="pubcheck.correspond.disclosure_audience"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.correspond.disclosure_audience()</span></code></a> makes of a
+correspond <code class="docutils literal notranslate"><span class="pre">Audience</span></code>, which acquaint judges: each listed reader by their own
+clearance, the readers it cannot list as strangers or at their organisation’s recorded
+clearance. Any other mapping (one that does not say <code class="docutils literal notranslate"><span class="pre">readers_know_each_other</span></code>, such
+as an <code class="docutils literal notranslate"><span class="pre">Audience</span></code> as correspond writes it) has not been checked for readers nobody
+could list, so it is judged as read by strangers too. <code class="docutils literal notranslate"><span class="pre">None</span></code> means the readers are
+unknown: every name a public reader may not see is withheld (<a class="reference internal" href="#pubcheck.sources.vocabulary" title="pubcheck.sources.vocabulary"><code class="xref py py-func docutils literal notranslate"><span class="pre">vocabulary()</span></code></a>).</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">audience[&quot;readers_know_each_other&quot;]</span></code> true, the listed readers’ own names are
+left out (they are who the post is written to), except for a record sealed from a
+person acquaint can name, a reader or not: the seal may hold for a reader it could not
+match to that person. Without it a reader’s name is withheld from the others. It is the
+operator’s post, so the handle of a reader marked <code class="docutils literal notranslate"><span class="pre">is_self</span></code> is always left out as a
+person’s name, and so is the record acquaint says that address belongs to (never one
+that only shares the handle).</p>
+<p>An answer about an audience is asked fresh and never cached: tiers and seals change, and
+a copy made for other readers, even the public one, may lack a name sealed from one of
+these. So when acquaint cannot answer, knows no record at all, or could not read one of
+them, <code class="docutils literal notranslate"><span class="pre">available</span></code> is False; in the last case the rows it did give are still returned.</p>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -404,7 +436,7 @@ vocabulary (records not synced to this machine check no name at all).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=63b572e7"></script>
+      <script src="../_static/documentation_options.js?v=8bafd125"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

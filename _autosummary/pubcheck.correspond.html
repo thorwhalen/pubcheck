@@ -98,12 +98,15 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#pubcheck.correspond.CREDENTIAL"><code class="docutils literal notranslate"><span class="pre">CREDENTIAL</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.HOUSE_LOOKUP_SECONDS"><code class="docutils literal notranslate"><span class="pre">HOUSE_LOOKUP_SECONDS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.correspond.INTERNAL"><code class="docutils literal notranslate"><span class="pre">INTERNAL</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.correspond.LIST"><code class="docutils literal notranslate"><span class="pre">LIST</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.PENDING"><code class="docutils literal notranslate"><span class="pre">PENDING</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.UNLISTED"><code class="docutils literal notranslate"><span class="pre">UNLISTED</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.UNLISTED_INVITES"><code class="docutils literal notranslate"><span class="pre">UNLISTED_INVITES</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.before_send"><code class="docutils literal notranslate"><span class="pre">before_send()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.before_send_no_desk"><code class="docutils literal notranslate"><span class="pre">before_send_no_desk()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.card_text"><code class="docutils literal notranslate"><span class="pre">card_text()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.correspond.disclosure_audience"><code class="docutils literal notranslate"><span class="pre">disclosure_audience()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.is_house_readership"><code class="docutils literal notranslate"><span class="pre">is_house_readership()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.make_before_send"><code class="docutils literal notranslate"><span class="pre">make_before_send()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.correspond.review_target"><code class="docutils literal notranslate"><span class="pre">review_target()</span></code></a></li>
@@ -162,7 +165,10 @@ are checked with the text.</p>
 <p>A <strong>shared</strong> audience (a group, an organisation, or named readers that include someone
 other than the operator, such as a private repository with outside collaborators) is
 checked the same way with the shared detectors (<code class="docutils literal notranslate"><span class="pre">check(...,</span> <span class="pre">shared=True)</span></code>): credentials,
-session links, the operator’s other private work and paths, and &#64;mentions. Only an
+session links, the operator’s other private work and paths, &#64;mentions, and names of people
+and organisations that one of its readers may not see (<a class="reference internal" href="#pubcheck.correspond.disclosure_audience" title="pubcheck.correspond.disclosure_audience"><code class="xref py py-func docutils literal notranslate"><span class="pre">disclosure_audience()</span></code></a>: the
+readers correspond listed are judged one by one, the others as strangers or at their
+organisation’s recorded clearance). Only an
 audience of the operator alone (their own devices, a private repository nobody else
 reads) passes unchanged.</p>
 <p><strong>House targets.</strong> A private repository of one of the operator’s own organisations, read
@@ -232,6 +238,12 @@ user with a pseudo-terminal could still run it; a signed approval would close th
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.UNLISTED_INVITES" title="pubcheck.correspond.UNLISTED_INVITES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNLISTED_INVITES</span></code></a></p></td>
 <td><p>The same for invitations it could not list (an invited person reads once they accept).</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.INTERNAL" title="pubcheck.correspond.INTERNAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INTERNAL</span></code></a></p></td>
+<td><p>In the reader class of a GitHub repository every organisation of an enterprise reads.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.LIST" title="pubcheck.correspond.LIST"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LIST</span></code></a></p></td>
+<td><p>correspond's <code class="docutils literal notranslate"><span class="pre">widening</span></code> flag of an email to what may be a mailing list.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.PENDING" title="pubcheck.correspond.PENDING"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PENDING</span></code></a></p></td>
 <td><p>correspond's <code class="docutils literal notranslate"><span class="pre">authority</span></code> of a reader who was invited and has not accepted yet.</p></td>
 </tr>
@@ -263,13 +275,16 @@ user with a pseudo-terminal could still run it; a signed approval would close th
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.card_text" title="pubcheck.correspond.card_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">card_text</span></code></a>(verdict, text[, title])</p></td>
 <td><p>What an approvals card may show in place of a held draft's text, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the text may be shown as is (no credential was found).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.is_house_readership" title="pubcheck.correspond.is_house_readership"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_house_readership</span></code></a>(facts, slug)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.disclosure_audience" title="pubcheck.correspond.disclosure_audience"><code class="xref py py-obj docutils literal notranslate"><span class="pre">disclosure_audience</span></code></a>(target, audience, *[, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">audience</span></code> as the record <a class="reference internal" href="pubcheck.html#pubcheck.check" title="pubcheck.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.check()</span></code></a> takes, so that a reader nobody could list, or may not know, is never assumed cleared.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.is_house_readership" title="pubcheck.correspond.is_house_readership"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_house_readership</span></code></a>(facts, slug)</p></td>
 <td><p>Whether a <a class="reference internal" href="pubcheck.sources.html#pubcheck.sources.repo_readership" title="pubcheck.sources.repo_readership"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.sources.repo_readership()</span></code></a> answer for <code class="docutils literal notranslate"><span class="pre">slug</span></code> makes a house target: about <code class="docutils literal notranslate"><span class="pre">slug</span></code> itself (GitHub follows a transfer or a rename to another owner), private (not internal), owned by an organisation, no outside collaborator.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.make_before_send" title="pubcheck.correspond.make_before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_before_send</span></code></a>(*[, config, hold, check, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.make_before_send" title="pubcheck.correspond.make_before_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_before_send</span></code></a>(*[, config, hold, check, ...])</p></td>
 <td><p>A correspond <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check; <code class="docutils literal notranslate"><span class="pre">config</span></code> overrides pubcheck's settings (<code class="docutils literal notranslate"><span class="pre">hold_repo</span></code>…).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.correspond.review_target" title="pubcheck.correspond.review_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review_target</span></code></a>(target, patterns)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.correspond.review_target" title="pubcheck.correspond.review_target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review_target</span></code></a>(target, patterns)</p></td>
 <td><p>The first of <code class="docutils literal notranslate"><span class="pre">patterns</span></code> that <code class="docutils literal notranslate"><span class="pre">target</span></code> (a correspond reference) matches, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></td>
 </tr>
 </tbody>
@@ -286,6 +301,18 @@ user with a pseudo-terminal could still run it; a signed approval would close th
 <span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">HOUSE_LOOKUP_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4.0</span></span><a class="headerlink" href="#pubcheck.correspond.HOUSE_LOOKUP_SECONDS" title="Link to this definition">#</a></dt>
 <dd><p>Seconds the house readership lookup may take (at most the configured budget); the check
 that follows keeps its own full budget, whatever the lookup did.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.correspond.INTERNAL">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">INTERNAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'(internal</span> <span class="pre">visibility)'</span></span><a class="headerlink" href="#pubcheck.correspond.INTERNAL" title="Link to this definition">#</a></dt>
+<dd><p>In the reader class of a GitHub repository every organisation of an enterprise reads.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.correspond.LIST">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">LIST</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'list_expansion'</span></span><a class="headerlink" href="#pubcheck.correspond.LIST" title="Link to this definition">#</a></dt>
+<dd><p>correspond’s <code class="docutils literal notranslate"><span class="pre">widening</span></code> flag of an email to what may be a mailing list.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -344,6 +371,43 @@ else the patterns would have found.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.correspond.disclosure_audience">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.correspond.</span></span><span class="sig-name descname"><span class="pre">disclosure_audience</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/correspond.html#disclosure_audience"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.correspond.disclosure_audience" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">audience</span></code> as the record <a class="reference internal" href="pubcheck.html#pubcheck.check" title="pubcheck.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.check()</span></code></a> takes, so that a reader nobody
+could list, or may not know, is never assumed cleared.</p>
+<ul class="simple">
+<li><p>The scope is kept, except that it becomes <code class="docutils literal notranslate"><span class="pre">public</span></code> (every unlisted reader a
+stranger) when a <code class="docutils literal notranslate"><span class="pre">named</span></code> audience, or a GitHub repository, has readers correspond
+could not list, or the draft goes to an address the audience does not have. A group’s or an organisation’s unlisted members are judged at the
+clearance recorded for it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">operator</span></code> (the GitHub login of <code class="docutils literal notranslate"><span class="pre">private_owner</span></code>) is marked <code class="docutils literal notranslate"><span class="pre">is_self</span></code>, listed or
+not: nothing is held back from them, and their own name is on the post anyway.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">readers_know_each_other</span></code> lets the readers’ own names through. It is false when one
+is hidden from the others (a Bcc address, an invitation not accepted yet), when the
+audience of an email has a reader this draft does not go to, or when
+the scope became <code class="docutils literal notranslate"><span class="pre">public</span></code>: a reader nobody could list may not know them either.</p></li>
+</ul>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">R</span> <span class="o">=</span> <span class="k">lambda</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="s2">"R"</span><span class="p">,</span> <span class="p">(),</span> <span class="p">{</span><span class="s2">"channel"</span><span class="p">:</span> <span class="s2">"github"</span><span class="p">,</span> <span class="s2">"native_id"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">})()</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">A</span> <span class="o">=</span> <span class="k">lambda</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="s2">"A"</span><span class="p">,</span> <span class="p">(),</span> <span class="p">{</span><span class="s2">"scope"</span><span class="p">:</span> <span class="s2">"org"</span><span class="p">,</span> <span class="s2">"classes"</span><span class="p">:</span> <span class="p">(),</span> <span class="o">**</span><span class="n">kw</span><span class="p">})()</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">disclosure_audience</span><span class="p">(</span><span class="s2">"github:acme/app#1"</span><span class="p">,</span> <span class="n">A</span><span class="p">(</span><span class="n">readers</span><span class="o">=</span><span class="p">[</span><span class="n">R</span><span class="p">(</span><span class="n">handle</span><span class="o">=</span><span class="s2">"Me"</span><span class="p">),</span> <span class="n">R</span><span class="p">(</span><span class="n">handle</span><span class="o">=</span><span class="s2">"ada"</span><span class="p">)]),</span> <span class="n">operator</span><span class="o">=</span><span class="s2">"me"</span><span class="p">)</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span><span class="p">[</span><span class="s2">"scope"</span><span class="p">],</span> <span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">"handle"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"is_self"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">d</span><span class="p">[</span><span class="s2">"readers"</span><span class="p">]],</span> <span class="n">d</span><span class="p">[</span><span class="s2">"readers_know_each_other"</span><span class="p">]</span>
+</span><span data-line="5"><span class="go">('org', [('Me', True), ('ada', False)], True)</span>
+</span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">disclosure_audience</span><span class="p">(</span><span class="s2">"github:acme/app#1"</span><span class="p">,</span> <span class="n">A</span><span class="p">(</span><span class="n">readers</span><span class="o">=</span><span class="p">[</span><span class="n">R</span><span class="p">(</span><span class="n">handle</span><span class="o">=</span><span class="s2">"ada"</span><span class="p">)],</span> <span class="n">classes</span><span class="o">=</span><span class="p">[</span><span class="n">UNLISTED</span><span class="p">]))</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span><span class="p">[</span><span class="s2">"scope"</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s2">"readers_know_each_other"</span><span class="p">]</span>
+</span><span data-line="8"><span class="go">('public', False)</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">disclosure_audience</span><span class="p">(</span><span class="s2">"github:acme/app#1"</span><span class="p">,</span> <span class="n">A</span><span class="p">(</span><span class="n">readers</span><span class="o">=</span><span class="p">[</span><span class="n">R</span><span class="p">(</span><span class="n">handle</span><span class="o">=</span><span class="s2">"ada"</span><span class="p">,</span> <span class="n">authority</span><span class="o">=</span><span class="n">PENDING</span><span class="p">)]))</span>
+</span><span data-line="10"><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span><span class="p">[</span><span class="s2">"readers_know_each_other"</span><span class="p">]</span>
+</span><span data-line="11"><span class="go">False</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -444,7 +508,7 @@ asked only for a would-be house target, dry run or not, within its own
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=63b572e7"></script>
+      <script src="../_static/documentation_options.js?v=8bafd125"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

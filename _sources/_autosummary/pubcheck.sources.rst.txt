@@ -17,6 +17,7 @@ pubcheck.sources
 
    .. autosummary::
    
+      audience_vocabulary
       cache_key
       cached_visibility
       companion_exists

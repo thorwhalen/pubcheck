@@ -98,6 +98,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#attended-and-unattended-writers">Attended and unattended writers</a></li>
 <li><a class="reference internal" href="#three-ways-in-one-check">Three ways in, one check</a></li>
+<li><a class="reference internal" href="#shared-targets-names-their-readers-may-not-see">Shared targets: names their readers may not see</a></li>
 <li><a class="reference internal" href="#sweep-audit-what-is-already-published">Sweep: audit what is already published</a></li>
 <li><a class="reference internal" href="#diff-check-what-a-pull-request-adds">Diff: check what a pull request adds</a></li>
 <li><a class="reference internal" href="#held-posts-become-desk-items">Held posts become desk items</a></li>
@@ -147,7 +148,7 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p>A private target passes untouched. A public one, or one whose visibility is unknown, is scanned for:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">registry</span></code>: names from the owner’s acquaint records that a public reader may not see (<code class="docutils literal notranslate"><span class="pre">acquaint</span> <span class="pre">disclosure</span> <span class="pre">--audience</span> <span class="pre">'{&quot;scope&quot;:</span> <span class="pre">&quot;public&quot;}'</span></code>);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">registry</span></code>: names from the owner’s acquaint records that its readers may not see (<code class="docutils literal notranslate"><span class="pre">acquaint</span> <span class="pre">disclosure</span> <span class="pre">--audience</span> <span class="pre">'{&quot;scope&quot;:</span> <span class="pre">&quot;public&quot;}'</span></code>, or the shared conversation’s own audience);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">owner-relation</span></code>: the owner’s own preferences, corrections or relations (“the operator stated”, “my agents”);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">private-ref</span></code>: repos known to be private, private companions, this machine’s home folder, and your own <code class="docutils literal notranslate"><span class="pre">private_patterns</span></code>;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">session-link</span></code>: Claude session links;</p></li>
@@ -165,6 +166,17 @@ data-aria-dark="Switch to auto color mode">
 <li><p><strong>CLI</strong>: <code class="docutils literal notranslate"><span class="pre">public-text-guard</span> <span class="pre">check</span> <span class="pre">--repo</span> <span class="pre">OWNER/REPO</span> <span class="pre">[--unattended]</span> <span class="pre">[--title</span> <span class="pre">T]</span> <span class="pre">[--hold</span> <span class="pre">TARGET]</span> <span class="pre">[--terms]</span></code>, the text on stdin. <code class="docutils literal notranslate"><span class="pre">--terms</span></code> adds the matched terms, for a local author who has to reword; <code class="docutils literal notranslate"><span class="pre">--hold</span></code> files a held post as a desk item. <code class="docutils literal notranslate"><span class="pre">--deadline</span> <span class="pre">UNIX_TIME</span></code> is when the caller gives up (a hook that kills the command at a timeout passes it): the check counts its budget from its own start and answers a second before the earlier of the two, so a loaded machine gets a verdict instead of a killed process. A check that ran out of time, or took over 3 s, logs what each lookup cost (<code class="docutils literal notranslate"><span class="pre">slow_check</span></code>, program names and seconds only).</p></li>
 <li><p><strong>correspond</strong>: at the top of <code class="docutils literal notranslate"><span class="pre">~/.config/correspond/config.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">before_send</span> <span class="pre">=</span> <span class="pre">&quot;pubcheck.correspond:before_send&quot;</span></code>. Every write to a public audience is checked unattended; a held one raises correspond’s <code class="docutils literal notranslate"><span class="pre">NeedsApproval</span></code> with the categories, and on a real send (not a dry run) becomes a desk item.</p></li>
 </ul>
+</section>
+<section id="shared-targets-names-their-readers-may-not-see">
+<h2>Shared targets: names their readers may not see<a class="headerlink" href="#shared-targets-names-their-readers-may-not-see" title="Link to this heading">#</a></h2>
+<p>A private repository with outside collaborators, an organisation’s repository, a group chat or an email is read by some people, not by everyone you work with. correspond’s check scans such a write (<code class="docutils literal notranslate"><span class="pre">check(text,</span> <span class="pre">repo=...,</span> <span class="pre">shared=True,</span> <span class="pre">audience=...)</span></code>) for credentials, session links, your other private work, &#64;mentions, and the names one of its readers may not see: a post to client A’s repository that names client B is held.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">audience</span></code> is what <code class="docutils literal notranslate"><span class="pre">pubcheck.correspond.disclosure_audience</span></code> makes of correspond’s <code class="docutils literal notranslate"><span class="pre">Audience</span></code>. acquaint judges each listed reader by the tier and links you recorded for them, and the members nobody can list at the clearance recorded for their organisation or group, or as strangers when there is none.</p></li>
+<li><p>The readers’ own names pass (unless the record is sealed from a person acquaint can name), and so do those of the organisation that owns the target. A Bcc address or an invitation not accepted yet is hidden from the others, so in such a conversation the readers’ names are held too.</p></li>
+<li><p>With no <code class="docutils literal notranslate"><span class="pre">audience</span></code>, or when correspond could not list the readers (unlisted collaborators, an internal repository, an address that may be a mailing list, an address copied after the readers were worked out), everyone is a stranger: every name a public reader may not see is held, the listed readers’ names included.</p></li>
+<li><p>The answer about an audience is asked fresh for each write. When acquaint cannot give it, or could not read one of its records, an unattended check is <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> and the write is held, as for a public target.</p></li>
+</ul>
+<p>To let a name through for good, record who may see it in acquaint: a tier for the person who reads, a link to the project, or a clearance for the organisation or group.</p>
 </section>
 <section id="sweep-audit-what-is-already-published">
 <h2>Sweep: audit what is already published<a class="headerlink" href="#sweep-audit-what-is-already-published" title="Link to this heading">#</a></h2>
@@ -258,7 +270,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-16 18:24 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/d35cd8d5a66eb3dce4e8be7625fee798dadbb85c">d35cd8d</a> (main) · pubcheck 0.0.17 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 01:20 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/2c69e3d908284c67af03bd56a39d755ca217275c">2c69e3d</a> (main) · pubcheck 0.0.18 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -293,7 +305,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=63b572e7"></script>
+      <script src="_static/documentation_options.js?v=8bafd125"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

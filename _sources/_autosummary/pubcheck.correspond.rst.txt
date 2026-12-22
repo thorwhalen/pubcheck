@@ -10,6 +10,8 @@ pubcheck.correspond
    
       UNLISTED
       UNLISTED_INVITES
+      INTERNAL
+      LIST
       PENDING
       HOUSE_LOOKUP_SECONDS
       CREDENTIAL
@@ -23,6 +25,7 @@ pubcheck.correspond
       before_send
       before_send_no_desk
       card_text
+      disclosure_audience
       is_house_readership
       make_before_send
       review_target
