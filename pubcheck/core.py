@@ -60,6 +60,7 @@ from pubcheck.detectors import (
     DETECTORS,
     HOUSE_DETECTORS,
     HOUSE_UNATTENDED_DETECTORS,
+    SCANNER_TIMEOUT,
     SHARED_DETECTORS,
     SHARED_UNATTENDED_DETECTORS,
     UNATTENDED_DETECTORS,
@@ -231,6 +232,7 @@ def check(
     writer: str = "pubcheck",
     log: bool = True,
     context: Mapping | None = None,
+    look_up: bool = True,
 ) -> Verdict:
     """Check ``text`` (and ``title``) for publication to ``repo``; never raises.
 
@@ -258,7 +260,8 @@ def check(
     An unattended check asks GitHub for the visibility instead of trusting a cached
     "private" (a repo made public today must not pass unscanned), asks about the
     repositories the text names that this machine never looked up (a few, see
-    :func:`~pubcheck.sources.look_up_named`), and holds a text longer than ``MAX_TEXT`` as
+    :func:`~pubcheck.sources.look_up_named`; ``look_up=False`` when the caller has asked
+    already, as :mod:`pubcheck.diff` does once for a whole change), and holds a text longer than ``MAX_TEXT`` as
     unavailable.
     """
     if shared and public:
@@ -286,6 +289,7 @@ def check(
         override=override,
         repo_dir=repo_dir,
         detectors=detectors,
+        look_up=look_up,
         writer=writer,
         log=log,
         context=context,
@@ -334,6 +338,7 @@ def _judge(
     override,
     repo_dir,
     detectors,
+    look_up,
     writer,
     log,
     context,
@@ -399,14 +404,23 @@ def _judge(
         else:
             vocab, available = audience_vocabulary(readers if shared else None, budget=b)
             verdict.registry = "available" if available else "unavailable"
-        if unattended:  # a private repository this machine never looked up is private too
-            look_up_named(
+        if unattended and look_up:  # a private repository never looked up is private too
+            unanswered = look_up_named(
                 texts,
                 cache,
                 budget=b,
                 owners=[conf["private_owner"]] if conf["private_owner"] else (),
                 skip_owners=house_owners,
+                target=repo,
+                reserve=SCANNER_TIMEOUT if conf["credential_scanner"] else 0.0,
             )
+            if unanswered and log:
+                log_event(
+                    writer=writer,
+                    event="named_lookup_gap",
+                    surface=surface,
+                    unanswered=unanswered,
+                )
         ctx = {
             "repo": repo or "",
             "surface": surface,

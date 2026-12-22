@@ -20,7 +20,9 @@ from pubcheck.correspond import (
     disclosure_audience,
     make_before_send,
 )
+from pubcheck.diff import check_texts
 from pubcheck.hold import file_hold, hold_body
+from pubcheck.named import named_slugs
 
 VOCAB = [
     {"term": "Ada Quill", "entity": "person:ada-quill"},
@@ -2145,14 +2147,16 @@ def test_a_shared_write_without_text_needs_no_registry(env, acquaint):
 @pytest.fixture
 def github(env):
     """A ``gh`` that knows one private and one public repository beside the target's, and
-    takes ``slow`` seconds for any repository called ``slow``: ``.asked()`` lists the ones a text named."""
+        takes 20 seconds for any repository called ``slow``: ``.asked()`` lists the ones asked
+    about, but for the private companion a flagged post is pointed to."""
     script = env.bin / "gh"
     script.write_text(f"""#!/bin/sh
 [ "$1 $2" = "repo view" ] || exit 1
 echo "$3" >> {env.root}/viewed
 case "$3" in
   clientco/merger) echo true ;;
-  {PUBLIC}|octo/open) echo false ;;
+  {PUBLIC}|octo/open|other/zorblatt) echo false ;;
+  nobody/answers) echo "HTTP 401: Bad credentials" >&2; exit 1 ;;
   */slow) exec sleep 20 ;;
   *) echo "Could not resolve to a Repository" >&2; exit 1 ;;
 esac
@@ -2163,8 +2167,7 @@ esac
         viewed = env.root / "viewed"
         lines = viewed.read_text().split() if viewed.exists() else []
         viewed.write_text("")
-        # not the target, nor the private companion a flagged post is pointed to
-        return sorted(x for x in lines if x != PUBLIC and "/_" not in x)
+        return sorted(x for x in lines if "/_" not in x)
 
     return type("G", (), {"asked": staticmethod(asked)})
 
@@ -2192,11 +2195,14 @@ FOUND = [("private-ref", "clientco/merger")]
     ],
 )
 def test_a_private_repository_never_looked_up_is_found(env, github, kw, text):
+    target = (
+        [PUBLIC] if kw == dict(repo=PUBLIC) else []
+    )  # its visibility, asked each time
     kw = dict(unattended=True, log=False, **kw)
     assert check(text, **kw).findings == FOUND
-    assert github.asked() == ["clientco/merger"]
+    assert github.asked() == ["clientco/merger", *target]
     assert check(text, **kw).findings == FOUND
-    assert github.asked() == []  # the answer is in the shared cache
+    assert github.asked() == target  # the answer is in the shared cache
 
 
 def test_only_an_unattended_check_looks_up_what_a_text_names(env, github):
@@ -2205,8 +2211,8 @@ def test_only_an_unattended_check_looks_up_what_a_text_names(env, github):
 
 
 def test_a_public_or_unknown_repository_is_not_a_finding(env, github):
-    text = "octo/open and nobody/knows, either/or; src/main.py, 3/4, a/b/c"
-    kw = dict(repo=PUBLIC, unattended=True, log=False)
+    text = "octo/open and nobody/knows, either/or; src/main.py, 3/4"
+    kw = dict(repo=PUBLIC, public=True, unattended=True, log=False)
     assert check(text, **kw).decision == "pass"
     assert github.asked() == ["either/or", "nobody/knows", "octo/open", "src/main.py"]
     assert check(text, **kw).decision == "pass"
@@ -2224,7 +2230,8 @@ def test_the_surest_repositories_are_asked_about_first(env, github):
     text = f"{words} and clientco/merger#12"
     verdict = check(text, repo=PUBLIC, unattended=True, log=False)
     assert verdict.findings == FOUND
-    assert github.asked() == ["clientco/merger", "x0/y0", "x1/y1", "x2/y2", "x3/y3"]
+    asked = ["clientco/merger", "x0/y0", "x1/y1", "x2/y2", "x3/y3"]
+    assert [x for x in github.asked() if x != PUBLIC] == asked
 
 
 def test_a_slow_answer_costs_its_share_and_holds_nothing(env, github, monkeypatch):
@@ -2242,3 +2249,162 @@ def test_a_slow_answer_costs_its_share_and_holds_nothing(env, github, monkeypatc
     assert [row[2] for row in slow[-1]["lookups"]].count("timeout") == 4
     assert "slow" not in json.dumps(slow[-1]["lookups"])  # never which repositories
     assert check("o0/slow", repo=PUBLIC, unattended=True, log=False).decision == "pass"
+
+
+UNATTENDED = dict(repo=PUBLIC, public=True, unattended=True)
+
+
+def test_a_public_repository_a_text_names_does_not_free_a_private_name(env, github):
+    env.set_visibility("octo/zorblatt", True)
+    held = [("private-ref", "zorblatt")]
+    for text in ("as in zorblatt, unlike other/zorblatt", "as in zorblatt"):
+        assert check(text, log=False, **UNATTENDED).findings == held
+    assert github.asked() == ["other/zorblatt"]
+    assert "other/zorblatt" not in s.cached_visibility()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "clientco/merger#12",
+        "clientco/merger/issues/12",
+        "https://github.com/clientco/merger",
+        "github.com/clientco/merger.git",
+        "https://user:pw@github.com/clientco/merger/tree/main/src",
+        "ssh://git@github.com:22/clientco/merger.git",
+        "git@github.com:clientco/merger.git",
+        "https://api.github.com/repos/clientco/merger/pulls",
+        "https://raw.githubusercontent.com/clientco/merger/main/a.py",
+        "https://github.dev/clientco/merger",
+        "ghcr.io/clientco/merger:latest",
+        "gh api /repos/clientco/merger/issues",
+        "GET repos/clientco/merger",
+        "https://codecov.io/gh/clientco/merger/branch/main",
+        "https://colab.research.google.com/github/clientco/merger/blob/main/a.ipynb",
+        "https://img.shields.io/github/license/clientco/merger",
+        "https://img.shields.io/github/actions/workflow/status/clientco/merger/ci.yml",
+    ],
+)
+def test_what_surely_names_a_repository_comes_before_any_other(env, text):
+    others = "o1/p1 @scope/pkg@7.1 actions/checkout@v4 src/a.py#L1 src/b.py#3 word/miles"
+    assert named_slugs([f"{others} {text}"])[0] == "clientco/merger"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "clientco/merger",
+        "(clientco/merger).",
+        "_clientco/merger_",
+        "**clientco/merger**",
+        "repo:clientco/merger",
+        "--repo=clientco/merger",
+        "clientco/merger@v4",
+        "clientco/merger/src/main.py",
+        "$PP/clientco/merger",
+        "./clientco/merger/x",
+    ],
+)
+def test_a_plain_name_comes_before_files_scopes_directories_and_words(env, text):
+    others = "@scope/pkg@7.1 src/a.py#L1 x/a.toml feat/login tests/fixturesx word/miles"
+    names = named_slugs([f"{others} {text}"])
+    assert names[0] == "clientco/merger"
+    assert len(names) == 7
+
+
+def test_an_account_an_enterprise_manages_and_a_known_owner(env):
+    assert named_slugs(["mona_corp/vault"]) == ["mona_corp/vault"]
+    text = "o1/p1 acme/b/c src/x"
+    assert named_slugs([text], owners=["Src"]) == ["src/x", "o1/p1", "acme/b"]
+    assert named_slugs(["acme/b/c o1/p1"]) == ["o1/p1", "acme/b"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://github.com/user-attachments/assets/1",
+        "https://github.com/orgs/acme/people",
+        "https://docs.github.com/en/rest",
+        "https://gist.github.com/ada/123abc",
+        "https://api.github.com/users/ada",
+        "https://example.org/a/b",
+        "12/22 and 3/4, ../.. and /",
+    ],
+)
+def test_an_address_that_is_no_repository_is_not_offered(env, text):
+    assert named_slugs([text]) == []
+
+
+def test_neither_the_target_nor_a_credential_is_asked_about(env, github):
+    token = "ghp_" + "a1B2" * 9
+    verdict = check(f"{PUBLIC}#3 and admin/{token}", log=False, **UNATTENDED)
+    assert "credential" in verdict.categories
+    assert github.asked() == []
+    new = {**UNATTENDED, "repo": "acme/new"}  # nor when this machine does not know it
+    assert check("In Acme/New#3", log=False, **new).decision == "pass"
+    assert github.asked() == []
+    assert check_texts({"a.txt": ["acme/new#3"]}, repo="acme/new") == []
+    assert github.asked() == ["acme/new"]  # its own visibility, once
+
+
+def test_a_question_without_an_answer_is_counted_and_asked_again(env, github):
+    for _ in range(2):
+        assert check("nobody/answers#1", **UNATTENDED).decision == "pass"
+        assert github.asked() == ["nobody/answers"]
+    gaps = [e for e in env.events() if e.get("event") == "named_lookup_gap"]
+    assert [e["unanswered"] for e in gaps] == [1, 1]
+    assert "nobody" not in json.dumps(gaps)
+
+
+def test_a_missing_repository_is_asked_about_again_after_an_hour(env, github):
+    check("nobody/knows#1", log=False, **UNATTENDED)
+    file = s.cache_dir() / "companions.json"
+    for age, asked in ((1800, []), (3700, ["nobody/knows"])):
+        github.asked()
+        known = json.loads(file.read_text())
+        known["nobody/knows"]["checked_at"] = time.time() - age
+        file.write_text(json.dumps(known))
+        check("nobody/knows#1", log=False, **UNATTENDED)
+        assert github.asked() == asked
+
+
+@pytest.mark.parametrize("when", [None, "yesterday", True, [1]])
+def test_an_odd_cache_entry_is_no_answer(env, github, when):
+    file = s.cache_dir() / "companions.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps({"o/r": {"exists": False, "checked_at": when}}))
+    assert check("Fixed.", log=False, **UNATTENDED).decision == "pass"
+    assert check("o/r#1", log=False, **UNATTENDED).decision == "pass"
+    assert github.asked() == ["o/r"]
+
+
+def test_the_lookups_leave_the_scanner_its_time(env, github):
+    budget = s.Budget(d.SCANNER_TIMEOUT + 1)
+    started = time.monotonic()
+    left = s.look_up_named(["o/slow#1"], {}, budget=budget, reserve=d.SCANNER_TIMEOUT)
+    assert left == 1
+    assert time.monotonic() - started < 2.5
+    assert budget.left(60) > d.SCANNER_TIMEOUT - 1.5
+    (env.root / "config.toml").write_text(CONFIG + '\ncredential_scanner = "scan"\n')
+    seen = []
+    kw = dict(detectors=[lambda text, ctx: seen.append(ctx["budget"].left(60)) or []])
+    check("o/slow#1", budget=d.SCANNER_TIMEOUT + 1, log=False, **kw, **UNATTENDED)
+    assert seen[0] > d.SCANNER_TIMEOUT - 1.5
+
+
+def test_a_change_is_looked_up_once_and_not_file_by_file(env, github):
+    texts = {f"dir{i}/file{i}.txt": [f"o{i}/p{i}", "octo/open"] for i in range(6)}
+    texts["last.txt"] = ["see clientco/merger#3"]
+    found = check_texts(texts, repo=PUBLIC)
+    assert [(f.where, f.categories) for f in found] == [("last.txt", ["private-ref"])]
+    names = ["clientco/merger", *(f"o{i}/p{i}" for i in range(6)), "octo/open"]
+    assert github.asked() == sorted([*names, PUBLIC])
+    check_texts(texts, repo=PUBLIC, attended=True)
+    assert github.asked() == []
+
+
+@pytest.mark.parametrize("piece", ["a/", "$/", "a/b ", "@", "_/", "x.y/", "//", "gh/"])
+def test_a_long_odd_text_is_read_quickly(env, piece):
+    started = time.monotonic()
+    named_slugs([piece * (70_000 // len(piece))])
+    assert time.monotonic() - started < 1

@@ -1,0 +1,158 @@
+"""Which repositories a text names, the surest to be one first.
+
+A text is full of ``a/b`` that is no repository (a file, a package scope, "and/or"), and
+asking GitHub costs time, so :func:`named_slugs` ranks what it finds and its caller asks
+about the first few. It reads the forms people write: a GitHub address (web, API, ssh,
+raw), a badge or notebook address that carries one, ``owner/repo#12``, an API path, and a
+plain ``owner/repo``, alone or at the start of a longer path.
+
+>>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
+['acme/vault', 'clientco/merger', 'src/main.py']
+>>> named_slugs(["https://github.com/acme/vault.git, x/y/z and me/notes."], owners=["Me"])
+['acme/vault', 'me/notes', 'x/y']
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Iterator
+
+from pubcheck.detectors import is_common
+
+#: A run of path characters with a slash in it, from where it starts.
+_PATH = re.compile(r"(?<![\w.@$~:/-])[\w.@$~:-]*(?:/+[\w.@$~:-]+)+", re.ASCII)
+_HOST = re.compile(r"[A-Za-z0-9][\w-]*(?:\.[\w-]+)+", re.ASCII)
+#: An account's name; an underscore only in those an enterprise manages.
+_OWNER = re.compile(r"[A-Za-z0-9][\w-]{0,38}", re.ASCII)
+_NAME = re.compile(r"[\w.-]{1,100}", re.ASCII)
+#: What a file's name ends with, and a repository's seldom does.
+_FILE_ENDING = re.compile(r"\.(?!git$|js$|io$)[a-z]{1,5}$", re.I)
+_ISSUE = re.compile(r"#\d")
+_NUMBERED = {"issues", "pull", "discussions", "milestone"}
+
+_GITHUB_HOSTS = {
+    "github.com",
+    "www.github.com",
+    "api.github.com",
+    "codeload.github.com",
+    "raw.githubusercontent.com",
+    "github.dev",
+    "ghcr.io",
+}
+#: First parts of a GitHub address that are its own pages, not an account.
+_GITHUB_PAGES = set(
+    "about apps collections contact customer-stories enterprise explore features join login"
+    " marketplace new notifications organizations orgs pricing readme search security"
+    " sessions settings site sponsors stars topics user-attachments users".split()
+)
+#: What comes before ``owner/repo`` in the addresses of services built on GitHub.
+_CARRIERS = {"gh", "github", "repos"}
+#: First parts of a path or a branch name, seldom of a repository.
+_DIRECTORIES = set(
+    "app apps bin bugfix build chore dist doc docs etc examples feat feature fix fixtures"
+    " heads home hotfix lib node_modules opt origin packages private refactor refs release"
+    " scripts skills src test tests tmp upstream users usr var".split()
+)
+
+ADDRESS, KNOWN_OWNER, PLAIN, LONGER_PATH, UNLIKELY = range(5)
+
+
+def _slug(parts: list[str]) -> tuple[str, str] | None:
+    """``(owner, name)`` of the first two of ``parts``, or ``None`` when they cannot be."""
+    if len(parts) < 2:
+        return None
+    owner, name = parts[0], re.split("[:@]", parts[1])[0].rstrip(".")
+    name = name[:-4] if name.lower().endswith(".git") else name
+    if not _OWNER.fullmatch(owner) or not _NAME.fullmatch(name) or not name.strip("."):
+        return None
+    return None if owner.isdigit() and name.isdigit() else (owner, name)
+
+
+def _in_address(host: str, parts: list[str]) -> Iterator[tuple[tuple | None, int]]:
+    """What an address on ``host`` names."""
+    if host in _GITHUB_HOSTS:
+        if parts[:1] == ["repos"]:
+            parts = parts[1:]
+        elif host == "api.github.com":
+            return
+        if parts and parts[0].lower() not in _GITHUB_PAGES:
+            yield _slug(parts), ADDRESS
+        return
+    for i, part in enumerate(parts):
+        if part in _CARRIERS:
+            after = parts[i + 1 :]
+            if host.endswith("shields.io"):  # a badge says first what it shows
+                after = after[3 if after[:1] == ["actions"] else 1 :]
+            yield _slug(after), KNOWN_OWNER
+            return
+
+
+def _in_path(path: str, following: str) -> Iterator[tuple[tuple | None, int]]:
+    """What one path-like piece of a text names, as ``((owner, name), rank)``."""
+    if path.startswith("_"):  # emphasis, not a name
+        path = path.strip("_")
+    path = path.lstrip("-").partition("://")[2] or path.lstrip("-")
+    parts = [p for p in path.split("/") if p]
+    if not parts:
+        return
+    host, colon, rest = parts[0].rpartition("@")[2].partition(":")
+    if _HOST.fullmatch(host):
+        ssh = [rest] if rest and not rest.isdigit() else []  # else a port
+        yield from _in_address(host.lower(), ssh + parts[1:])
+        return
+    scoped = parts[0].startswith("@")
+    parts[0] = parts[0].lstrip("@").rpartition(":")[2]  # "repo:owner/name"
+    longer = path.startswith("/") or len(parts) > 2
+    prefix = 0
+    while prefix < len(parts) and (
+        parts[prefix] in ("", ".", "..", "~") or parts[prefix].startswith("$")
+    ):
+        prefix, longer = prefix + 1, True
+    parts = parts[prefix:]
+    if parts[:1] == ["repos"]:  # an API path
+        yield _slug(parts[1:]), ADDRESS
+        return
+    found = _slug(parts)
+    if found is None:
+        return
+    owner, name = found
+    if (
+        scoped
+        or owner.lower() in _DIRECTORIES
+        or _FILE_ENDING.search(name)
+        or (is_common(owner) and is_common(name))
+    ):
+        rank = UNLIKELY
+    else:
+        rank = LONGER_PATH if longer else PLAIN
+    numbered = len(parts) == 2 and _ISSUE.match(following)
+    if len(parts) > 3 and parts[2] in _NUMBERED:
+        numbered = parts[3][:1].isdigit()
+    if numbered and not scoped and not _FILE_ENDING.search(name):
+        rank = ADDRESS
+    yield found, rank
+
+
+def named_slugs(texts: Iterable[str], *, owners: Iterable[str] = ()) -> list[str]:
+    """The ``owner/repo`` slugs ``texts`` name, each once, the surest to be a repository
+    first: in a GitHub address or with an issue number; then by one of ``owners`` (those
+    already known to have repositories); then a plain ``owner/repo``; then the first two
+    parts of a longer path; last what reads like a file, a directory, a package scope or two
+    plain words.
+
+    >>> named_slugs(["@babel/core@7.1 a.b/c src/a.py#L1 gh api /repos/acme/vault/pulls"])
+    ['acme/vault', 'babel/core', 'src/a.py']
+    """
+    owners = {o.lower() for o in owners}
+    found: dict[str, tuple[int, str]] = {}
+    for text in texts:
+        for m in _PATH.finditer(text):
+            for pair, rank in _in_path(m.group(0), text[m.end() : m.end() + 2]):
+                if pair is None:
+                    continue
+                if pair[0].lower() in owners:
+                    rank = min(rank, KNOWN_OWNER)
+                slug = "/".join(pair)
+                if slug.lower() not in found or rank < found[slug.lower()][0]:
+                    found[slug.lower()] = (rank, slug)
+    return [slug for _, slug in sorted(found.values(), key=lambda pair: pair[0])]

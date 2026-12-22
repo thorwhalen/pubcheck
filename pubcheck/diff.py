@@ -21,12 +21,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pubcheck.base import MAX_TEXT, Budget, settings
-from pubcheck.sources import cached_visibility, gh_repo_view, lookup_visibility, origin
+from pubcheck.sources import (
+    cached_visibility,
+    gh_repo_view,
+    look_up_named,
+    lookup_visibility,
+    origin,
+)
 
 #: The place name of the PR body among the checked texts.
 BODY = "(PR body)"
 #: Characters per check; below ``MAX_TEXT`` (longer texts are held unchecked) with room for ``more``.
 CHUNK = MAX_TEXT - 10_000
+#: The most repositories one unattended change is looked up for, and the seconds it takes.
+NAMED_LOOKUPS_IN_CHANGE = 20
+NAMED_SECONDS_IN_CHANGE = 8.0
 #: Stands for a binary file's content: it cannot be read, so it does not pass.
 _DECORATOR = re.compile(r"^\s*@[\w.]+")
 BINARY = "\0binary"
@@ -159,6 +168,23 @@ def resolve_target(repo, repo_dir, *, attended, check_kwargs):
     return repo, None, not private if isinstance(private, bool) else True
 
 
+def _look_up_named(texts, repo, check_kwargs) -> None:
+    """Ask about the repositories the lines of a whole change name (not its file names)."""
+    conf = settings({"budget_seconds": check_kwargs.get("budget")})
+    named = ["\n".join(lines) for lines in texts.values() if lines != [BINARY]]
+    look_up_named(
+        named,
+        cached_visibility(),
+        budget=Budget(conf["budget_seconds"]),
+        owners=[conf["private_owner"]] if conf["private_owner"] else (),
+        skip_owners=(check_kwargs.get("house") and check_kwargs.get("house_owners"))
+        or (),
+        target=repo,
+        limit=NAMED_LOOKUPS_IN_CHANGE,
+        seconds=NAMED_SECONDS_IN_CHANGE,
+    )
+
+
 def check_texts(
     texts: Mapping[str, list[str]],
     *,
@@ -185,6 +211,10 @@ def check_texts(
     )
     if public is not None:
         check_kwargs = {**check_kwargs, "public": public}
+    if not attended and public is not False:
+        # once for the whole change, not once a file: each check then finds the answers
+        _look_up_named(texts, repo, check_kwargs)
+        check_kwargs = {**check_kwargs, "look_up": False}
     out = []
     for where, lines in sorted(texts.items()):
         if lines == [BINARY]:
