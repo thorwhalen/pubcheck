@@ -4,7 +4,8 @@ A text is full of ``a/b`` that is no repository (a file, a package scope, "and/o
 asking GitHub costs time, so :func:`named_slugs` ranks what it finds and its caller asks
 about the first few. It reads the forms people write: a GitHub address (web, API, ssh,
 raw), a badge or notebook address that carries one, ``owner/repo#12``, an API path, and a
-plain ``owner/repo``, alone or at the start of a longer path.
+plain ``owner/repo``, alone or at the start of a longer path. What reads like random
+characters (a key, a checksum) is never offered: asking about it would send it away.
 
 >>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
 ['acme/vault', 'clientco/merger', 'src/main.py']
@@ -22,6 +23,12 @@ from pubcheck.detectors import is_common
 #: A run of path characters with a slash in it, from where it starts.
 _PATH = re.compile(r"(?<![\w.@$~:/-])[\w.@$~:-]*(?:/+[\w.@$~:-]+)+", re.ASCII)
 _HOST = re.compile(r"[A-Za-z0-9][\w-]*(?:\.[\w-]+)+", re.ASCII)
+#: github.com under the name an ssh configuration gives it for a second account, too.
+_GITHUB_HOST = re.compile(
+    r"(?:(?:www|api|ssh|codeload)\.)?github\.com|github\.com-[\w-]+|github\.dev"
+    r"|raw\.githubusercontent\.com|ghcr\.io|\w+\.pkg\.github\.com",
+    re.ASCII,
+)
 #: An account's name; an underscore only in those an enterprise manages.
 _OWNER = re.compile(r"[A-Za-z0-9][\w-]{0,38}", re.ASCII)
 _NAME = re.compile(r"[\w.-]{1,100}", re.ASCII)
@@ -30,23 +37,21 @@ _FILE_ENDING = re.compile(r"\.(?!git$|js$|io$)[a-z]{1,5}$", re.I)
 _ISSUE = re.compile(r"#\d")
 _NUMBERED = {"issues", "pull", "discussions", "milestone"}
 
-_GITHUB_HOSTS = {
-    "github.com",
-    "www.github.com",
-    "api.github.com",
-    "codeload.github.com",
-    "raw.githubusercontent.com",
-    "github.dev",
-    "ghcr.io",
-}
+#: A piece of a checksum or a key: base64 goes on past the characters of a path.
+_ENCODED = re.compile(r"sha\d+-")
+_LONG_RUN = re.compile(r"[A-Za-z0-9]{40}")
+#: The words and runs of capitals or digits a name is made of.
+_PIECE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+|\d")
 #: First parts of a GitHub address that are its own pages, not an account.
 _GITHUB_PAGES = set(
-    "about apps collections contact customer-stories enterprise explore features join login"
+    "about advisories apps collections contact customer-stories enterprise explore features join login"
     " marketplace new notifications organizations orgs pricing readme search security"
     " sessions settings site sponsors stars topics user-attachments users".split()
 )
 #: What comes before ``owner/repo`` in the addresses of services built on GitHub.
-_CARRIERS = {"gh", "github", "repos"}
+_CARRIERS = {"gh", "github", "github.com", "repos"}
+#: What a badge shows, when that takes more than one part: /github/v/release/owner/repo.
+_BADGES = {"actions": 3, "commit-activity": 2, "languages": 2, "v": 2}
 #: First parts of a path or a branch name, seldom of a repository.
 _DIRECTORIES = set(
     "app apps bin bugfix build chore dist doc docs etc examples feat feature fix fixtures"
@@ -54,7 +59,32 @@ _DIRECTORIES = set(
     " scripts skills src test tests tmp upstream users usr var".split()
 )
 
-ADDRESS, KNOWN_OWNER, PLAIN, LONGER_PATH, UNLIKELY = range(5)
+#: Words of the trade that go in pairs: CI/CD, stdin/stdout.
+_JARGON = set(
+    "android async await cd ci client css get html http https id input ios ip js linux"
+    " mac macos os output post put server ssh stderr stdin stdout tcp tls ts udp ui url ux"
+    " windows".split()
+)
+
+ADDRESS, KNOWN_OWNER, PLAIN, LONGER_PATH, TWO_WORDS, FILE = range(6)
+
+
+def _random(text: str) -> bool:
+    """Whether ``text`` reads like a key: one very long run, or many short ones in both
+    cases and digits.
+
+    >>> _random("wJalrXUtnFEMI/K7MDENG"), _random("TheAlgorithms/Python3")
+    (True, False)
+    """
+    pieces = len(_PIECE.findall(text))
+    kinds = any(map(str.isupper, text)) + any(map(str.islower, text))
+    kinds += any(map(str.isdigit, text))
+    many = kinds == 3 and len(text) >= 16 and pieces >= 6 and pieces * 3 >= len(text)
+    return many or bool(_LONG_RUN.search(text))
+
+
+def _word(part: str) -> bool:
+    return is_common(part) or part.lower() in _JARGON
 
 
 def _slug(parts: list[str]) -> tuple[str, str] | None:
@@ -65,12 +95,14 @@ def _slug(parts: list[str]) -> tuple[str, str] | None:
     name = name[:-4] if name.lower().endswith(".git") else name
     if not _OWNER.fullmatch(owner) or not _NAME.fullmatch(name) or not name.strip("."):
         return None
-    return None if owner.isdigit() and name.isdigit() else (owner, name)
+    if _random(f"{owner}/{name}") or (owner.isdigit() and name.isdigit()):
+        return None
+    return owner, name
 
 
 def _in_address(host: str, parts: list[str]) -> Iterator[tuple[tuple | None, int]]:
     """What an address on ``host`` names."""
-    if host in _GITHUB_HOSTS:
+    if _GITHUB_HOST.fullmatch(host):
         if parts[:1] == ["repos"]:
             parts = parts[1:]
         elif host == "api.github.com":
@@ -82,15 +114,15 @@ def _in_address(host: str, parts: list[str]) -> Iterator[tuple[tuple | None, int
         if part in _CARRIERS:
             after = parts[i + 1 :]
             if host.endswith("shields.io"):  # a badge says first what it shows
-                after = after[3 if after[:1] == ["actions"] else 1 :]
+                after = after[_BADGES.get(after[0], 1) if after else 0 :]
             yield _slug(after), KNOWN_OWNER
             return
 
 
 def _in_path(path: str, following: str) -> Iterator[tuple[tuple | None, int]]:
     """What one path-like piece of a text names, as ``((owner, name), rank)``."""
-    if path.startswith("_"):  # emphasis, not a name
-        path = path.strip("_")
+    if path.startswith(("_", "~~")):  # emphasis, not a name
+        path = path.strip("_~")
     path = path.lstrip("-").partition("://")[2] or path.lstrip("-")
     parts = [p for p in path.split("/") if p]
     if not parts:
@@ -116,13 +148,10 @@ def _in_path(path: str, following: str) -> Iterator[tuple[tuple | None, int]]:
     if found is None:
         return
     owner, name = found
-    if (
-        scoped
-        or owner.lower() in _DIRECTORIES
-        or _FILE_ENDING.search(name)
-        or (is_common(owner) and is_common(name))
-    ):
-        rank = UNLIKELY
+    if scoped or owner.lower() in _DIRECTORIES or _FILE_ENDING.search(name):
+        rank = FILE
+    elif _word(owner) and _word(name):
+        rank = TWO_WORDS
     else:
         rank = LONGER_PATH if longer else PLAIN
     numbered = len(parts) == 2 and _ISSUE.match(following)
@@ -133,12 +162,17 @@ def _in_path(path: str, following: str) -> Iterator[tuple[tuple | None, int]]:
     yield found, rank
 
 
+def _joined(two: str) -> bool:
+    """Whether a ``+`` next to a path has more characters on its other side."""
+    return "+" in two and two.strip("+").isalnum()
+
+
 def named_slugs(texts: Iterable[str], *, owners: Iterable[str] = ()) -> list[str]:
     """The ``owner/repo`` slugs ``texts`` name, each once, the surest to be a repository
     first: in a GitHub address or with an issue number; then by one of ``owners`` (those
     already known to have repositories); then a plain ``owner/repo``; then the first two
-    parts of a longer path; last what reads like a file, a directory, a package scope or two
-    plain words.
+    parts of a longer path; then two plain words; last what reads like a file, a directory
+    or a package scope.
 
     >>> named_slugs(["@babel/core@7.1 a.b/c src/a.py#L1 gh api /repos/acme/vault/pulls"])
     ['acme/vault', 'babel/core', 'src/a.py']
@@ -147,7 +181,13 @@ def named_slugs(texts: Iterable[str], *, owners: Iterable[str] = ()) -> list[str
     found: dict[str, tuple[int, str]] = {}
     for text in texts:
         for m in _PATH.finditer(text):
-            for pair, rank in _in_path(m.group(0), text[m.end() : m.end() + 2]):
+            before, after = (
+                text[max(0, m.start() - 2) : m.start()],
+                text[m.end() : m.end() + 2],
+            )
+            if _ENCODED.match(m[0]) or after == "==" or _joined(before) or _joined(after):
+                continue
+            for pair, rank in _in_path(m[0], after):
                 if pair is None:
                     continue
                 if pair[0].lower() in owners:

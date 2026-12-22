@@ -50,7 +50,7 @@ operator's own private work (``house_owners``, passed with the call, names whose
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import time
@@ -232,7 +232,7 @@ def check(
     writer: str = "pubcheck",
     log: bool = True,
     context: Mapping | None = None,
-    look_up: bool = True,
+    named_private: Iterable[str] | None = None,
 ) -> Verdict:
     """Check ``text`` (and ``title``) for publication to ``repo``; never raises.
 
@@ -260,8 +260,9 @@ def check(
     An unattended check asks GitHub for the visibility instead of trusting a cached
     "private" (a repo made public today must not pass unscanned), asks about the
     repositories the text names that this machine never looked up (a few, see
-    :func:`~pubcheck.sources.look_up_named`; ``look_up=False`` when the caller has asked
-    already, as :mod:`pubcheck.diff` does once for a whole change), and holds a text longer than ``MAX_TEXT`` as
+    :func:`~pubcheck.sources.look_up_named`; a caller that has asked already, as
+    :mod:`pubcheck.diff` does once for a whole change, passes the private ones as
+    ``named_private`` and nothing is asked), and holds a text longer than ``MAX_TEXT`` as
     unavailable.
     """
     if shared and public:
@@ -289,7 +290,7 @@ def check(
         override=override,
         repo_dir=repo_dir,
         detectors=detectors,
-        look_up=look_up,
+        named_private=named_private,
         writer=writer,
         log=log,
         context=context,
@@ -338,7 +339,7 @@ def _judge(
     override,
     repo_dir,
     detectors,
-    look_up,
+    named_private,
     writer,
     log,
     context,
@@ -404,8 +405,8 @@ def _judge(
         else:
             vocab, available = audience_vocabulary(readers if shared else None, budget=b)
             verdict.registry = "available" if available else "unavailable"
-        if unattended and look_up:  # a private repository never looked up is private too
-            unanswered = look_up_named(
+        if unattended and named_private is None:  # never looked up is no reason to pass
+            named_private, unanswered = look_up_named(
                 texts,
                 cache,
                 budget=b,
@@ -427,6 +428,7 @@ def _judge(
             "terms": terms_for(vocab, repo),
             "private_slugs": [s for s, p in cache.items() if p],
             "public_slugs": [s for s, p in cache.items() if p is False],
+            "named_private": named_private or (),
             "private_owner": conf["private_owner"],
             "private_patterns": conf["private_patterns"],
             "unattended": unattended,

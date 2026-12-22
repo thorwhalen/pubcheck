@@ -17,10 +17,11 @@ import os
 import re
 import subprocess
 from collections.abc import Iterator, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pubcheck.base import MAX_TEXT, Budget, settings
+from pubcheck.base import MAX_TEXT, Budget, log_event, settings
 from pubcheck.sources import (
     cached_visibility,
     gh_repo_view,
@@ -168,11 +169,11 @@ def resolve_target(repo, repo_dir, *, attended, check_kwargs):
     return repo, None, not private if isinstance(private, bool) else True
 
 
-def _look_up_named(texts, repo, check_kwargs) -> None:
-    """Ask about the repositories the lines of a whole change name (not its file names)."""
+def _look_up_named(texts, repo, check_kwargs) -> list[str]:
+    """The private repositories the lines of a whole change name (not its file names)."""
     conf = settings({"budget_seconds": check_kwargs.get("budget")})
     named = ["\n".join(lines) for lines in texts.values() if lines != [BINARY]]
-    look_up_named(
+    private, unanswered = look_up_named(
         named,
         cached_visibility(),
         budget=Budget(conf["budget_seconds"]),
@@ -183,6 +184,14 @@ def _look_up_named(texts, repo, check_kwargs) -> None:
         limit=NAMED_LOOKUPS_IN_CHANGE,
         seconds=NAMED_SECONDS_IN_CHANGE,
     )
+    if unanswered and check_kwargs.get("log"):
+        log_event(
+            writer=check_kwargs.get("writer", "pubcheck"),
+            event="named_lookup_gap",
+            surface="diff",
+            unanswered=unanswered,
+        )
+    return private
 
 
 def check_texts(
@@ -204,17 +213,18 @@ def check_texts(
     """
     if bad := set(check_kwargs) & {"more", "public", "unattended", "repo", "repo_dir"}:
         raise TypeError(f"set by check_texts, not passable: {sorted(bad)}")
-    if check is None:
+    if own_check := check is None:
         from pubcheck import check
     repo, repo_dir, public = resolve_target(
         repo, repo_dir, attended=attended, check_kwargs=check_kwargs
     )
     if public is not None:
         check_kwargs = {**check_kwargs, "public": public}
-    if not attended and public is not False:
-        # once for the whole change, not once a file: each check then finds the answers
-        _look_up_named(texts, repo, check_kwargs)
-        check_kwargs = {**check_kwargs, "look_up": False}
+    if own_check and not attended and public is not False:
+        # once for the whole change, not once a file
+        with suppress(Exception):  # what failed fails, and is reported, in each check
+            named = _look_up_named(texts, repo, check_kwargs)
+            check_kwargs = {**check_kwargs, "named_private": named}
     out = []
     for where, lines in sorted(texts.items()):
         if lines == [BINARY]:

@@ -115,6 +115,14 @@ def test_python_decorator_names_are_not_mentions(repo):
     assert fake.calls[0][0] == "\ndef f(): ..."
 
 
+def test_a_check_of_the_callers_own_is_given_no_new_argument(repo, monkeypatch):
+    commit(repo, {"ok.txt": "fine\n"})
+    monkeypatch.setattr(df, "look_up_named", lambda *a, **kw: 1 / 0)
+    fake = Fake()
+    assert df.check_diff("main", repo_dir=repo, check=fake) == []
+    assert all("named_private" not in kw for _, kw in fake.calls)
+
+
 def test_attended_flag_reaches_check(repo):
     commit(repo, {"ok.txt": "fine\n"})
     fake = Fake()
