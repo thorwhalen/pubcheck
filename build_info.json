@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T02:21:36Z",
+  "built_at": "2026-12-22T06:28:26Z",
   "package": {
     "name": "pubcheck",
     "version": "0.0.20",
@@ -9,24 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "f5d27f7272057923ea3b033e6bfa2e38cd546803",
-    "short_commit": "f5d27f7",
+    "commit": "455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f",
+    "short_commit": "455e1f9",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/pubcheck",
-    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/f5d27f7272057923ea3b033e6bfa2e38cd546803",
+    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/pubcheck",
-    "sha": "f2286a63191b89a6bc2f82516f988d0cfbc28a47",
+    "sha": "455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50952830857",
-    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/50952830857",
+    "run_id": "50990212500",
+    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/50990212500",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.19",
-    "relation": "ahead",
+    "latest": "0.0.20",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout f5d27f7272057923ea3b033e6bfa2e38cd546803\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.20) is ahead of the latest release on PyPI (0.0.19): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

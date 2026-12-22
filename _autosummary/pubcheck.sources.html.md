@@ -135,7 +135,8 @@ does not know, and how many could not be asked about.
 At most `limit` are looked up ([`named_slugs()`](pubcheck.named.html.md#pubcheck.named.named_slugs)’ first),
 [`NAMED_LOOKUPS`](#pubcheck.sources.NAMED_LOOKUPS) at a time, within `seconds` and leaving `reserve` seconds of
 `budget` for what comes after. Neither `target` nor those of `skip_owners` are
-asked about, and a text with a credential in it (held for that) is not read at all.
+asked about, and a text with a credential in it (held for that) is not read at all. A
+former name of `target`, which GitHub answers for with the target, is not private.
 
 The answers are for the caller: neither `cache` nor the visibility cache on disk
 learns them, or a text could change what other checks do (a private one would excuse a

@@ -6,9 +6,13 @@ A text is full of `a/b` that is no repository (a file, a package scope, “and/o
 asking GitHub costs time, so [`named_slugs()`](#pubcheck.named.named_slugs) ranks what it finds and its caller asks
 about the first few. It reads the forms people write: a GitHub address (web, API, ssh,
 raw), a badge or notebook address that carries one, `owner/repo#12`, an API path, and a
-plain `owner/repo`, alone or at the start of a longer path. What reads like random
-characters (a key, a checksum) is left out, since asking about it sends it away: a rule
-of thumb, which misses a short piece of one and drops a name that looks like one.
+plain `owner/repo`, alone or at the start of a longer path. What may be a secret is
+left out, since asking about it sends it away: the user name and password of an address,
+and, but for what surely is a repository (a GitHub address, an API path, an issue number),
+what is written as a password (`password: a/b`, a plain repository there too) and what
+reads like random characters (a key, a checksum). These are rules of thumb: they miss a
+password with a comma in it or a short piece of a key, and drop a name that looks like
+one, or that a short code follows (`owner/repo/v2/B3/2026Q1/x9`).
 
 ```pycon
 >>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])

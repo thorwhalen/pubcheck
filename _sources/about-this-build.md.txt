@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-22 02:21 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/f5d27f7272057923ea3b033e6bfa2e38cd546803"><code>f5d27f7</code></a> on branch <code>main</code>, for **pubcheck 0.0.20** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 06:28 UTC** from commit <a href="https://github.com/thorwhalen/pubcheck/commit/455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f"><code>455e1f9</code></a> on branch <code>main</code>, for **pubcheck 0.0.20** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.20) is ahead of the latest release on PyPI (0.0.19): these docs describe unreleased code.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/pubcheck/commit/f5d27f7272057923ea3b033e6bfa2e38cd546803"><code>f5d27f7272057923ea3b033e6bfa2e38cd546803</code></a> |
+| Commit | <a href="https://github.com/thorwhalen/pubcheck/commit/455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f"><code>455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>thorwhalen/pubcheck</code> |
-| Run | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/50952830857">50952830857</a> |
+| Run | <a href="https://github.com/thorwhalen/pubcheck/actions/runs/50990212500">50990212500</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>f2286a63191b89a6bc2f82516f988d0cfbc28a47</code> (in the history of the built commit) |
+| Event commit | <code>455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/pubcheck/0.0.19/">0.0.19</a>, older than the documented version (0.0.20).
+Latest release: <a href="https://pypi.org/project/pubcheck/0.0.20/">0.0.20</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout f5d27f7272057923ea3b033e6bfa2e38cd546803
+git checkout 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

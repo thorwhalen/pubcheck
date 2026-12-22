@@ -424,287 +424,289 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="277">
 </span><span data-line="278">
 </span><span data-line="279"><span class="c1">#: What may follow a repository slug for it to be that slug: not a name character, nor a</span>
-</span><span data-line="280"><span class="c1">#: dot that goes on into a longer name; a sentence's final dot and ``.git`` end it.</span>
-</span><span data-line="281"><span class="n">_SLUG_END</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?![\w-]|\.(?!git\b)[\w-])"</span>
-</span><span data-line="282">
+</span><span data-line="280"><span class="c1">#: dot that goes on into a longer name; a sentence's final dot and ``.git`` end it, and</span>
+</span><span data-line="281"><span class="c1">#: so does the ``_`` that ends an emphasis.</span>
+</span><span data-line="282"><span class="n">_SLUG_END</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"_*(?![\w-]|\.(?!git_*\b|_+(?!\w))[\w-])"</span>
 </span><span data-line="283">
-</span><span data-line="284"><span class="k">def</span><span class="w"> </span><span class="nf">_house_owners</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">:</span>
-</span><span data-line="285"><span class="w">    </span><span class="sd">"""The house owners (ASCII-lowercased) of a house post, else none.</span>
-</span><span data-line="286">
-</span><span data-line="287"><span class="sd">    Only ``ctx["house_owners"]``, which the caller that decided "house" passed with the</span>
-</span><span data-line="288"><span class="sd">    check: the owners that excuse a reference are the ones that made the target a house.</span>
-</span><span data-line="289"><span class="sd">    """</span>
-</span><span data-line="290">    <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"house"</span><span class="p">:</span>
-</span><span data-line="291">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="292">    <span class="n">owners</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"house_owners"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span data-line="293">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">ascii_lower</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">o</span><span class="p">))</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">)</span>
-</span><span data-line="294">
+</span><span data-line="284">
+</span><span data-line="285"><span class="k">def</span><span class="w"> </span><span class="nf">_house_owners</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">:</span>
+</span><span data-line="286"><span class="w">    </span><span class="sd">"""The house owners (ASCII-lowercased) of a house post, else none.</span>
+</span><span data-line="287">
+</span><span data-line="288"><span class="sd">    Only ``ctx["house_owners"]``, which the caller that decided "house" passed with the</span>
+</span><span data-line="289"><span class="sd">    check: the owners that excuse a reference are the ones that made the target a house.</span>
+</span><span data-line="290"><span class="sd">    """</span>
+</span><span data-line="291">    <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"house"</span><span class="p">:</span>
+</span><span data-line="292">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="293">    <span class="n">owners</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"house_owners"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span data-line="294">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">ascii_lower</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">o</span><span class="p">))</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">)</span>
 </span><span data-line="295">
+</span><span data-line="296">
 <div class="viewcode-block" id="private_ref">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.private_ref">[docs]</a>
-</span><span data-line="296"><span class="k">def</span><span class="w"> </span><span class="nf">private_ref</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-</span><span data-line="297"><span class="w">    </span><span class="sd">"""Private repos, companions, the operator's private patterns and this machine's paths.</span>
-</span><span data-line="298">
-</span><span data-line="299"><span class="sd">    In a house post (``ctx["audience"] == "house"``) only what is not the house's own:</span>
-</span><span data-line="300"><span class="sd">    another owner's private repository, and companions when ``private_owner`` is not a</span>
-</span><span data-line="301"><span class="sd">    house owner.</span>
-</span><span data-line="302">
-</span><span data-line="303"><span class="sd">    &gt;&gt;&gt; ctx = {"audience": "house", "private_owner": "octo", "private_patterns": [r"\bwork/x"],</span>
-</span><span data-line="304"><span class="sd">    ...        "private_slugs": ["acme/ledger", "clientco/merger"],</span>
-</span><span data-line="305"><span class="sd">    ...        "house_owners": ["acme", "octo"]}</span>
-</span><span data-line="306"><span class="sd">    &gt;&gt;&gt; private_ref("acme/ledger, octo/_notes, work/x and clientco/merger", ctx)</span>
-</span><span data-line="307"><span class="sd">    [('private-ref', 'clientco/merger')]</span>
-</span><span data-line="308"><span class="sd">    """</span>
-</span><span data-line="309">    <span class="n">house</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"house"</span>
-</span><span data-line="310">    <span class="n">owners</span> <span class="o">=</span> <span class="n">_house_owners</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
-</span><span data-line="311">    <span class="n">patterns</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">house</span> <span class="k">else</span> <span class="p">[</span><span class="n">_compiled</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_patterns"</span><span class="p">,</span> <span class="p">())]</span>
-</span><span data-line="312">    <span class="n">own</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_owner"</span><span class="p">)</span>
-</span><span data-line="313">    <span class="k">if</span> <span class="n">own</span> <span class="ow">and</span> <span class="n">ascii_lower</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">own</span><span class="p">))</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
-</span><span data-line="314">        <span class="n">patterns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_compiled</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i)\b</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">own</span><span class="p">)</span><span class="si">}</span><span class="s2">/_[\w.-]+"</span><span class="p">))</span>
-</span><span data-line="315">    <span class="k">if</span> <span class="ow">not</span> <span class="n">house</span> <span class="ow">and</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"surface"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"unparsed command"</span><span class="p">:</span>
-</span><span data-line="316">        <span class="n">patterns</span> <span class="o">+=</span> <span class="n">_local_paths</span><span class="p">()</span>
-</span><span data-line="317">    <span class="n">out</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">"private-ref"</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
-</span><span data-line="318">    <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="319">    <span class="c1"># what this text was looked up for counts by its full name only (not its bare name)</span>
-</span><span data-line="320">    <span class="k">for</span> <span class="n">slug</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_slugs"</span><span class="p">,</span> <span class="p">()),</span> <span class="o">*</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"named_private"</span><span class="p">,</span> <span class="p">())):</span>
-</span><span data-line="321">        <span class="k">if</span> <span class="n">ascii_lower</span><span class="p">(</span><span class="n">slug</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
-</span><span data-line="322">            <span class="k">continue</span>  <span class="c1"># the house's own private work</span>
-</span><span data-line="323">        <span class="k">if</span> <span class="n">slug</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">target</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
-</span><span data-line="324">            <span class="sa">rf</span><span class="s2">"(?&lt;![\w.-])</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">slug</span><span class="p">)</span><span class="si">}{</span><span class="n">_SLUG_END</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span>
-</span><span data-line="325">        <span class="p">):</span>
-</span><span data-line="326">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"private-ref"</span><span class="p">,</span> <span class="n">slug</span><span class="p">))</span>
-</span><span data-line="327">    <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="328">        <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">,</span> <span class="s2">"public"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"public"</span> <span class="ow">and</span> <span class="n">target</span>
-</span><span data-line="329">    <span class="p">):</span>  <span class="c1"># a shared audience may know them</span>
-</span><span data-line="330">        <span class="n">names</span> <span class="o">=</span> <span class="n">private_repo_names</span><span class="p">(</span>
-</span><span data-line="331">            <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_slugs"</span><span class="p">,</span> <span class="p">())],</span>
-</span><span data-line="332">            <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"public_slugs"</span><span class="p">,</span> <span class="p">()),</span>
-</span><span data-line="333">            <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
-</span><span data-line="334">            <span class="n">public_names</span><span class="o">=</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"public_names"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span>
-</span><span data-line="335">        <span class="p">)</span>
-</span><span data-line="336">        <span class="k">if</span> <span class="n">names</span><span class="p">:</span>
-</span><span data-line="337">            <span class="n">found</span> <span class="o">=</span> <span class="n">_bare_names_pattern</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">names</span><span class="p">)))</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="338">            <span class="n">out</span> <span class="o">+=</span> <span class="p">[(</span><span class="s2">"private-ref"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">f</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="p">})]</span>
-</span><span data-line="339">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="297"><span class="k">def</span><span class="w"> </span><span class="nf">private_ref</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
+</span><span data-line="298"><span class="w">    </span><span class="sd">"""Private repos, companions, the operator's private patterns and this machine's paths.</span>
+</span><span data-line="299">
+</span><span data-line="300"><span class="sd">    In a house post (``ctx["audience"] == "house"``) only what is not the house's own:</span>
+</span><span data-line="301"><span class="sd">    another owner's private repository, and companions when ``private_owner`` is not a</span>
+</span><span data-line="302"><span class="sd">    house owner.</span>
+</span><span data-line="303">
+</span><span data-line="304"><span class="sd">    &gt;&gt;&gt; ctx = {"audience": "house", "private_owner": "octo", "private_patterns": [r"\bwork/x"],</span>
+</span><span data-line="305"><span class="sd">    ...        "private_slugs": ["acme/ledger", "clientco/merger"],</span>
+</span><span data-line="306"><span class="sd">    ...        "house_owners": ["acme", "octo"]}</span>
+</span><span data-line="307"><span class="sd">    &gt;&gt;&gt; private_ref("acme/ledger, octo/_notes, work/x and clientco/merger", ctx)</span>
+</span><span data-line="308"><span class="sd">    [('private-ref', 'clientco/merger')]</span>
+</span><span data-line="309"><span class="sd">    """</span>
+</span><span data-line="310">    <span class="n">house</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"house"</span>
+</span><span data-line="311">    <span class="n">owners</span> <span class="o">=</span> <span class="n">_house_owners</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
+</span><span data-line="312">    <span class="n">patterns</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">house</span> <span class="k">else</span> <span class="p">[</span><span class="n">_compiled</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_patterns"</span><span class="p">,</span> <span class="p">())]</span>
+</span><span data-line="313">    <span class="n">own</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_owner"</span><span class="p">)</span>
+</span><span data-line="314">    <span class="k">if</span> <span class="n">own</span> <span class="ow">and</span> <span class="n">ascii_lower</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">own</span><span class="p">))</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
+</span><span data-line="315">        <span class="c1"># after a "_" too: it may start an emphasis</span>
+</span><span data-line="316">        <span class="n">patterns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_compiled</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i)(?&lt;![^\W_])</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">own</span><span class="p">)</span><span class="si">}</span><span class="s2">/_[\w.-]+"</span><span class="p">))</span>
+</span><span data-line="317">    <span class="k">if</span> <span class="ow">not</span> <span class="n">house</span> <span class="ow">and</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"surface"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"unparsed command"</span><span class="p">:</span>
+</span><span data-line="318">        <span class="n">patterns</span> <span class="o">+=</span> <span class="n">_local_paths</span><span class="p">()</span>
+</span><span data-line="319">    <span class="n">out</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">"private-ref"</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+</span><span data-line="320">    <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="321">    <span class="c1"># what this text was looked up for counts by its full name only (not its bare name)</span>
+</span><span data-line="322">    <span class="k">for</span> <span class="n">slug</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_slugs"</span><span class="p">,</span> <span class="p">()),</span> <span class="o">*</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"named_private"</span><span class="p">,</span> <span class="p">())):</span>
+</span><span data-line="323">        <span class="k">if</span> <span class="n">ascii_lower</span><span class="p">(</span><span class="n">slug</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
+</span><span data-line="324">            <span class="k">continue</span>  <span class="c1"># the house's own private work</span>
+</span><span data-line="325">        <span class="k">if</span> <span class="n">slug</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">target</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+</span><span data-line="326">            <span class="sa">rf</span><span class="s2">"(?&lt;![\w.-])_*</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">slug</span><span class="p">)</span><span class="si">}{</span><span class="n">_SLUG_END</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span>
+</span><span data-line="327">        <span class="p">):</span>
+</span><span data-line="328">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"private-ref"</span><span class="p">,</span> <span class="n">slug</span><span class="p">))</span>
+</span><span data-line="329">    <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="330">        <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">,</span> <span class="s2">"public"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"public"</span> <span class="ow">and</span> <span class="n">target</span>
+</span><span data-line="331">    <span class="p">):</span>  <span class="c1"># a shared audience may know them</span>
+</span><span data-line="332">        <span class="n">names</span> <span class="o">=</span> <span class="n">private_repo_names</span><span class="p">(</span>
+</span><span data-line="333">            <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private_slugs"</span><span class="p">,</span> <span class="p">())],</span>
+</span><span data-line="334">            <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"public_slugs"</span><span class="p">,</span> <span class="p">()),</span>
+</span><span data-line="335">            <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+</span><span data-line="336">            <span class="n">public_names</span><span class="o">=</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"public_names"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span>
+</span><span data-line="337">        <span class="p">)</span>
+</span><span data-line="338">        <span class="k">if</span> <span class="n">names</span><span class="p">:</span>
+</span><span data-line="339">            <span class="n">found</span> <span class="o">=</span> <span class="n">_bare_names_pattern</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">names</span><span class="p">)))</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="340">            <span class="n">out</span> <span class="o">+=</span> <span class="p">[(</span><span class="s2">"private-ref"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">f</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="p">})]</span>
+</span><span data-line="341">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="340">
-</span><span data-line="341">
+</span><span data-line="342">
+</span><span data-line="343">
 <div class="viewcode-block" id="session_link">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.session_link">[docs]</a>
-</span><span data-line="342"><span class="k">def</span><span class="w"> </span><span class="nf">session_link</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-</span><span data-line="343"><span class="w">    </span><span class="sd">"""Claude session links (not on commits, whose session links a commit hook strips)."""</span>
-</span><span data-line="344">    <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"surface"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"git commit"</span><span class="p">:</span>
-</span><span data-line="345">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="346">    <span class="k">return</span> <span class="p">[(</span><span class="s2">"session-link"</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">SESSION_LINK</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span></div>
+</span><span data-line="344"><span class="k">def</span><span class="w"> </span><span class="nf">session_link</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
+</span><span data-line="345"><span class="w">    </span><span class="sd">"""Claude session links (not on commits, whose session links a commit hook strips)."""</span>
+</span><span data-line="346">    <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"surface"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"git commit"</span><span class="p">:</span>
+</span><span data-line="347">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="348">    <span class="k">return</span> <span class="p">[(</span><span class="s2">"session-link"</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">SESSION_LINK</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span></div>
 
-</span><span data-line="347">
-</span><span data-line="348">
+</span><span data-line="349">
+</span><span data-line="350">
 <div class="viewcode-block" id="credential">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.credential">[docs]</a>
-</span><span data-line="349"><span class="k">def</span><span class="w"> </span><span class="nf">credential</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-</span><span data-line="350"><span class="w">    </span><span class="sd">"""Credential-shaped strings, named by pattern; the secret itself is never returned."""</span>
-</span><span data-line="351">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_credentials</span>  <span class="c1"># lazy: the CLI starts without it</span>
-</span><span data-line="352">
-</span><span data-line="353">    <span class="k">return</span> <span class="p">[(</span><span class="s2">"credential"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">find_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span></div>
-
+</span><span data-line="351"><span class="k">def</span><span class="w"> </span><span class="nf">credential</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
+</span><span data-line="352"><span class="w">    </span><span class="sd">"""Credential-shaped strings, named by pattern; the secret itself is never returned."""</span>
+</span><span data-line="353">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_credentials</span>  <span class="c1"># lazy: the CLI starts without it</span>
 </span><span data-line="354">
-</span><span data-line="355">
-</span><span data-line="356"><span class="c1">#: The arguments of a gitleaks-compatible scanner's ``stdin`` command (betterleaks 1.x and</span>
-</span><span data-line="357"><span class="c1">#: gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find.</span>
-</span><span data-line="358"><span class="c1">#: Never a validation flag: checking whether a credential is live sends it to its vendor.</span>
-</span><span data-line="359"><span class="n">SCANNER_ARGS</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="360">    <span class="s2">"stdin"</span><span class="p">,</span>
-</span><span data-line="361">    <span class="s2">"--report-format"</span><span class="p">,</span>
-</span><span data-line="362">    <span class="s2">"json"</span><span class="p">,</span>
-</span><span data-line="363">    <span class="s2">"--report-path"</span><span class="p">,</span>
-</span><span data-line="364">    <span class="s2">"-"</span><span class="p">,</span>
-</span><span data-line="365">    <span class="s2">"--no-banner"</span><span class="p">,</span>
-</span><span data-line="366">    <span class="s2">"--redact"</span><span class="p">,</span>
-</span><span data-line="367">    <span class="s2">"--exit-code"</span><span class="p">,</span>
-</span><span data-line="368">    <span class="s2">"0"</span><span class="p">,</span>
-</span><span data-line="369"><span class="p">)</span>
-</span><span data-line="370"><span class="c1">#: Environment variables that would switch a scanner's live validation on; never passed.</span>
-</span><span data-line="371"><span class="n">SCANNER_ENV_DROPPED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"BETTERLEAKS_VALIDATE"</span><span class="p">,</span> <span class="s2">"BETTERLEAKS_ANALYZE"</span><span class="p">)</span>
-</span><span data-line="372"><span class="c1">#: Seconds the scanner may take, within what is left of the check's budget.</span>
-</span><span data-line="373"><span class="n">SCANNER_TIMEOUT</span> <span class="o">=</span> <span class="mf">5.0</span>
-</span><span data-line="374">
-</span><span data-line="375">
+</span><span data-line="355">    <span class="k">return</span> <span class="p">[(</span><span class="s2">"credential"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">find_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span></div>
+
+</span><span data-line="356">
+</span><span data-line="357">
+</span><span data-line="358"><span class="c1">#: The arguments of a gitleaks-compatible scanner's ``stdin`` command (betterleaks 1.x and</span>
+</span><span data-line="359"><span class="c1">#: gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find.</span>
+</span><span data-line="360"><span class="c1">#: Never a validation flag: checking whether a credential is live sends it to its vendor.</span>
+</span><span data-line="361"><span class="n">SCANNER_ARGS</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="362">    <span class="s2">"stdin"</span><span class="p">,</span>
+</span><span data-line="363">    <span class="s2">"--report-format"</span><span class="p">,</span>
+</span><span data-line="364">    <span class="s2">"json"</span><span class="p">,</span>
+</span><span data-line="365">    <span class="s2">"--report-path"</span><span class="p">,</span>
+</span><span data-line="366">    <span class="s2">"-"</span><span class="p">,</span>
+</span><span data-line="367">    <span class="s2">"--no-banner"</span><span class="p">,</span>
+</span><span data-line="368">    <span class="s2">"--redact"</span><span class="p">,</span>
+</span><span data-line="369">    <span class="s2">"--exit-code"</span><span class="p">,</span>
+</span><span data-line="370">    <span class="s2">"0"</span><span class="p">,</span>
+</span><span data-line="371"><span class="p">)</span>
+</span><span data-line="372"><span class="c1">#: Environment variables that would switch a scanner's live validation on; never passed.</span>
+</span><span data-line="373"><span class="n">SCANNER_ENV_DROPPED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"BETTERLEAKS_VALIDATE"</span><span class="p">,</span> <span class="s2">"BETTERLEAKS_ANALYZE"</span><span class="p">)</span>
+</span><span data-line="374"><span class="c1">#: Seconds the scanner may take, within what is left of the check's budget.</span>
+</span><span data-line="375"><span class="n">SCANNER_TIMEOUT</span> <span class="o">=</span> <span class="mf">5.0</span>
+</span><span data-line="376">
+</span><span data-line="377">
 <div class="viewcode-block" id="ScannerUnavailable">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.ScannerUnavailable">[docs]</a>
-</span><span data-line="376"><span class="k">class</span><span class="w"> </span><span class="nc">ScannerUnavailable</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
-</span><span data-line="377"><span class="w">    </span><span class="sd">"""A configured scanner did not run; an unattended check must not pass without it."""</span></div>
+</span><span data-line="378"><span class="k">class</span><span class="w"> </span><span class="nc">ScannerUnavailable</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+</span><span data-line="379"><span class="w">    </span><span class="sd">"""A configured scanner did not run; an unattended check must not pass without it."""</span></div>
 
-</span><span data-line="378">
-</span><span data-line="379">
+</span><span data-line="380">
+</span><span data-line="381">
 <div class="viewcode-block" id="scanner_credential">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.scanner_credential">[docs]</a>
-</span><span data-line="380"><span class="k">def</span><span class="w"> </span><span class="nf">scanner_credential</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-</span><span data-line="381"><span class="w">    </span><span class="sd">"""What an external secret scanner finds, named ``&lt;scanner&gt;:&lt;rule id&gt;``.</span>
-</span><span data-line="382">
-</span><span data-line="383"><span class="sd">    Off unless the operator sets ``credential_scanner`` (``betterleaks`` is the one</span>
-</span><span data-line="384"><span class="sd">    weighed in thorwhalen/pubcheck#3; any gitleaks-compatible ``stdin`` command works,</span>
-</span><span data-line="385"><span class="sd">    with ``credential_scanner_args`` for another argument list). It adds the long tail of</span>
-</span><span data-line="386"><span class="sd">    vendor formats to the built-in :func:`credential`, which stays.</span>
-</span><span data-line="387">
-</span><span data-line="388"><span class="sd">    It runs once per check, over every text of the post together (``whole_batch``). The</span>
-</span><span data-line="389"><span class="sd">    text goes on stdin, never in argv; the report is redacted; validation is never asked</span>
-</span><span data-line="390"><span class="sd">    for; the scanner runs from a neutral folder, so a repo's own scanner config is not</span>
-</span><span data-line="391"><span class="sd">    read, and only from an absolute path outside the current folder.</span>
-</span><span data-line="392">
-</span><span data-line="393"><span class="sd">    A scanner that is missing, fails or runs out of time is a gap, logged every time. An</span>
-</span><span data-line="394"><span class="sd">    attended check carries on with the built-in patterns (and says so once on stderr);</span>
-</span><span data-line="395"><span class="sd">    an **unattended** one raises :class:`ScannerUnavailable`, so the check is</span>
-</span><span data-line="396"><span class="sd">    ``unavailable`` and the text is held, as any other lookup that cannot be made.</span>
-</span><span data-line="397">
-</span><span data-line="398"><span class="sd">    &gt;&gt;&gt; scanner_credential("AKIA...", {})  # no scanner configured</span>
-</span><span data-line="399"><span class="sd">    []</span>
-</span><span data-line="400"><span class="sd">    """</span>
-</span><span data-line="401">    <span class="n">conf</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="402">    <span class="n">scanner</span> <span class="o">=</span> <span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"credential_scanner"</span><span class="p">)</span>
-</span><span data-line="403">    <span class="k">if</span> <span class="ow">not</span> <span class="n">scanner</span><span class="p">:</span>
-</span><span data-line="404">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="405">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="406">        <span class="n">report</span> <span class="o">=</span> <span class="n">_run_scanner</span><span class="p">(</span><span class="n">scanner</span><span class="p">,</span> <span class="n">conf</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-</span><span data-line="407">    <span class="k">except</span> <span class="n">ScannerUnavailable</span> <span class="k">as</span> <span class="n">gap</span><span class="p">:</span>
-</span><span data-line="408">        <span class="n">log_event</span><span class="p">(</span><span class="n">writer</span><span class="o">=</span><span class="s2">"pubcheck"</span><span class="p">,</span> <span class="n">event</span><span class="o">=</span><span class="s2">"credential_scanner_gap"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">gap</span><span class="p">))</span>
-</span><span data-line="409">        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unattended"</span><span class="p">):</span>
-</span><span data-line="410">            <span class="k">raise</span>
-</span><span data-line="411">        <span class="n">_say_once</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">gap</span><span class="p">))</span>
-</span><span data-line="412">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="413">    <span class="n">name</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">scanner</span><span class="p">)</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="414">    <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="415">        <span class="p">(</span><span class="s2">"credential"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'RuleID'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'unknown'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="416">        <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">report</span>
-</span><span data-line="417">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
-</span><span data-line="418">    <span class="p">]</span></div>
+</span><span data-line="382"><span class="k">def</span><span class="w"> </span><span class="nf">scanner_credential</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
+</span><span data-line="383"><span class="w">    </span><span class="sd">"""What an external secret scanner finds, named ``&lt;scanner&gt;:&lt;rule id&gt;``.</span>
+</span><span data-line="384">
+</span><span data-line="385"><span class="sd">    Off unless the operator sets ``credential_scanner`` (``betterleaks`` is the one</span>
+</span><span data-line="386"><span class="sd">    weighed in thorwhalen/pubcheck#3; any gitleaks-compatible ``stdin`` command works,</span>
+</span><span data-line="387"><span class="sd">    with ``credential_scanner_args`` for another argument list). It adds the long tail of</span>
+</span><span data-line="388"><span class="sd">    vendor formats to the built-in :func:`credential`, which stays.</span>
+</span><span data-line="389">
+</span><span data-line="390"><span class="sd">    It runs once per check, over every text of the post together (``whole_batch``). The</span>
+</span><span data-line="391"><span class="sd">    text goes on stdin, never in argv; the report is redacted; validation is never asked</span>
+</span><span data-line="392"><span class="sd">    for; the scanner runs from a neutral folder, so a repo's own scanner config is not</span>
+</span><span data-line="393"><span class="sd">    read, and only from an absolute path outside the current folder.</span>
+</span><span data-line="394">
+</span><span data-line="395"><span class="sd">    A scanner that is missing, fails or runs out of time is a gap, logged every time. An</span>
+</span><span data-line="396"><span class="sd">    attended check carries on with the built-in patterns (and says so once on stderr);</span>
+</span><span data-line="397"><span class="sd">    an **unattended** one raises :class:`ScannerUnavailable`, so the check is</span>
+</span><span data-line="398"><span class="sd">    ``unavailable`` and the text is held, as any other lookup that cannot be made.</span>
+</span><span data-line="399">
+</span><span data-line="400"><span class="sd">    &gt;&gt;&gt; scanner_credential("AKIA...", {})  # no scanner configured</span>
+</span><span data-line="401"><span class="sd">    []</span>
+</span><span data-line="402"><span class="sd">    """</span>
+</span><span data-line="403">    <span class="n">conf</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="404">    <span class="n">scanner</span> <span class="o">=</span> <span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"credential_scanner"</span><span class="p">)</span>
+</span><span data-line="405">    <span class="k">if</span> <span class="ow">not</span> <span class="n">scanner</span><span class="p">:</span>
+</span><span data-line="406">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="407">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="408">        <span class="n">report</span> <span class="o">=</span> <span class="n">_run_scanner</span><span class="p">(</span><span class="n">scanner</span><span class="p">,</span> <span class="n">conf</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
+</span><span data-line="409">    <span class="k">except</span> <span class="n">ScannerUnavailable</span> <span class="k">as</span> <span class="n">gap</span><span class="p">:</span>
+</span><span data-line="410">        <span class="n">log_event</span><span class="p">(</span><span class="n">writer</span><span class="o">=</span><span class="s2">"pubcheck"</span><span class="p">,</span> <span class="n">event</span><span class="o">=</span><span class="s2">"credential_scanner_gap"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">gap</span><span class="p">))</span>
+</span><span data-line="411">        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unattended"</span><span class="p">):</span>
+</span><span data-line="412">            <span class="k">raise</span>
+</span><span data-line="413">        <span class="n">_say_once</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">gap</span><span class="p">))</span>
+</span><span data-line="414">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="415">    <span class="n">name</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">scanner</span><span class="p">)</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="416">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="417">        <span class="p">(</span><span class="s2">"credential"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'RuleID'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'unknown'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="418">        <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">report</span>
+</span><span data-line="419">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+</span><span data-line="420">    <span class="p">]</span></div>
 
-</span><span data-line="419">
-</span><span data-line="420">
-</span><span data-line="421"><span class="n">scanner_credential</span><span class="o">.</span><span class="n">whole_batch</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="421">
 </span><span data-line="422">
-</span><span data-line="423">
-</span><span data-line="424"><span class="k">def</span><span class="w"> </span><span class="nf">_run_scanner</span><span class="p">(</span><span class="n">scanner</span><span class="p">,</span> <span class="n">conf</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
-</span><span data-line="425"><span class="w">    </span><span class="sd">"""The scanner's findings for ``text``; raises :class:`ScannerUnavailable` on any gap."""</span>
-</span><span data-line="426">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">scanner</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="427">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="s2">"credential_scanner must be a command name or path"</span><span class="p">)</span>
-</span><span data-line="428">    <span class="n">args</span> <span class="o">=</span> <span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"credential_scanner_args"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">SCANNER_ARGS</span>
-</span><span data-line="429">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="430">        <span class="n">args</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
-</span><span data-line="431">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">):</span>
-</span><span data-line="432">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="s2">"credential_scanner_args must be a list of strings"</span><span class="p">)</span>
-</span><span data-line="433">    <span class="n">exe</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">scanner</span><span class="p">)</span>
-</span><span data-line="434">    <span class="k">if</span> <span class="n">exe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="435">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> not found"</span><span class="p">)</span>
-</span><span data-line="436">    <span class="n">exe</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">exe</span><span class="p">)</span>
-</span><span data-line="437">    <span class="n">here</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">())</span>
-</span><span data-line="438">    <span class="k">if</span> <span class="n">exe</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">here</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">):</span>
-</span><span data-line="439">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
-</span><span data-line="440">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> resolves inside the current folder; refused"</span>
-</span><span data-line="441">        <span class="p">)</span>
-</span><span data-line="442">    <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">SCANNER_ENV_DROPPED</span><span class="p">}</span>
-</span><span data-line="443">    <span class="n">budget</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"budget"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">Budget</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="444">    <span class="n">done</span> <span class="o">=</span> <span class="n">budget</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="445">        <span class="p">[</span><span class="n">exe</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">cap</span><span class="o">=</span><span class="n">SCANNER_TIMEOUT</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">tempfile</span><span class="o">.</span><span class="n">gettempdir</span><span class="p">()</span>
-</span><span data-line="446">    <span class="p">)</span>
-</span><span data-line="447">    <span class="k">if</span> <span class="n">done</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="448">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
-</span><span data-line="449">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> failed or ran out of time"</span>
-</span><span data-line="450">        <span class="p">)</span>
-</span><span data-line="451">    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="452">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
-</span><span data-line="453">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="454">        <span class="p">)</span>
-</span><span data-line="455">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="456">        <span class="n">report</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-</span><span data-line="457">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="458">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
-</span><span data-line="459">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> printed no JSON report"</span>
-</span><span data-line="460">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="461">    <span class="k">if</span> <span class="n">report</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># Go encodes an empty slice as null</span>
-</span><span data-line="462">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="463">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span data-line="464">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> printed no list"</span><span class="p">)</span>
-</span><span data-line="465">    <span class="k">return</span> <span class="n">report</span>
-</span><span data-line="466">
-</span><span data-line="467">
+</span><span data-line="423"><span class="n">scanner_credential</span><span class="o">.</span><span class="n">whole_batch</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="424">
+</span><span data-line="425">
+</span><span data-line="426"><span class="k">def</span><span class="w"> </span><span class="nf">_run_scanner</span><span class="p">(</span><span class="n">scanner</span><span class="p">,</span> <span class="n">conf</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+</span><span data-line="427"><span class="w">    </span><span class="sd">"""The scanner's findings for ``text``; raises :class:`ScannerUnavailable` on any gap."""</span>
+</span><span data-line="428">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">scanner</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="429">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="s2">"credential_scanner must be a command name or path"</span><span class="p">)</span>
+</span><span data-line="430">    <span class="n">args</span> <span class="o">=</span> <span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"credential_scanner_args"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">SCANNER_ARGS</span>
+</span><span data-line="431">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="432">        <span class="n">args</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
+</span><span data-line="433">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">):</span>
+</span><span data-line="434">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="s2">"credential_scanner_args must be a list of strings"</span><span class="p">)</span>
+</span><span data-line="435">    <span class="n">exe</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">scanner</span><span class="p">)</span>
+</span><span data-line="436">    <span class="k">if</span> <span class="n">exe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="437">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> not found"</span><span class="p">)</span>
+</span><span data-line="438">    <span class="n">exe</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">exe</span><span class="p">)</span>
+</span><span data-line="439">    <span class="n">here</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">())</span>
+</span><span data-line="440">    <span class="k">if</span> <span class="n">exe</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">here</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">):</span>
+</span><span data-line="441">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
+</span><span data-line="442">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> resolves inside the current folder; refused"</span>
+</span><span data-line="443">        <span class="p">)</span>
+</span><span data-line="444">    <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">SCANNER_ENV_DROPPED</span><span class="p">}</span>
+</span><span data-line="445">    <span class="n">budget</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"budget"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">Budget</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="446">    <span class="n">done</span> <span class="o">=</span> <span class="n">budget</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="447">        <span class="p">[</span><span class="n">exe</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">cap</span><span class="o">=</span><span class="n">SCANNER_TIMEOUT</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">tempfile</span><span class="o">.</span><span class="n">gettempdir</span><span class="p">()</span>
+</span><span data-line="448">    <span class="p">)</span>
+</span><span data-line="449">    <span class="k">if</span> <span class="n">done</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="450">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
+</span><span data-line="451">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> failed or ran out of time"</span>
+</span><span data-line="452">        <span class="p">)</span>
+</span><span data-line="453">    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="454">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
+</span><span data-line="455">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="456">        <span class="p">)</span>
+</span><span data-line="457">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="458">        <span class="n">report</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span data-line="459">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="460">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span>
+</span><span data-line="461">            <span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> printed no JSON report"</span>
+</span><span data-line="462">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="463">    <span class="k">if</span> <span class="n">report</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># Go encodes an empty slice as null</span>
+</span><span data-line="464">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="465">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span data-line="466">        <span class="k">raise</span> <span class="n">ScannerUnavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"credential_scanner </span><span class="si">{</span><span class="n">scanner</span><span class="si">!r}</span><span class="s2"> printed no list"</span><span class="p">)</span>
+</span><span data-line="467">    <span class="k">return</span> <span class="n">report</span>
+</span><span data-line="468">
+</span><span data-line="469">
 <div class="viewcode-block" id="is_scanner_finding">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.is_scanner_finding">[docs]</a>
-</span><span data-line="468"><span class="k">def</span><span class="w"> </span><span class="nf">is_scanner_finding</span><span class="p">(</span><span class="n">finding</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="469"><span class="w">    </span><span class="sd">"""True for a credential an external scanner found (its term is ``&lt;scanner&gt;:&lt;rule&gt;``).</span>
-</span><span data-line="470">
-</span><span data-line="471"><span class="sd">    The built-in patterns name their findings without a colon, and only they are known</span>
-</span><span data-line="472"><span class="sd">    to :func:`pubcheck.hold.redact`.</span>
-</span><span data-line="473">
-</span><span data-line="474"><span class="sd">    &gt;&gt;&gt; is_scanner_finding(("credential", "betterleaks:slack-webhook-url"))</span>
-</span><span data-line="475"><span class="sd">    True</span>
-</span><span data-line="476"><span class="sd">    &gt;&gt;&gt; is_scanner_finding(("credential", "github_token"))</span>
-</span><span data-line="477"><span class="sd">    False</span>
-</span><span data-line="478"><span class="sd">    """</span>
-</span><span data-line="479">    <span class="n">category</span><span class="p">,</span> <span class="n">term</span> <span class="o">=</span> <span class="n">finding</span>
-</span><span data-line="480">    <span class="k">return</span> <span class="n">category</span> <span class="o">==</span> <span class="s2">"credential"</span> <span class="ow">and</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">term</span></div>
+</span><span data-line="470"><span class="k">def</span><span class="w"> </span><span class="nf">is_scanner_finding</span><span class="p">(</span><span class="n">finding</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="471"><span class="w">    </span><span class="sd">"""True for a credential an external scanner found (its term is ``&lt;scanner&gt;:&lt;rule&gt;``).</span>
+</span><span data-line="472">
+</span><span data-line="473"><span class="sd">    The built-in patterns name their findings without a colon, and only they are known</span>
+</span><span data-line="474"><span class="sd">    to :func:`pubcheck.hold.redact`.</span>
+</span><span data-line="475">
+</span><span data-line="476"><span class="sd">    &gt;&gt;&gt; is_scanner_finding(("credential", "betterleaks:slack-webhook-url"))</span>
+</span><span data-line="477"><span class="sd">    True</span>
+</span><span data-line="478"><span class="sd">    &gt;&gt;&gt; is_scanner_finding(("credential", "github_token"))</span>
+</span><span data-line="479"><span class="sd">    False</span>
+</span><span data-line="480"><span class="sd">    """</span>
+</span><span data-line="481">    <span class="n">category</span><span class="p">,</span> <span class="n">term</span> <span class="o">=</span> <span class="n">finding</span>
+</span><span data-line="482">    <span class="k">return</span> <span class="n">category</span> <span class="o">==</span> <span class="s2">"credential"</span> <span class="ow">and</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">term</span></div>
 
-</span><span data-line="481">
-</span><span data-line="482">
-</span><span data-line="483"><span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="484"><span class="k">def</span><span class="w"> </span><span class="nf">_say_once</span><span class="p">(</span><span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="485"><span class="w">    </span><span class="sd">"""Say once per process, on stderr, that an attended check ran without the scanner."""</span>
-</span><span data-line="486">    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pubcheck: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">; built-in credential patterns only"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
-</span><span data-line="487">
-</span><span data-line="488">
+</span><span data-line="483">
+</span><span data-line="484">
+</span><span data-line="485"><span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="486"><span class="k">def</span><span class="w"> </span><span class="nf">_say_once</span><span class="p">(</span><span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="487"><span class="w">    </span><span class="sd">"""Say once per process, on stderr, that an attended check ran without the scanner."""</span>
+</span><span data-line="488">    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pubcheck: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">; built-in credential patterns only"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+</span><span data-line="489">
+</span><span data-line="490">
 <div class="viewcode-block" id="mention">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.mention">[docs]</a>
-</span><span data-line="489"><span class="k">def</span><span class="w"> </span><span class="nf">mention</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-</span><span data-line="490"><span class="w">    </span><span class="sd">"""``@login`` and ``@org/team`` outside code spans and blocks: each notifies someone."""</span>
-</span><span data-line="491">    <span class="n">bare</span> <span class="o">=</span> <span class="n">_CODE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="492">    <span class="k">return</span> <span class="p">[(</span><span class="s2">"mention"</span><span class="p">,</span> <span class="s2">"@"</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">MENTION</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">bare</span><span class="p">)]</span></div>
+</span><span data-line="491"><span class="k">def</span><span class="w"> </span><span class="nf">mention</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
+</span><span data-line="492"><span class="w">    </span><span class="sd">"""``@login`` and ``@org/team`` outside code spans and blocks: each notifies someone."""</span>
+</span><span data-line="493">    <span class="n">bare</span> <span class="o">=</span> <span class="n">_CODE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="494">    <span class="k">return</span> <span class="p">[(</span><span class="s2">"mention"</span><span class="p">,</span> <span class="s2">"@"</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">MENTION</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">bare</span><span class="p">)]</span></div>
 
-</span><span data-line="493">
-</span><span data-line="494">
-</span><span data-line="495"><span class="c1">#: The detectors for an attended writer (a Claude Code session): the seam is this tuple.</span>
-</span><span data-line="496"><span class="n">DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="497">    <span class="n">registry</span><span class="p">,</span>
-</span><span data-line="498">    <span class="n">owner_relation</span><span class="p">,</span>
-</span><span data-line="499">    <span class="n">private_ref</span><span class="p">,</span>
-</span><span data-line="500">    <span class="n">private_doc_ref</span><span class="p">,</span>
-</span><span data-line="501">    <span class="n">session_link</span><span class="p">,</span>
-</span><span data-line="502">    <span class="n">credential</span><span class="p">,</span>
-</span><span data-line="503">    <span class="n">scanner_credential</span><span class="p">,</span>
-</span><span data-line="504"><span class="p">)</span>
-</span><span data-line="505"><span class="c1">#: An unattended writer also holds every @mention: nobody chose to notify that person.</span>
-</span><span data-line="506"><span class="n">UNATTENDED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">DETECTORS</span> <span class="o">+</span> <span class="p">(</span><span class="n">mention</span><span class="p">,)</span>
-</span><span data-line="507"><span class="c1">#: For a shared target (private, read by others than the operator): what such readers may</span>
-</span><span data-line="508"><span class="c1">#: not see. Their relations to the operator are theirs to read, and so are their own names,</span>
-</span><span data-line="509"><span class="c1">#: which ``ctx["terms"]`` leaves out (:func:`pubcheck.sources.audience_vocabulary`).</span>
-</span><span data-line="510"><span class="n">SHARED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="511">    <span class="n">registry</span><span class="p">,</span>
-</span><span data-line="512">    <span class="n">private_ref</span><span class="p">,</span>
-</span><span data-line="513">    <span class="n">private_doc_ref</span><span class="p">,</span>
-</span><span data-line="514">    <span class="n">session_link</span><span class="p">,</span>
-</span><span data-line="515">    <span class="n">credential</span><span class="p">,</span>
-</span><span data-line="516">    <span class="n">scanner_credential</span><span class="p">,</span>
-</span><span data-line="517"><span class="p">)</span>
-</span><span data-line="518"><span class="n">SHARED_UNATTENDED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">SHARED_DETECTORS</span> <span class="o">+</span> <span class="p">(</span><span class="n">mention</span><span class="p">,)</span>
-</span><span data-line="519"><span class="c1">#: For a house target (private, read only by members of the operator's own organisations):</span>
-</span><span data-line="520"><span class="c1">#: they may see references to the operator's own private work, not another owner's private</span>
-</span><span data-line="521"><span class="c1">#: repository (``private_ref`` is house-aware) nor a credential.</span>
-</span><span data-line="522"><span class="n">HOUSE_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">private_ref</span><span class="p">,</span> <span class="n">credential</span><span class="p">,</span> <span class="n">scanner_credential</span><span class="p">)</span>
-</span><span data-line="523"><span class="n">HOUSE_UNATTENDED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">HOUSE_DETECTORS</span> <span class="o">+</span> <span class="p">(</span><span class="n">mention</span><span class="p">,)</span>
-</span><span data-line="524">
-</span><span data-line="525">
+</span><span data-line="495">
+</span><span data-line="496">
+</span><span data-line="497"><span class="c1">#: The detectors for an attended writer (a Claude Code session): the seam is this tuple.</span>
+</span><span data-line="498"><span class="n">DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="499">    <span class="n">registry</span><span class="p">,</span>
+</span><span data-line="500">    <span class="n">owner_relation</span><span class="p">,</span>
+</span><span data-line="501">    <span class="n">private_ref</span><span class="p">,</span>
+</span><span data-line="502">    <span class="n">private_doc_ref</span><span class="p">,</span>
+</span><span data-line="503">    <span class="n">session_link</span><span class="p">,</span>
+</span><span data-line="504">    <span class="n">credential</span><span class="p">,</span>
+</span><span data-line="505">    <span class="n">scanner_credential</span><span class="p">,</span>
+</span><span data-line="506"><span class="p">)</span>
+</span><span data-line="507"><span class="c1">#: An unattended writer also holds every @mention: nobody chose to notify that person.</span>
+</span><span data-line="508"><span class="n">UNATTENDED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">DETECTORS</span> <span class="o">+</span> <span class="p">(</span><span class="n">mention</span><span class="p">,)</span>
+</span><span data-line="509"><span class="c1">#: For a shared target (private, read by others than the operator): what such readers may</span>
+</span><span data-line="510"><span class="c1">#: not see. Their relations to the operator are theirs to read, and so are their own names,</span>
+</span><span data-line="511"><span class="c1">#: which ``ctx["terms"]`` leaves out (:func:`pubcheck.sources.audience_vocabulary`).</span>
+</span><span data-line="512"><span class="n">SHARED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="513">    <span class="n">registry</span><span class="p">,</span>
+</span><span data-line="514">    <span class="n">private_ref</span><span class="p">,</span>
+</span><span data-line="515">    <span class="n">private_doc_ref</span><span class="p">,</span>
+</span><span data-line="516">    <span class="n">session_link</span><span class="p">,</span>
+</span><span data-line="517">    <span class="n">credential</span><span class="p">,</span>
+</span><span data-line="518">    <span class="n">scanner_credential</span><span class="p">,</span>
+</span><span data-line="519"><span class="p">)</span>
+</span><span data-line="520"><span class="n">SHARED_UNATTENDED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">SHARED_DETECTORS</span> <span class="o">+</span> <span class="p">(</span><span class="n">mention</span><span class="p">,)</span>
+</span><span data-line="521"><span class="c1">#: For a house target (private, read only by members of the operator's own organisations):</span>
+</span><span data-line="522"><span class="c1">#: they may see references to the operator's own private work, not another owner's private</span>
+</span><span data-line="523"><span class="c1">#: repository (``private_ref`` is house-aware) nor a credential.</span>
+</span><span data-line="524"><span class="n">HOUSE_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">private_ref</span><span class="p">,</span> <span class="n">credential</span><span class="p">,</span> <span class="n">scanner_credential</span><span class="p">)</span>
+</span><span data-line="525"><span class="n">HOUSE_UNATTENDED_DETECTORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Detector</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">HOUSE_DETECTORS</span> <span class="o">+</span> <span class="p">(</span><span class="n">mention</span><span class="p">,)</span>
+</span><span data-line="526">
+</span><span data-line="527">
 <div class="viewcode-block" id="findings">
 <a class="viewcode-back" href="../../_autosummary/pubcheck.detectors.html#pubcheck.findings">[docs]</a>
-</span><span data-line="526"><span class="k">def</span><span class="w"> </span><span class="nf">findings</span><span class="p">(</span><span class="n">texts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">detectors</span><span class="o">=</span><span class="n">DETECTORS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
-</span><span data-line="527"><span class="w">    </span><span class="sd">"""``[(category, term)]``, each once, found by ``detectors`` in any of ``texts``."""</span>
-</span><span data-line="528">    <span class="n">seen</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="529">    <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">]</span>
-</span><span data-line="530">    <span class="k">for</span> <span class="n">detect</span> <span class="ow">in</span> <span class="n">detectors</span><span class="p">:</span>
-</span><span data-line="531">        <span class="c1"># a detector that starts a process sees the whole post once, not text by text</span>
-</span><span data-line="532">        <span class="n">batches</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">texts</span><span class="p">)]</span> <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">detect</span><span class="p">,</span> <span class="s2">"whole_batch"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">else</span> <span class="n">texts</span>
-</span><span data-line="533">        <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">batches</span><span class="p">:</span>
-</span><span data-line="534">            <span class="k">for</span> <span class="n">hit</span> <span class="ow">in</span> <span class="n">detect</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
-</span><span data-line="535">                <span class="k">if</span> <span class="n">hit</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-</span><span data-line="536">                    <span class="n">seen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
-</span><span data-line="537">    <span class="k">return</span> <span class="n">seen</span></div>
+</span><span data-line="528"><span class="k">def</span><span class="w"> </span><span class="nf">findings</span><span class="p">(</span><span class="n">texts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">detectors</span><span class="o">=</span><span class="n">DETECTORS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+</span><span data-line="529"><span class="w">    </span><span class="sd">"""``[(category, term)]``, each once, found by ``detectors`` in any of ``texts``."""</span>
+</span><span data-line="530">    <span class="n">seen</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="531">    <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">]</span>
+</span><span data-line="532">    <span class="k">for</span> <span class="n">detect</span> <span class="ow">in</span> <span class="n">detectors</span><span class="p">:</span>
+</span><span data-line="533">        <span class="c1"># a detector that starts a process sees the whole post once, not text by text</span>
+</span><span data-line="534">        <span class="n">batches</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">texts</span><span class="p">)]</span> <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">detect</span><span class="p">,</span> <span class="s2">"whole_batch"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">else</span> <span class="n">texts</span>
+</span><span data-line="535">        <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">batches</span><span class="p">:</span>
+</span><span data-line="536">            <span class="k">for</span> <span class="n">hit</span> <span class="ow">in</span> <span class="n">detect</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
+</span><span data-line="537">                <span class="k">if</span> <span class="n">hit</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="538">                    <span class="n">seen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
+</span><span data-line="539">    <span class="k">return</span> <span class="n">seen</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">

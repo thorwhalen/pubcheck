@@ -1,4 +1,4 @@
-> built 2026-12-22 02:21 UTC from f5d27f7 (main) · pubcheck 0.0.20. Details: build_info.json
+> built 2026-12-22 06:28 UTC from 455e1f9 (main) · pubcheck 0.0.20. Details: build_info.json
 
 # index.html.md
 
@@ -1714,9 +1714,13 @@ A text is full of `a/b` that is no repository (a file, a package scope, “and/o
 asking GitHub costs time, so [`named_slugs()`](_autosummary/pubcheck.named.html.md#pubcheck.named.named_slugs) ranks what it finds and its caller asks
 about the first few. It reads the forms people write: a GitHub address (web, API, ssh,
 raw), a badge or notebook address that carries one, `owner/repo#12`, an API path, and a
-plain `owner/repo`, alone or at the start of a longer path. What reads like random
-characters (a key, a checksum) is left out, since asking about it sends it away: a rule
-of thumb, which misses a short piece of one and drops a name that looks like one.
+plain `owner/repo`, alone or at the start of a longer path. What may be a secret is
+left out, since asking about it sends it away: the user name and password of an address,
+and, but for what surely is a repository (a GitHub address, an API path, an issue number),
+what is written as a password (`password: a/b`, a plain repository there too) and what
+reads like random characters (a key, a checksum). These are rules of thumb: they miss a
+password with a comma in it or a short piece of a key, and drop a name that looks like
+one, or that a short code follows (`owner/repo/v2/B3/2026Q1/x9`).
 
 ```pycon
 >>> named_slugs(["see src/main.py, clientco/merger and acme/vault#12. 3/4"])
@@ -1965,7 +1969,8 @@ does not know, and how many could not be asked about.
 At most `limit` are looked up ([`named_slugs()`](_autosummary/pubcheck.named.html.md#pubcheck.named.named_slugs)’ first),
 [`NAMED_LOOKUPS`](_autosummary/pubcheck.sources.html.md#pubcheck.sources.NAMED_LOOKUPS) at a time, within `seconds` and leaving `reserve` seconds of
 `budget` for what comes after. Neither `target` nor those of `skip_owners` are
-asked about, and a text with a credential in it (held for that) is not read at all.
+asked about, and a text with a credential in it (held for that) is not read at all. A
+former name of `target`, which GitHub answers for with the target, is not private.
 
 The answers are for the caller: neither `cache` nor the visibility cache on disk
 learns them, or a text could change what other checks do (a private one would excuse a
@@ -2163,18 +2168,16 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-22 02:21 UTC** from commit f5d27f7 on branch main, for **pubcheck 0.0.20** (from pyproject.toml).
+This documentation was built on **2026-12-22 06:28 UTC** from commit 455e1f9 on branch main, for **pubcheck 0.0.20** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.20) is ahead of the latest release on PyPI (0.0.19): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f5d27f7272057923ea3b033e6bfa2e38cd546803 |
+| Commit              | 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2185,9 +2188,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 50952830857                                                                   |
+| Run          | 50990212500                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f2286a63191b89a6bc2f82516f988d0cfbc28a47 (in the history of the built commit) |
+| Event commit | 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f (in the history of the built commit) |
 
 ## Tools
 
@@ -2212,13 +2215,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.19, older than the documented version (0.0.20).
+Latest release: 0.0.20, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout f5d27f7272057923ea3b033e6bfa2e38cd546803
+git checkout 455e1f9d82e6d60ba33b4cea846a4c5ef9f3850f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

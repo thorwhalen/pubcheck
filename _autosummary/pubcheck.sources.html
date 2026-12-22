@@ -353,7 +353,8 @@ does not know, and how many could not be asked about.</p>
 <p>At most <code class="docutils literal notranslate"><span class="pre">limit</span></code> are looked up (<a class="reference internal" href="pubcheck.named.html#pubcheck.named.named_slugs" title="pubcheck.named.named_slugs"><code class="xref py py-func docutils literal notranslate"><span class="pre">named_slugs()</span></code></a>’ first),
 <a class="reference internal" href="#pubcheck.sources.NAMED_LOOKUPS" title="pubcheck.sources.NAMED_LOOKUPS"><code class="xref py py-data docutils literal notranslate"><span class="pre">NAMED_LOOKUPS</span></code></a> at a time, within <code class="docutils literal notranslate"><span class="pre">seconds</span></code> and leaving <code class="docutils literal notranslate"><span class="pre">reserve</span></code> seconds of
 <code class="docutils literal notranslate"><span class="pre">budget</span></code> for what comes after. Neither <code class="docutils literal notranslate"><span class="pre">target</span></code> nor those of <code class="docutils literal notranslate"><span class="pre">skip_owners</span></code> are
-asked about, and a text with a credential in it (held for that) is not read at all.</p>
+asked about, and a text with a credential in it (held for that) is not read at all. A
+former name of <code class="docutils literal notranslate"><span class="pre">target</span></code>, which GitHub answers for with the target, is not private.</p>
 <p>The answers are for the caller: neither <code class="docutils literal notranslate"><span class="pre">cache</span></code> nor the visibility cache on disk
 learns them, or a text could change what other checks do (a private one would excuse a
 later post <em>to</em> it from being scanned, a public one would free the bare name of the
