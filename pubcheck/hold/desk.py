@@ -34,7 +34,9 @@ NO_HOLD_REPO = "no hold_repo is configured"
 UNDER_TEST_ENV = "PUBCHECK_HOLD_UNDER_TEST"
 #: A repository of the ``example`` account: nobody's. Only the owner is read. A mail or web
 #: target is never taken for a trial: copies and hosts are not all visible here.
-_PLACEHOLDER = re.compile(r"(?:github|repo):(?:github\.com/)?example(?:-org)?/", re.IGNORECASE)
+_PLACEHOLDER = re.compile(
+    r"(?:github|repo):(?:github\.com/)?example(?:-org)?/", re.IGNORECASE
+)
 
 
 def trial_reason(target: str) -> str | None:
@@ -137,8 +139,14 @@ def file_hold(
             key = hold_key(verdict, target)
             _ledger_write(
                 key,
-                **{**_ledger_read(key), "target": target, "title": title, "text": text, "more": list(more),
-                   "trial": True},
+                **{
+                    **_ledger_read(key),
+                    "target": target,
+                    "title": title,
+                    "text": text,
+                    "more": list(more),
+                    "trial": True,
+                },
             )
         except Exception as error:
             why += f"; not recorded ({type(error).__name__})"
@@ -171,7 +179,9 @@ def file_hold(
         url = _existing(repo, key, budget)
         if url:
             # an item found by search (its filing seemed to fail) is kept, to be closed later
-            _ledger_write(key, **{**_ledger_read(key), "target": target, "url": url, "repo": repo})
+            _ledger_write(
+                key, **{**_ledger_read(key), "target": target, "url": url, "repo": repo}
+            )
             return {"filed": True, "url": url, "repo": repo, "existing": True}
         body = hold_body(
             verdict,
