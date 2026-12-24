@@ -3515,9 +3515,7 @@ def test_an_answer_that_does_not_say_what_it_could_not_read(env, acquaint):
     "target, under_test, why",
     [
         ("github:example/app#12", True, "placeholder"),
-        ("email:pat@example.com", True, "placeholder"),
         ("repo:Example-Org/app", True, "placeholder"),
-        ("webhook:https://hooks.example.invalid/x", True, "placeholder"),
         ("github:octo/app#1", False, "test run"),
     ],
 )
@@ -3534,8 +3532,27 @@ def test_a_trial_opens_no_desk_item_and_is_still_recorded(env, monkeypatch, targ
     assert _ledger_read(desk.hold_key(v, target))["text"] == "Ada Quill asked"
 
 
-@pytest.mark.parametrize("target", ["github:octo/app#1", "email:pat@examples.com", "github:examplecorp/app"])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "github:octo/app#1",
+        "github:examplecorp/app",
+        "github:octo/vim.test#1",
+        "github:octo/example.com#1",
+        "email:pat.test@client.org",
+        "email:pat@example.com",  # a copy may go to someone real
+    ],
+)
 def test_a_real_target_is_not_taken_for_a_trial(env, target):
     from pubcheck.hold import desk
 
     assert desk.trial_reason(target) is None
+
+
+def test_a_hold_with_no_desk_item_can_still_be_dropped(env):
+    from pubcheck.hold import _ledger_read, desk, resolve_hold
+
+    v = check("Ada Quill asked", repo=PUBLIC, unattended=True)
+    file_hold(v, target="repo:example/app", text="Ada Quill asked", config={"hold_repo": "octo/_desk"})
+    key = desk.hold_key(v, "repo:example/app")
+    assert resolve_hold(key, "ignored") == {"resolved": True} and "text" not in _ledger_read(key)

@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import sys
 from collections.abc import Mapping, Sequence
 
 from pubcheck.base import Budget, log_event, settings
@@ -31,14 +32,9 @@ from pubcheck.sources import gh_repo_view
 NO_HOLD_REPO = "no hold_repo is configured"
 #: A test suite that means to file desk items (with its own ``gh``) sets this to 1.
 UNDER_TEST_ENV = "PUBCHECK_HOLD_UNDER_TEST"
-#: Targets nobody can post to: the reserved example domains (RFC 2606), and a repository
-#: of the ``example`` account.
-_PLACEHOLDER = re.compile(
-    r"(?:^(?:github|repo):(?:github\.com/)?example(?:-org)?/)"
-    r"|(?:[@/.:]example\.(?:com|net|org)(?![A-Za-z0-9.-]))"
-    r"|(?:\.(?:example|invalid|test)(?![A-Za-z0-9.-]))",
-    re.IGNORECASE,
-)
+#: A repository of the ``example`` account: nobody's. Only the owner is read. A mail or web
+#: target is never taken for a trial: copies and hosts are not all visible here.
+_PLACEHOLDER = re.compile(r"(?:github|repo):(?:github\.com/)?example(?:-org)?/", re.IGNORECASE)
 
 
 def trial_reason(target: str) -> str | None:
@@ -47,9 +43,11 @@ def trial_reason(target: str) -> str | None:
     >>> trial_reason("github:example/app#12")
     'the target is a placeholder'
     """
-    if _PLACEHOLDER.search(target):
+    if _PLACEHOLDER.match(target):
         return "the target is a placeholder"
-    if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get(UNDER_TEST_ENV) != "1":
+    # both: a process started from a test inherits the variable, and does not run pytest
+    under_test = os.environ.get("PYTEST_CURRENT_TEST") and "pytest" in sys.modules
+    if under_test and os.environ.get(UNDER_TEST_ENV) != "1":
         return f"this is a test run (set {UNDER_TEST_ENV}=1 to file from a test)"
     return None
 
@@ -143,6 +141,7 @@ def file_hold(
             )
         except Exception as error:
             why += f"; not recorded ({type(error).__name__})"
+        log_event(writer="pubcheck", event="hold_not_filed", target=target, reason=why)
         return {"filed": False, "reason": why}
     if not shutil.which("gh"):
         return {"filed": False, "reason": "gh is not installed"}
@@ -235,6 +234,9 @@ def resolve_hold(key: str, outcome: str, *, budget: Budget | None = None) -> dic
     """
     record = _ledger_read(key)
     url = record.get("url")
+    if record and not url:  # held with no desk item: still drop the text
+        _forget(key, approval=outcome == "ignored")
+        return {"resolved": True}
     if not url or not shutil.which("gh"):
         return {"resolved": False, "reason": "no desk item is recorded for this key"}
     budget = budget or Budget(settings()["budget_seconds"])
