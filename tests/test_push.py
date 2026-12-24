@@ -243,7 +243,7 @@ def test_a_target_that_does_not_answer(repo, target):
     target.rename(target.with_name("gone.git"))
     _git(repo, "remote", "add", "origin", "git@github.com:octo/_app.git")
     code, said = pushing(repo)
-    assert code == push.FOUND and "did not say what it has" in said
+    assert code == push.FOUND and "not all known" in said
     _git(repo, "remote", "set-url", "origin", "git@github.com:Octo/app.git")
     assert pushing(repo)[0] == 0
 
@@ -305,3 +305,25 @@ def test_an_ssh_host_nothing_resolves_is_said():
         is None
     )
     assert "could not be resolved" in said[0]
+
+
+def test_the_target_moved_on_since_the_last_fetch(repo, tmp_path):
+    """Text published long ago stops no new branch, though the target's tip is unknown here."""
+    _git(repo, "checkout", "-q", "main")
+    commit(repo, {"old.txt": PROFILE + "\n"})
+    _git(repo, "push", "-q", URL, "main")
+    other = tmp_path / "other"
+    _git(repo, "clone", "-q", str(tmp_path / "target.git"), str(other), "-b", "main")
+    commit(other, {"version.txt": "2\n"})
+    _git(other, "push", "-q", "origin", "main")
+    _git(repo, "checkout", "-q", "-b", "new")
+    commit(repo, {"b.txt": "b\n"})
+    refs = _git_refs(repo)
+    assert pushing(repo) == (0, "")
+    assert _git_refs(repo) == refs and not (repo / ".git" / "FETCH_HEAD").exists()
+    commit(repo, {"c.txt": TOKEN + "\n"})
+    assert pushing(repo)[0] == push.FOUND
+
+
+def _git_refs(root):
+    return subprocess.run(["git", "for-each-ref"], cwd=root, capture_output=True).stdout

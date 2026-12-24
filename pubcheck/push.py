@@ -256,26 +256,52 @@ def _already_there(
 ) -> list[str]:
     """The commits the target has, by what it says itself.
 
-    The tracking refs of a remote are not proof: its address may have changed since, from a
-    private repository to this one. They count only when the target does not answer, and only
-    for a remote that both fetches from and pushes to it.
+    A branch of the target may have moved on since the last fetch. Its new tip is fetched (its
+    objects only, no ref changes): with an unknown tip, all that was published long ago would
+    look new. The tracking refs of a remote are not proof: its address may have changed since,
+    from a private repository to this one. They count only when the target does not answer, and
+    only for a remote that both fetches from and pushes to it.
     """
-    try:
-        listed = git("ls-remote", url, seconds=REFS_SECONDS)
-    except subprocess.TimeoutExpired:
-        listed = None
-    if listed is not None:
+
+    def ask(*args) -> str | None:
+        try:
+            answer = git(*args, seconds=REFS_SECONDS)
+        except subprocess.TimeoutExpired:
+            return None
+        return None if answer is None else answer.decode("utf-8", "replace")
+
+    def missing(names: list[str]) -> list[str]:
+        checked = git.text("cat-file", "--batch-check", given="\n".join(names) + "\n")
         return [
-            line.split("\t")[0] for line in listed.decode("utf-8", "replace").splitlines()
+            line.split()[0] for line in checked.splitlines() if line.endswith(" missing")
         ]
-    note("the repository did not say what it has already: some of this may be old")
+
+    listed = ask("ls-remote", url)
+    there = [line.split("\t") for line in (listed or "").splitlines() if "\t" in line]
+    names = [name for name, _ in there]
+    tips = list(dict.fromkeys(n for n, ref in there if ref.startswith("refs/heads/")))
+    if listed is not None:
+        unknown = missing(tips) if tips else []
+        quiet = (
+            "fetch",
+            "-q",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--no-auto-maintenance",
+        )
+        if (
+            not unknown
+            or ask(*quiet, "--no-recurse-submodules", url, *unknown) is not None
+        ):
+            return names
+    note("what the repository has already is not all known: some of this may be old")
     addresses = [
         git.text("remote", "get-url", *push, remote).strip() for push in ([], ["--push"])
     ]
     if any((github_repo(a) or "").lower() != repo.lower() for a in addresses):
-        return []
+        return names
     form = "--format=%(objectname)"
-    return git.text("for-each-ref", form, f"refs/remotes/{remote}").split()
+    return names + git.text("for-each-ref", form, f"refs/remotes/{remote}").split()
 
 
 def published_texts(
