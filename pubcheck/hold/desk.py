@@ -15,7 +15,10 @@ the body carries the text's hash, and an open issue with that hash is reused.
 
 from __future__ import annotations
 
+import os
+import re
 import shutil
+import sys
 from collections.abc import Mapping, Sequence
 
 from pubcheck.base import Budget, log_event, settings
@@ -27,6 +30,26 @@ from pubcheck.sources import gh_repo_view
 #: :func:`file_hold`'s ``reason`` when no ``hold_repo`` is configured (a hold that is
 #: kept and shown elsewhere, such as on an approvals page, needs no desk item).
 NO_HOLD_REPO = "no hold_repo is configured"
+#: A test suite that means to file desk items (with its own ``gh``) sets this to 1.
+UNDER_TEST_ENV = "PUBCHECK_HOLD_UNDER_TEST"
+#: A repository of the ``example`` account: nobody's. Only the owner is read. A mail or web
+#: target is never taken for a trial: copies and hosts are not all visible here.
+_PLACEHOLDER = re.compile(r"(?:github|repo):(?:github\.com/)?example(?:-org)?/", re.IGNORECASE)
+
+
+def trial_reason(target: str) -> str | None:
+    """Why a hold for ``target`` is a trial that gets no desk item; ``None`` for a real one.
+
+    >>> trial_reason("github:example/app#12")
+    'the target is a placeholder'
+    """
+    if _PLACEHOLDER.match(target):
+        return "the target is a placeholder"
+    # both: a process started from a test inherits the variable, and does not run pytest
+    under_test = os.environ.get("PYTEST_CURRENT_TEST") and "pytest" in sys.modules
+    if under_test and os.environ.get(UNDER_TEST_ENV) != "1":
+        return f"this is a test run (set {UNDER_TEST_ENV}=1 to file from a test)"
+    return None
 
 
 def _existing(repo: str, key: str, budget: Budget):
@@ -109,6 +132,18 @@ def file_hold(
     budget = budget or Budget(s["budget_seconds"])
     if not repo:
         return {"filed": False, "reason": NO_HOLD_REPO}
+    if why := trial_reason(target):
+        try:  # no desk item, and still on record: an approval finds it by its key
+            key = hold_key(verdict, target)
+            _ledger_write(
+                key,
+                **{**_ledger_read(key), "target": target, "title": title, "text": text, "more": list(more),
+                   "trial": True},
+            )
+        except Exception as error:
+            why += f"; not recorded ({type(error).__name__})"
+        log_event(writer="pubcheck", event="hold_not_filed", target=target, reason=why)
+        return {"filed": False, "reason": why}
     if not shutil.which("gh"):
         return {"filed": False, "reason": "gh is not installed"}
     try:
@@ -135,6 +170,8 @@ def file_hold(
             )
         url = _existing(repo, key, budget)
         if url:
+            # an item found by search (its filing seemed to fail) is kept, to be closed later
+            _ledger_write(key, **{**_ledger_read(key), "target": target, "url": url, "repo": repo})
             return {"filed": True, "url": url, "repo": repo, "existing": True}
         body = hold_body(
             verdict,
@@ -200,6 +237,9 @@ def resolve_hold(key: str, outcome: str, *, budget: Budget | None = None) -> dic
     """
     record = _ledger_read(key)
     url = record.get("url")
+    if record.get("trial") and not url:  # never had a desk item: still drop the text
+        _forget(key, approval=outcome == "ignored")
+        return {"resolved": True}
     if not url or not shutil.which("gh"):
         return {"resolved": False, "reason": "no desk item is recorded for this key"}
     budget = budget or Budget(settings()["budget_seconds"])
