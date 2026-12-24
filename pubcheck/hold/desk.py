@@ -137,7 +137,8 @@ def file_hold(
             key = hold_key(verdict, target)
             _ledger_write(
                 key,
-                **{**_ledger_read(key), "target": target, "title": title, "text": text, "more": list(more)},
+                **{**_ledger_read(key), "target": target, "title": title, "text": text, "more": list(more),
+                   "trial": True},
             )
         except Exception as error:
             why += f"; not recorded ({type(error).__name__})"
@@ -169,6 +170,8 @@ def file_hold(
             )
         url = _existing(repo, key, budget)
         if url:
+            # an item found by search (its filing seemed to fail) is kept, to be closed later
+            _ledger_write(key, **{**_ledger_read(key), "target": target, "url": url, "repo": repo})
             return {"filed": True, "url": url, "repo": repo, "existing": True}
         body = hold_body(
             verdict,
@@ -234,7 +237,7 @@ def resolve_hold(key: str, outcome: str, *, budget: Budget | None = None) -> dic
     """
     record = _ledger_read(key)
     url = record.get("url")
-    if record and not url:  # held with no desk item: still drop the text
+    if record.get("trial") and not url:  # never had a desk item: still drop the text
         _forget(key, approval=outcome == "ignored")
         return {"resolved": True}
     if not url or not shutil.which("gh"):

@@ -3556,3 +3556,11 @@ def test_a_hold_with_no_desk_item_can_still_be_dropped(env):
     file_hold(v, target="repo:example/app", text="Ada Quill asked", config={"hold_repo": "octo/_desk"})
     key = desk.hold_key(v, "repo:example/app")
     assert resolve_hold(key, "ignored") == {"resolved": True} and "text" not in _ledger_read(key)
+
+
+def test_a_hold_whose_item_may_exist_is_not_called_resolved(env):
+    from pubcheck.hold import _ledger_read, desk, resolve_hold
+
+    desk._ledger_write("k", target="github:octo/app#1", text="x")  # filing was tried, no url
+    assert not resolve_hold("k", "ignored")["resolved"]
+    assert _ledger_read("k")["text"] == "x"
