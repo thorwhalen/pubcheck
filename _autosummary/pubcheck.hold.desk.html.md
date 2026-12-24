@@ -18,6 +18,7 @@ the body carries the text’s hash, and an open issue with that hash is reused.
 
 | [`NO_HOLD_REPO`](#pubcheck.hold.desk.NO_HOLD_REPO)   | [`file_hold()`](#pubcheck.hold.desk.file_hold)'s `reason` when no `hold_repo` is configured (a hold that is kept and shown elsewhere, such as on an approvals page, needs no desk item).   |
 |-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`UNDER_TEST_ENV`](#pubcheck.hold.desk.UNDER_TEST_ENV) | A test suite that means to file desk items (with its own `gh`) sets this to 1.                                                                                                                           |
 
 ### Functions
 
@@ -25,11 +26,16 @@ the body carries the text’s hash, and an open issue with that hash is reused.
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`file_hold`](#pubcheck.hold.desk.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                           |
 | [`resolve_hold`](#pubcheck.hold.desk.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
+| [`trial_reason`](#pubcheck.hold.desk.trial_reason)(target)                               | Why a hold for `target` is a trial that gets no desk item; `None` for a real one.                                                                             |
 
 ### pubcheck.hold.desk.NO_HOLD_REPO *= 'no hold_repo is configured'*
 
 [`file_hold()`](#pubcheck.hold.desk.file_hold)’s `reason` when no `hold_repo` is configured (a hold that is
 kept and shown elsewhere, such as on an approvals page, needs no desk item).
+
+### pubcheck.hold.desk.UNDER_TEST_ENV *= 'PUBCHECK_HOLD_UNDER_TEST'*
+
+A test suite that means to file desk items (with its own `gh`) sets this to 1.
 
 ### pubcheck.hold.desk.approve(key, `*`, now=None)
 
@@ -64,3 +70,15 @@ Never raises. Returns `{"resolved": bool, "reason"?}`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### pubcheck.hold.desk.trial_reason(target)
+
+Why a hold for `target` is a trial that gets no desk item; `None` for a real one.
+
+```pycon
+>>> trial_reason("github:example/app#12")
+'the target is a placeholder'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

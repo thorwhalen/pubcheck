@@ -201,7 +201,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 <section id="held-posts-become-desk-items">
 <h2>Held posts become desk items<a class="headerlink" href="#held-posts-become-desk-items" title="Link to this heading">#</a></h2>
-<p>With <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code> set, a held post is filed as an issue in that private repo with the label the desk reads (<code class="docutils literal notranslate"><span class="pre">hold_label</span></code>, default <code class="docutils literal notranslate"><span class="pre">escalate</span></code>): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo’s visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code>, the post is still held; only the desk item is missing. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the <code class="docutils literal notranslate"><span class="pre">card_text</span></code> this check gives it), name <code class="docutils literal notranslate"><span class="pre">pubcheck.correspond:before_send_no_desk</span></code> as the check there so a hold is not filed twice (leaving <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code> unset also works when nothing else on the machine files desk items).</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code> set, a held post is filed as an issue in that private repo with the label the desk reads (<code class="docutils literal notranslate"><span class="pre">hold_label</span></code>, default <code class="docutils literal notranslate"><span class="pre">escalate</span></code>): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo’s visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code>, the post is still held; only the desk item is missing. A trial gets no desk item either, and is recorded locally: a repository of the <code class="docutils literal notranslate"><span class="pre">example</span></code> account, or a test run, unless <code class="docutils literal notranslate"><span class="pre">PUBCHECK_HOLD_UNDER_TEST=1</span></code>. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the <code class="docutils literal notranslate"><span class="pre">card_text</span></code> this check gives it), name <code class="docutils literal notranslate"><span class="pre">pubcheck.correspond:before_send_no_desk</span></code> as the check there so a hold is not filed twice (leaving <code class="docutils literal notranslate"><span class="pre">hold_repo</span></code> unset also works when nothing else on the machine files desk items).</p>
 </section>
 <section id="settings">
 <h2>Settings<a class="headerlink" href="#settings" title="Link to this heading">#</a></h2>
@@ -282,7 +282,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 15:03 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/8efe0f23543d7ce8f39c4144d55c4e67f41876fa">8efe0f2</a> (main) · pubcheck 0.0.23 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 04:52 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/df42d262dda8669ef89717a39043fd79a77e01df">df42d26</a> (main) · pubcheck 0.0.24 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -317,7 +317,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=3294188c"></script>
+      <script src="_static/documentation_options.js?v=f91d8841"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

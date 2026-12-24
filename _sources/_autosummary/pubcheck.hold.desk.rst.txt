@@ -9,6 +9,7 @@ pubcheck.hold.desk
    .. autosummary::
    
       NO_HOLD_REPO
+      UNDER_TEST_ENV
    
    .. rubric:: Functions
 
@@ -17,4 +18,5 @@ pubcheck.hold.desk
       approve
       file_hold
       resolve_hold
+      trial_reason
    

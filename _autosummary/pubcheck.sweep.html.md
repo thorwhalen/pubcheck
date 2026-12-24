@@ -19,9 +19,9 @@ needs (the issue or PR number for a body, the node id for a comment, the sha for
 Rewriting texts in place is deliberately not part of this module: it needs explicit rules
 and a diff review, and a real credential is a rotation, never an edit.
 
-The two gaps a sweep exposes in the single-text check are handled here, by seam: \*other
-machines’ paths\* ([`EXTRA_PATTERNS`](#pubcheck.sweep.EXTRA_PATTERNS), passed as `extra_patterns`) and \*credential
-false positives\* on commit SHAs and prose such as `pass: tests` ([`mask_noise()`](#pubcheck.sweep.mask_noise)).
+The two gaps a sweep exposes in the single-text check are handled here, by seam: *other
+machines’ paths* ([`EXTRA_PATTERNS`](#pubcheck.sweep.EXTRA_PATTERNS), passed as `extra_patterns`) and *credential
+false positives* on commit SHAs and prose such as `pass: tests` ([`mask_noise()`](#pubcheck.sweep.mask_noise)).
 
 ### Module Attributes
 

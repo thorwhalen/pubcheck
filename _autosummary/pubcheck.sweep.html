@@ -165,9 +165,9 @@ text or a matched term.</p></li>
 needs (the issue or PR number for a body, the node id for a comment, the sha for a commit).
 Rewriting texts in place is deliberately not part of this module: it needs explicit rules
 and a diff review, and a real credential is a rotation, never an edit.</p>
-<p>The two gaps a sweep exposes in the single-text check are handled here, by seam: *other
-machines’ paths* (<a class="reference internal" href="#pubcheck.sweep.EXTRA_PATTERNS" title="pubcheck.sweep.EXTRA_PATTERNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRA_PATTERNS</span></code></a>, passed as <code class="docutils literal notranslate"><span class="pre">extra_patterns</span></code>) and *credential
-false positives* on commit SHAs and prose such as <code class="docutils literal notranslate"><span class="pre">pass:</span> <span class="pre">tests</span></code> (<a class="reference internal" href="#pubcheck.sweep.mask_noise" title="pubcheck.sweep.mask_noise"><code class="xref py py-func docutils literal notranslate"><span class="pre">mask_noise()</span></code></a>).</p>
+<p>The two gaps a sweep exposes in the single-text check are handled here, by seam: <em>other
+machines’ paths</em> (<a class="reference internal" href="#pubcheck.sweep.EXTRA_PATTERNS" title="pubcheck.sweep.EXTRA_PATTERNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRA_PATTERNS</span></code></a>, passed as <code class="docutils literal notranslate"><span class="pre">extra_patterns</span></code>) and <em>credential
+false positives</em> on commit SHAs and prose such as <code class="docutils literal notranslate"><span class="pre">pass:</span> <span class="pre">tests</span></code> (<a class="reference internal" href="#pubcheck.sweep.mask_noise" title="pubcheck.sweep.mask_noise"><code class="xref py py-func docutils literal notranslate"><span class="pre">mask_noise()</span></code></a>).</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -374,7 +374,7 @@ single-text check knows only the local home folder; a sweep reads text written a
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=3294188c"></script>
+      <script src="../_static/documentation_options.js?v=f91d8841"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

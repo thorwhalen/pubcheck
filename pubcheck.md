@@ -1,4 +1,4 @@
-> built 2026-12-22 15:03 UTC from 8efe0f2 (main) · pubcheck 0.0.23. Details: build_info.json
+> built 2026-12-24 04:52 UTC from df42d26 (main) · pubcheck 0.0.24. Details: build_info.json
 
 # index.html.md
 
@@ -75,7 +75,7 @@ It checks unattended (fails closed) unless `--attended` says somebody reads the 
 
 ## Held posts become desk items
 
-With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo’s visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the `card_text` this check gives it), name `pubcheck.correspond:before_send_no_desk` as the check there so a hold is not filed twice (leaving `hold_repo` unset also works when nothing else on the machine files desk items).
+With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo’s visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing. A trial gets no desk item either, and is recorded locally: a repository of the `example` account, or a test run, unless `PUBCHECK_HOLD_UNDER_TEST=1`. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the `card_text` this check gives it), name `pubcheck.correspond:before_send_no_desk` as the check there so a hold is not filed twice (leaving `hold_repo` unset also works when nothing else on the machine files desk items).
 
 ## Settings
 
@@ -1561,6 +1561,7 @@ the body carries the text’s hash, and an open issue with that hash is reused.
 
 | [`NO_HOLD_REPO`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.NO_HOLD_REPO)   | [`file_hold()`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.file_hold)'s `reason` when no `hold_repo` is configured (a hold that is kept and shown elsewhere, such as on an approvals page, needs no desk item).   |
 |-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`UNDER_TEST_ENV`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.UNDER_TEST_ENV) | A test suite that means to file desk items (with its own `gh`) sets this to 1.                                                                                                                           |
 
 ### Functions
 
@@ -1568,11 +1569,16 @@ the body carries the text’s hash, and an open issue with that hash is reused.
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`file_hold`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.file_hold)(verdict, \*, target, text[, title, ...]) | File (or find) the desk item for a held post; `{"filed": bool, "url"?, "reason"?}`.                                                                           |
 | [`resolve_hold`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.resolve_hold)(key, outcome, \*[, budget])           | Close out a desk item: its body is cut down to the target, the key and the `outcome` (the held text is no longer needed there); an ignored one is closed too. |
+| [`trial_reason`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.trial_reason)(target)                               | Why a hold for `target` is a trial that gets no desk item; `None` for a real one.                                                                             |
 
 ### pubcheck.hold.desk.NO_HOLD_REPO *= 'no hold_repo is configured'*
 
 [`file_hold()`](_autosummary/pubcheck.hold.desk.html.md#pubcheck.hold.desk.file_hold)’s `reason` when no `hold_repo` is configured (a hold that is
 kept and shown elsewhere, such as on an approvals page, needs no desk item).
+
+### pubcheck.hold.desk.UNDER_TEST_ENV *= 'PUBCHECK_HOLD_UNDER_TEST'*
+
+A test suite that means to file desk items (with its own `gh`) sets this to 1.
 
 ### pubcheck.hold.desk.approve(key, `*`, now=None)
 
@@ -1607,6 +1613,18 @@ Never raises. Returns `{"resolved": bool, "reason"?}`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### pubcheck.hold.desk.trial_reason(target)
+
+Why a hold for `target` is a trial that gets no desk item; `None` for a real one.
+
+```pycon
+>>> trial_reason("github:example/app#12")
+'the target is a placeholder'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/pubcheck.hold.render.html.md
@@ -2174,9 +2192,9 @@ needs (the issue or PR number for a body, the node id for a comment, the sha for
 Rewriting texts in place is deliberately not part of this module: it needs explicit rules
 and a diff review, and a real credential is a rotation, never an edit.
 
-The two gaps a sweep exposes in the single-text check are handled here, by seam: \*other
-machines’ paths\* ([`EXTRA_PATTERNS`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.EXTRA_PATTERNS), passed as `extra_patterns`) and \*credential
-false positives\* on commit SHAs and prose such as `pass: tests` ([`mask_noise()`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.mask_noise)).
+The two gaps a sweep exposes in the single-text check are handled here, by seam: *other
+machines’ paths* ([`EXTRA_PATTERNS`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.EXTRA_PATTERNS), passed as `extra_patterns`) and *credential
+false positives* on commit SHAs and prose such as `pass: tests` ([`mask_noise()`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.mask_noise)).
 
 ### Module Attributes
 
@@ -2288,16 +2306,18 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-22 15:03 UTC** from commit 8efe0f2 on branch main, for **pubcheck 0.0.23** (from pyproject.toml).
+This documentation was built on **2026-12-24 04:52 UTC** from commit df42d26 on branch main, for **pubcheck 0.0.24** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.24) is behind the latest release on PyPI (0.0.25): `pip install pubcheck` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8efe0f23543d7ce8f39c4144d55c4e67f41876fa |
+| Commit              | df42d262dda8669ef89717a39043fd79a77e01df |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2308,15 +2328,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 51089813660                                                                   |
+| Run          | 51512501743                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8efe0f23543d7ce8f39c4144d55c4e67f41876fa (in the history of the built commit) |
+| Event commit | df42d262dda8669ef89717a39043fd79a77e01df (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2335,14 +2355,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.23, the same as the documented version.
+Latest release: 0.0.25, newer than the documented version (0.0.24).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 8efe0f23543d7ce8f39c4144d55c4e67f41876fa
-pip install "epythet==0.2.26"
+git checkout df42d262dda8669ef89717a39043fd79a77e01df
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

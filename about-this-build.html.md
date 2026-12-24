@@ -1,15 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-22 15:03 UTC** from commit 8efe0f2 on branch main, for **pubcheck 0.0.23** (from pyproject.toml).
+This documentation was built on **2026-12-24 04:52 UTC** from commit df42d26 on branch main, for **pubcheck 0.0.24** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.24) is behind the latest release on PyPI (0.0.25): `pip install pubcheck` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8efe0f23543d7ce8f39c4144d55c4e67f41876fa |
+| Commit              | df42d262dda8669ef89717a39043fd79a77e01df |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,15 +22,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 51089813660                                                                   |
+| Run          | 51512501743                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8efe0f23543d7ce8f39c4144d55c4e67f41876fa (in the history of the built commit) |
+| Event commit | df42d262dda8669ef89717a39043fd79a77e01df (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -47,14 +49,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.23, the same as the documented version.
+Latest release: 0.0.25, newer than the documented version (0.0.24).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 8efe0f23543d7ce8f39c4144d55c4e67f41876fa
-pip install "epythet==0.2.26"
+git checkout df42d262dda8669ef89717a39043fd79a77e01df
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
