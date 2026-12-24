@@ -20,6 +20,7 @@ A private target passes untouched. A public one, or one whose visibility is unkn
 - `registry`: names from the owner's acquaint records that its readers may not see (`acquaint disclosure --audience '{"scope": "public"}'`, or the shared conversation's own audience);
 - `owner-relation`: the owner's own preferences, corrections or relations ("the operator stated", "my agents");
 - `private-ref`: repos known to be private, private companions, this machine's home folder, and your own `private_patterns`. An **unattended** check also asks GitHub about up to five repositories the text names that this machine never looked up, within four seconds (`pubcheck.diff`: up to twenty for a whole change, within eight); those that prove public do not count, up to four times as many in all. One it could not ask about (no time left, `gh` signed out or refused) does not hold the post, and the event log, where the check writes one, counts it (`named_lookup_gap`);
+- `person-profile`: a passage that describes a person, whoever they are: at least four kinds of personal detail (a relative, an age, a place, friends or school, tastes, a name) within 1,500 characters. It needs no registry, and one detail alone never counts;
 - `session-link`: Claude session links;
 - `credential`: credential-shaped strings (the patterns of `openloops.egress`), plus what an external secret scanner finds when you set `credential_scanner`;
 - `mention`: `@login` and `@org/team` outside code, for an **unattended** writer only, since a mention notifies a person.
@@ -68,6 +69,21 @@ public-text-guard diff origin/main --repo octo/app --body pr-body.md
 ```
 
 It checks unattended (fails closed) unless `--attended` says somebody reads the result, which is right on a hosted runner: it has no name registry, so the generic detectors run and a local run covers names. `BASE...HEAD` needs history: in CI check out with `fetch-depth: 0`, and name `BASE` when the default branch is not `main`. In Python: `pubcheck.diff.check_diff(base, repo=..., body=..., attended=...)` returns the findings.
+
+## Pre-push: also what is committed by hand
+
+`check` and `diff` run when an agent or a script asks. To cover a commit made in an editor or a terminal, let git ask, from a `pre-push` hook (one repository's, or a global `core.hooksPath`):
+
+```bash
+#!/bin/sh
+public-text-guard pre-push "$1" "$2"
+[ $? -eq 10 ] && exit 1
+exit 0
+```
+
+Only a finding exits 10, so a missing, old or broken install never stops a push.
+
+On a push to a public GitHub repository it reads the added lines, file names and messages of every commit the remote does not have yet (merges and annotated tags too), and stops the push when they hold a registry name, a description of a person or a credential, naming the commit, the file and the category, never the text. Private targets pass. So does a push it could not check, with a note. To publish anyway: `PUBCHECK_PUSH_OK=1 git push`.
 
 ## Held posts become desk items
 

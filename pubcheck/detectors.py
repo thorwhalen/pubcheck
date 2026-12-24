@@ -24,6 +24,10 @@ and the log never holds it). A credential's term is its pattern name, never the 
 - ``credential``: a credential-shaped string (:func:`openloops.egress.find_credentials`),
   and, when the operator sets ``credential_scanner``, what that external scanner finds
   (:func:`scanner_credential`);
+- ``person-profile``: a passage that describes a person: several different kinds of
+  personal detail (a relative, an age, where they were born or live, school or friends,
+  what they like, their name) close together. It needs no registry, so it sees somebody
+  nobody recorded; one detail alone never counts (:func:`person_profile`);
 - ``mention``: an ``@login`` or ``@org/team`` outside code, which notifies a person:
   sending it is messaging them. Only in :data:`UNATTENDED_DETECTORS`, since an attended
   author chose to notify.
@@ -124,6 +128,76 @@ PRIVATE_DOC = [
     ),
     re.compile(rf"\b(?:the )?(?:owner|operator) {_PRIVATE_NOUN}\b", re.I),
 ]
+_KIN = (
+    r"(?:(?:grand|step)?(?:father|mother|son|daughter|dad|mum|mom|parents?)|sisters?|"
+    r"brothers?|siblings?|uncle|aunt|cousins?|nephew|niece|wife|husband)"
+)
+_WHO = r"(?:my|his|her|(?-i:[A-Z][a-z]+)['’]s|the (?:child|kid|girl|boy|student|learner)['’]s)"
+_HE = r"(?:he|she)"
+_IS = r"(?:['’]s| is| was)"
+_NAME = r"(?-i:[A-Z][a-z]+)"
+_AGE = r"(?:\d{1,2}|[a-z]+teen|five|six|seven|eight|nine|ten|eleven|twelve)(?![%.]?\d|%)"
+
+
+#: What a record's field holds when it is a value and not the name of a type.
+_TYPES = (
+    r"(?:str|string|list|array|sequence|optional|union|any|text|date|datetime|field|dict|mapping"
+    r"|map|set|tuple|int|integer|number|float|bool|boolean|object|variable|none|null)"
+)
+_VALUE = rf"""(?:\\?["'\[]|(?!{_TYPES}\b)(?-i:[A-Z]))"""
+_DIGIT = r"""\\?["']?\d"""
+
+
+def _key(names: str, value: str = _VALUE) -> str:
+    """One field of a record (JSON, YAML, a dict, keyword arguments) that holds a value."""
+    return rf"""(?P<key>)(?<![\w.])["']?(?:{names})\\?["']?\s*[:=]\s*(?={value})"""
+
+
+#: The kinds of detail a description of a person is made of. Each counts once. "They" and "we"
+#: are left out: in documentation they are files, tools and maintainers.
+PROFILE_SIGNALS = {
+    "relative": re.compile(
+        rf"\b{_WHO} (?:\w+ )?{_KIN}\b|{_key('siblings?|brothers?|sisters?|mother|father')}",
+        re.I,
+    ),
+    "age": re.compile(
+        rf"\b{_AGE}[- ]years?[- ]olds?\b|\b(?:aged|{_HE}{_IS}|{_HE} turn(?:s|ed)) {_AGE}\b"
+        rf"|\b{_NAME}(?:, {_AGE},| \({_AGE}\))"
+        rf"|{_key('age|birth_?da(?:y|te)|date_of_birth|dob', _DIGIT)}",
+        re.I,
+    ),
+    "place": re.compile(
+        r"\b(?:born (?:in|on|at)|grew up in"
+        rf"|(?:{_HE}|family|who) (?:\w+ )?live[sd]? (?:in|near|with)"
+        rf"|{_NAME}(?:, {_AGE},| \({_AGE}\))? lives (?:in|near) {_NAME}|living (?:in|near) {_NAME})\b"
+        rf"|{_key('city|town|home_?town|address|lives_in')}",
+        re.I,
+    ),
+    "circle": re.compile(
+        rf"\b(?:best friends?|{_WHO} (?:\w+ )?(?:friends?|school|classmates?|teacher|cat|dog)"
+        rf"|goes to (?:\w+ )?school)\b|{_key('school|friends|best_friend|pets?|teacher')}",
+        re.I,
+    ),
+    "taste": re.compile(
+        rf"\b(?:(?:{_HE}|{_NAME}) (?:\w+ )?(?:loves?|likes?|enjoys?|hates?|plays|practi[cs]es)"
+        rf"|(?:his|her) (?:favou?rite|hobb(?:y|ies)|interests?|passions?))\b"
+        rf"|{_key('likes|hobb(?:y|ies)|interests|favou?rite_[a-z]+')}",
+        re.I,
+    ),
+    "name": re.compile(
+        r"\b(?:(?:his|her|my|whose) (?:\w+ )?(?:first |full |last |nick)?names? (?:is|are)"
+        rf"|{_HE}{_IS} (?:called|named)|{_WHO} (?:\w+ )?{_KIN},? {_NAME}"
+        rf"|{_NAME}(?:, {_AGE},| \({_AGE}\)))\b|{_key('(?:first_?|full_?)?name')}",
+        re.I,
+    ),
+}
+#: How many kinds of detail, within how many characters, make a description. With no age, or
+#: with fields of a record among them, one more is asked for: a maintainer's own "about me" has a home, a family, a dog.
+PROFILE_KINDS = 4
+PROFILE_KINDS_WEAK = 5
+PROFILE_WINDOW = 1500
+#: The start of a commented line, taken out so that a sentence wrapped in a comment is whole.
+_COMMENT = re.compile(r"\n[ \t]*(?:#+|//+|\*|>)[ \t]?")
 _QUOTED = re.compile(r"```.*?```|\"[^\"]*\"|“[^”]*”|`[^`]*`", re.S)
 _CODE = re.compile(r"```.*?```|`[^`]*`", re.S)
 
@@ -211,10 +285,13 @@ def registry(text, ctx):
         slugs = own.get(term.lower())
         return _repositories_pattern(tuple(slugs)).sub(" ", text) if slugs else text
 
+    # the pattern of every term over a long text is slow: look first for its first word
+    folded = text.replace("ı", "i").casefold()
     return [
         ("registry", t)
         for t in ctx.get("terms", ())
-        if names_term(without_own_repositories(t), t)
+        if (t.split() or [""])[0].replace("ı", "i").casefold() in folded
+        and names_term(without_own_repositories(t), t)
     ]
 
 
@@ -383,6 +460,41 @@ def private_ref(text, ctx):
     return out
 
 
+def person_profile(text, ctx):
+    """A passage or a record that describes a person: several kinds of detail close together.
+
+    The term names the kinds, never the words found: they are the personal data. It reads
+    English only, and a person called "they" is not seen.
+
+    >>> person_profile("Her name is Ada. She is 9 years old, was born in Ulm with her "
+    ...     "brother, and she loves chess.", {})
+    [('person-profile', 'a description of a person (age, name, place, relative, taste)')]
+    >>> person_profile("Her brother is 9 years old.", {})
+    []
+    """
+    hits = sorted(
+        (m.start(), kind, "key" in m.re.groupindex and m.group("key") is not None)
+        for kind, pattern in PROFILE_SIGNALS.items()
+        for m in pattern.finditer(text)
+    )
+    best: set = set()
+    first = 0
+    for last, (at, _, _) in enumerate(hits):
+        while at - hits[first][0] > PROFILE_WINDOW:
+            first += 1
+        near = hits[first : last + 1]
+        kinds = {kind for _, kind, _ in near}
+        said = {kind for _, kind, is_field in near if not is_field}
+        enough = len(kinds) >= PROFILE_KINDS_WEAK or (
+            "age" in said and len(said) >= PROFILE_KINDS
+        )
+        if enough and len(kinds) > len(best):
+            best = kinds
+    if not best:
+        return []
+    return [("person-profile", f"a description of a person ({', '.join(sorted(best))})")]
+
+
 def session_link(text, ctx):
     """Claude session links (not on commits, whose session links a commit hook strips)."""
     if ctx.get("surface") == "git commit":
@@ -542,6 +654,7 @@ DETECTORS: tuple[Detector, ...] = (
     owner_relation,
     private_ref,
     private_doc_ref,
+    person_profile,
     session_link,
     credential,
     scanner_credential,
@@ -570,7 +683,8 @@ HOUSE_UNATTENDED_DETECTORS: tuple[Detector, ...] = HOUSE_DETECTORS + (mention,)
 def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list[Finding]:
     """``[(category, term)]``, each once, found by ``detectors`` in any of ``texts``."""
     seen: list[Finding] = []
-    texts = [re.sub(r"\s+", " ", text or "") for text in texts]
+    # a sentence wrapped in a comment is one sentence
+    texts = [re.sub(r"\s+", " ", _COMMENT.sub("\n", text or "")) for text in texts]
     for detect in detectors:
         # a detector that starts a process sees the whole post once, not text by text
         batches = ["\n".join(texts)] if getattr(detect, "whole_batch", False) else texts

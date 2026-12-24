@@ -91,6 +91,7 @@ HINTS = {
     "private-ref": "points at a private repo, working folder or local path",
     "private-doc-ref": "points a reader at a private document (a digest, notes, a tracker) they cannot open",
     "session-link": "carries a Claude session link (strip it)",
+    "person-profile": "describes a real person in detail (family, age, home, tastes): invent one instead",
     "credential": "carries a credential-shaped string (a token, a key, a password in a URL)",
     "mention": "@mentions someone, which notifies them: posting it is messaging them",
 }

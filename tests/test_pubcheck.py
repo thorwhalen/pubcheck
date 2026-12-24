@@ -158,6 +158,68 @@ def test_private_refs_and_session_links():
     assert cats(link, surface="git commit") == set()
 
 
+PROFILE = (
+    "Her name is Ada and she is 9 years old. She was born in Ulm and lives with her "
+    "brother. Her best friend is Bo. She loves chess."
+)
+
+
+def test_person_profile():
+    assert cats(PROFILE) == {"person-profile"}
+    assert (
+        cats("She was born in Ulm. Her brother and her best friend love chess.") == set()
+    )
+    # the same details far apart are not one description
+    parts = [s + "." for s in PROFILE.split(". ")]
+    assert cats((" filler" * 300).join(parts)) == set()
+    # ordinary documentation that happens to use one or two of the words
+    assert (
+        cats("The class is called Foo; its parent lives in base.py, aged 3 releases.")
+        == set()
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ada, 9, lives in Ulm. Ada's mother is a baker. Ada loves chess.",
+        "My daughter Ada (9) lives in Ulm. Her best friend is Bo.",
+        "She's nine, she's called Ada, she lives in Ulm, and she loves chess.",
+        '{"name": "Ada", "age": 9, "city": "Ulm", "siblings": ["Cy"], "likes": ["chess"]}',
+        "name: Ada\nage: 9\ncity: Ulm\nschool: Oak Lane\nhobbies: [chess]\n",
+        "# Her name is Ada and she is 9 years\n# old. She was born in Ulm. She loves\n# chess.",
+    ],
+)
+def test_person_profile_in_other_forms(text):
+    assert "person-profile" in cats(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "She lives in Oslo with her husband and two kids, plays the cello, and her dog Pixel "
+        "reviews every PR. She loves Rust.",
+        "Plugins: they live in `plugins/`. A plugin named Loader reads its config from their "
+        "parent package. My favorite way comes from our friends at Example Corp.",
+        '{"name": "app", "version": "1.2", "address": "0.0.0.0", "interests": []}',
+        "class Person:\n    name: str\n    age: int\n    address: str\n    friends: List[str]\n"
+        "    likes: Optional[str]\n    mother: Any",
+        "type P = { name: string; age: number; city: string; friends: string[]; likes: string[] }",
+        "properties:\n  name:\n    type: string\n  age:\n    type: integer\n  city:\n    type: string",
+        '{"name": "John Doe", "age": 30, "city": "New York", "hobbies": ["golf"]}',
+    ],
+)
+def test_ordinary_public_text_is_no_person_profile(text):
+    assert "person-profile" not in cats(text)
+
+
+def test_person_profile_in_a_notebook_cell_and_never_quoted():
+    cell = json.dumps({"source": [s + "\n" for s in PROFILE.split(". ")]}, indent=1)
+    found = d.person_profile(cell, {})
+    assert [c for c, _ in found] == ["person-profile"]
+    assert not any(w in found[0][1] for w in ("Ada", "Ulm", "chess", "Bo"))
+
+
 def test_registry_terms():
     terms = s.terms_for(VOCAB, "octo/dol")
     assert "Ada Quill" in terms and "AQ" not in terms
