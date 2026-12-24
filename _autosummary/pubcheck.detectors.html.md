@@ -26,6 +26,10 @@ and the log never holds it). A credential’s term is its pattern name, never th
 - `credential`: a credential-shaped string (`openloops.egress.find_credentials()`),
   and, when the operator sets `credential_scanner`, what that external scanner finds
   ([`scanner_credential()`](#pubcheck.detectors.scanner_credential));
+- `person-profile`: a passage that describes a person: several different kinds of
+  personal detail (a relative, an age, where they were born or live, school or friends,
+  what they like, their name) close together. It needs no registry, so it sees somebody
+  nobody recorded; one detail alone never counts ([`person_profile()`](#pubcheck.detectors.person_profile));
 - `mention`: an `@login` or `@org/team` outside code, which notifies a person:
   sending it is messaging them. Only in [`UNATTENDED_DETECTORS`](#pubcheck.detectors.UNATTENDED_DETECTORS), since an attended
   author chose to notify.
@@ -63,6 +67,8 @@ still grants access and a mention still notifies a person.
 | [`MIN_BARE_NAME_LEN`](#pubcheck.detectors.MIN_BARE_NAME_LEN)    | A private repo's bare name (no owner) shorter than this is too likely to be a word.                                                                                                                                                         |
 |-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`PRIVATE_DOC`](#pubcheck.detectors.PRIVATE_DOC)          | A public text that sends its reader to something only the owner can open.                                                                                                                                                                   |
+| [`PROFILE_SIGNALS`](#pubcheck.detectors.PROFILE_SIGNALS)      | The kinds of detail a description of a person is made of.                                                                                                                                                                                   |
+| [`PROFILE_KINDS`](#pubcheck.detectors.PROFILE_KINDS)        | How many kinds of detail, within how many characters, make a description.                                                                                                                                                                   |
 | [`SCANNER_ARGS`](#pubcheck.detectors.SCANNER_ARGS)         | The arguments of a gitleaks-compatible scanner's `stdin` command (betterleaks 1.x and gitleaks 8 share them): a JSON report on stdout, the secret redacted, exit 0 on a find.                                                               |
 | [`SCANNER_ENV_DROPPED`](#pubcheck.detectors.SCANNER_ENV_DROPPED)  | Environment variables that would switch a scanner's live validation on; never passed.                                                                                                                                                       |
 | [`SCANNER_TIMEOUT`](#pubcheck.detectors.SCANNER_TIMEOUT)      | Seconds the scanner may take, within what is left of the check's budget.                                                                                                                                                                    |
@@ -82,6 +88,7 @@ still grants access and a mention still notifies a person.
 | [`mention`](#pubcheck.detectors.mention)(text, ctx)                       | `@login` and `@org/team` outside code spans and blocks: each notifies someone.                         |
 | [`names_term`](#pubcheck.detectors.names_term)(text, term)                   | Whether `text` has `term` as [`registry()`](#pubcheck.detectors.registry) looks for it. |
 | [`owner_relation`](#pubcheck.detectors.owner_relation)(text, ctx)                | Phrases that relay the owner's own preferences, corrections or relations.                              |
+| [`person_profile`](#pubcheck.detectors.person_profile)(text, ctx)                | A passage or a record that describes a person: several kinds of detail close together.                 |
 | [`private_doc_ref`](#pubcheck.detectors.private_doc_ref)(text, ctx)               | References to a private artefact: "see the owner digest", "in the private notes".                      |
 | [`private_ref`](#pubcheck.detectors.private_ref)(text, ctx)                   | Private repos, companions, the operator's private patterns and this machine's paths.                   |
 | [`private_repo_names`](#pubcheck.detectors.private_repo_names)(private_slugs[, ...]) | Bare names of private repos distinctive enough to flag without their owner.                            |
@@ -94,7 +101,7 @@ still grants access and a mention still notifies a person.
 | [`ScannerUnavailable`](#pubcheck.detectors.ScannerUnavailable)   | A configured scanner did not run; an unattended check must not pass without it.   |
 |-----------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 
-### pubcheck.detectors.DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>)*
+### pubcheck.detectors.DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function person_profile>, <function session_link>, <function credential>, <function scanner_credential>)*
 
 the seam is this tuple.
 
@@ -114,6 +121,16 @@ A private repo’s bare name (no owner) shorter than this is too likely to be a 
 ### pubcheck.detectors.PRIVATE_DOC *= [re.compile("\\\\b(?:the )?(?:owner|operator)['’]?s? (?:private |internal )?(?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b", re.IGNORECASE), re.compile('\\\\b(?:the |our |my )?(?:private|internal|confidential) (?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b', re.IGNORECASE), re.compile('\\\\b(?:the |our |my )?(?:private|internal) (?:issue )?(?:tracker|repo|channel)\\\\b', re.IGNORECASE), re.compile('\\\\b(?:the )?(?:owner|operator) (?:digests?|notes|trackers?|docs?|documents?|memos?|handoffs?|ledgers?|reports?|journals?|planning|backlog)\\\\b', re.IGNORECASE)]*
 
 A public text that sends its reader to something only the owner can open.
+
+### pubcheck.detectors.PROFILE_KINDS *= 4*
+
+How many kinds of detail, within how many characters, make a description. With no age, or
+with fields of a record among them, one more is asked for: a maintainer’s own “about me” has a home, a family, a dog.
+
+### pubcheck.detectors.PROFILE_SIGNALS *= {'age': re.compile('\\\\b(?:\\\\d{1,2}|[a-z]+teen|five|six|seven|eight|nine|ten|eleven|twelve)(?![%.]?\\\\d|%)[- ]years?[- ]olds?\\\\b|\\\\b(?:aged|(?:he|she)(?:[\\'’]s| is| was)|(?:he|she) turn(?:s|ed)) (?:\\\\d{1,2}|[a-z]+teen|fiv, re.IGNORECASE), 'circle': re.compile('\\\\b(?:best friends?|(?:my|his|her|(?-i:[A-Z][a-z]+)[\\'’]s|the (?:child|kid|girl|boy|student|learner)[\\'’]s) (?:\\\\w+ )?(?:friends?|school|classmates?|teacher|cat|dog)|goes to (?:\\\\w+ )?school)\\\\b|(?P<, re.IGNORECASE), 'name': re.compile('\\\\b(?:(?:his|her|my|whose) (?:\\\\w+ )?(?:first |full |last |nick)?names? (?:is|are)|(?:he|she)(?:[\\'’]s| is| was) (?:called|named)|(?:my|his|her|(?-i:[A-Z][a-z]+)[\\'’]s|the (?:child|kid|girl|boy|stude, re.IGNORECASE), 'place': re.compile('\\\\b(?:born (?:in|on|at)|grew up in|(?:(?:he|she)|family|who) (?:\\\\w+ )?live[sd]? (?:in|near|with)|(?-i:[A-Z][a-z]+)(?:, (?:\\\\d{1,2}|[a-z]+teen|five|six|seven|eight|nine|ten|eleven|twelve)(?![%.]?\\\\d|, re.IGNORECASE), 'relative': re.compile('\\\\b(?:my|his|her|(?-i:[A-Z][a-z]+)[\\'’]s|the (?:child|kid|girl|boy|student|learner)[\\'’]s) (?:\\\\w+ )?(?:(?:grand|step)?(?:father|mother|son|daughter|dad|mum|mom|parents?)|sisters?|brothers?|siblings?, re.IGNORECASE), 'taste': re.compile('\\\\b(?:(?:(?:he|she)|(?-i:[A-Z][a-z]+)) (?:\\\\w+ )?(?:loves?|likes?|enjoys?|hates?|plays|practi[cs]es)|(?:his|her) (?:favou?rite|hobb(?:y|ies)|interests?|passions?))\\\\b|(?P<key>)(?<![\\\\w.])["\\']?(?:lik, re.IGNORECASE)}*
+
+The kinds of detail a description of a person is made of. Each counts once. “They” and “we”
+are left out: in documentation they are files, tools and maintainers.
 
 ### pubcheck.detectors.SCANNER_ARGS *= ('stdin', '--report-format', 'json', '--report-path', '-', '--no-banner', '--redact', '--exit-code', '0')*
 
@@ -144,7 +161,7 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 A configured scanner did not run; an unattended check must not pass without it.
 
-### pubcheck.detectors.UNATTENDED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>, <function mention>)*
+### pubcheck.detectors.UNATTENDED_DETECTORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)], ...]* *= (<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function person_profile>, <function session_link>, <function credential>, <function scanner_credential>, <function mention>)*
 
 nobody chose to notify that person.
 
@@ -162,7 +179,7 @@ Lowercased words of the system dictionary; empty when the machine has none.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
 
-### pubcheck.detectors.findings(texts, ctx, \*, detectors=(<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function session_link>, <function credential>, <function scanner_credential>))
+### pubcheck.detectors.findings(texts, ctx, \*, detectors=(<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function person_profile>, <function session_link>, <function credential>, <function scanner_credential>))
 
 `[(category, term)]`, each once, found by `detectors` in any of `texts`.
 
@@ -207,6 +224,21 @@ Whether `text` has `term` as [`registry()`](#pubcheck.detectors.registry) looks 
 ### pubcheck.detectors.owner_relation(text, ctx)
 
 Phrases that relay the owner’s own preferences, corrections or relations.
+
+### pubcheck.detectors.person_profile(text, ctx)
+
+A passage or a record that describes a person: several kinds of detail close together.
+
+The term names the kinds, never the words found: they are the personal data. It reads
+English only, and a person called “they” is not seen.
+
+```pycon
+>>> person_profile("Her name is Ada. She is 9 years old, was born in Ulm with her "
+...     "brother, and she loves chess.", {})
+[('person-profile', 'a description of a person (age, name, place, relative, taste)')]
+>>> person_profile("Her brother is 9 years old.", {})
+[]
+```
 
 ### pubcheck.detectors.private_doc_ref(text, ctx)
 

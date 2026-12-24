@@ -78,6 +78,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.named.html">pubcheck.named</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.push.html">pubcheck.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.rewrite.html">pubcheck.rewrite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.sources.html">pubcheck.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/pubcheck.sweep.html">pubcheck.sweep</a></li>
@@ -102,6 +103,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#shared-targets-names-their-readers-may-not-see">Shared targets: names their readers may not see</a></li>
 <li><a class="reference internal" href="#sweep-audit-what-is-already-published">Sweep: audit what is already published</a></li>
 <li><a class="reference internal" href="#diff-check-what-a-pull-request-adds">Diff: check what a pull request adds</a></li>
+<li><a class="reference internal" href="#pre-push-also-what-is-committed-by-hand">Pre-push: also what is committed by hand</a></li>
 <li><a class="reference internal" href="#held-posts-become-desk-items">Held posts become desk items</a></li>
 <li><a class="reference internal" href="#settings">Settings</a></li>
 <li><a class="reference internal" href="#caches-and-log">Caches and log</a></li>
@@ -152,6 +154,7 @@ data-aria-dark="Switch to auto color mode">
 <li><p><code class="docutils literal notranslate"><span class="pre">registry</span></code>: names from the owner’s acquaint records that its readers may not see (<code class="docutils literal notranslate"><span class="pre">acquaint</span> <span class="pre">disclosure</span> <span class="pre">--audience</span> <span class="pre">'{&quot;scope&quot;:</span> <span class="pre">&quot;public&quot;}'</span></code>, or the shared conversation’s own audience);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">owner-relation</span></code>: the owner’s own preferences, corrections or relations (“the operator stated”, “my agents”);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">private-ref</span></code>: repos known to be private, private companions, this machine’s home folder, and your own <code class="docutils literal notranslate"><span class="pre">private_patterns</span></code>. An <strong>unattended</strong> check also asks GitHub about up to five repositories the text names that this machine never looked up, within four seconds (<code class="docutils literal notranslate"><span class="pre">pubcheck.diff</span></code>: up to twenty for a whole change, within eight); those that prove public do not count, up to four times as many in all. One it could not ask about (no time left, <code class="docutils literal notranslate"><span class="pre">gh</span></code> signed out or refused) does not hold the post, and the event log, where the check writes one, counts it (<code class="docutils literal notranslate"><span class="pre">named_lookup_gap</span></code>);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">person-profile</span></code>: a passage that describes a person, whoever they are: at least four kinds of personal detail (a relative, an age, a place, friends or school, tastes, a name) within 1,500 characters. It needs no registry, and one detail alone never counts;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">session-link</span></code>: Claude session links;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">credential</span></code>: credential-shaped strings (the patterns of <code class="docutils literal notranslate"><span class="pre">openloops.egress</span></code>), plus what an external secret scanner finds when you set <code class="docutils literal notranslate"><span class="pre">credential_scanner</span></code>;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">mention</span></code>: <code class="docutils literal notranslate"><span class="pre">&#64;login</span></code> and <code class="docutils literal notranslate"><span class="pre">&#64;org/team</span></code> outside code, for an <strong>unattended</strong> writer only, since a mention notifies a person.</p></li>
@@ -198,6 +201,18 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p>It checks unattended (fails closed) unless <code class="docutils literal notranslate"><span class="pre">--attended</span></code> says somebody reads the result, which is right on a hosted runner: it has no name registry, so the generic detectors run and a local run covers names. <code class="docutils literal notranslate"><span class="pre">BASE...HEAD</span></code> needs history: in CI check out with <code class="docutils literal notranslate"><span class="pre">fetch-depth:</span> <span class="pre">0</span></code>, and name <code class="docutils literal notranslate"><span class="pre">BASE</span></code> when the default branch is not <code class="docutils literal notranslate"><span class="pre">main</span></code>. In Python: <code class="docutils literal notranslate"><span class="pre">pubcheck.diff.check_diff(base,</span> <span class="pre">repo=...,</span> <span class="pre">body=...,</span> <span class="pre">attended=...)</span></code> returns the findings.</p>
+</section>
+<section id="pre-push-also-what-is-committed-by-hand">
+<h2>Pre-push: also what is committed by hand<a class="headerlink" href="#pre-push-also-what-is-committed-by-hand" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> and <code class="docutils literal notranslate"><span class="pre">diff</span></code> run when an agent or a script asks. To cover a commit made in an editor or a terminal, let git ask, from a <code class="docutils literal notranslate"><span class="pre">pre-push</span></code> hook (one repository’s, or a global <code class="docutils literal notranslate"><span class="pre">core.hooksPath</span></code>):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="ch">#!/bin/sh</span>
+</span><span data-line="2">public-text-guard<span class="w"> </span>pre-push<span class="w"> </span><span class="s2">"</span><span class="nv">$1</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$2</span><span class="s2">"</span>
+</span><span data-line="3"><span class="o">[</span><span class="w"> </span><span class="nv">$?</span><span class="w"> </span>-eq<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span>
+</span><span data-line="4"><span class="nb">exit</span><span class="w"> </span><span class="m">0</span>
+</span></pre></div>
+</div>
+<p>Only a finding exits 10, so a missing, old or broken install never stops a push.</p>
+<p>On a push to a public GitHub repository it reads the added lines, file names and messages of every commit the remote does not have yet (merges and annotated tags too), and stops the push when they hold a registry name, a description of a person or a credential, naming the commit, the file and the category, never the text. Private targets pass. So does a push it could not check, with a note. To publish anyway: <code class="docutils literal notranslate"><span class="pre">PUBCHECK_PUSH_OK=1</span> <span class="pre">git</span> <span class="pre">push</span></code>.</p>
 </section>
 <section id="held-posts-become-desk-items">
 <h2>Held posts become desk items<a class="headerlink" href="#held-posts-become-desk-items" title="Link to this heading">#</a></h2>
@@ -282,7 +297,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 04:52 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/df42d262dda8669ef89717a39043fd79a77e01df">df42d26</a> (main) · pubcheck 0.0.24 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 13:37 UTC from <a href="https://github.com/thorwhalen/pubcheck/commit/6e650bab8a7c693a56ed9ccb5a6297da77587871">6e650ba</a> (main) · pubcheck 0.0.25 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -317,7 +332,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=f91d8841"></script>
+      <script src="_static/documentation_options.js?v=5d650c58"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

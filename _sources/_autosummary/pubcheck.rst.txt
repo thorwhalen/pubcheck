@@ -32,6 +32,7 @@
    diff
    hold
    named
+   push
    rewrite
    sources
    sweep

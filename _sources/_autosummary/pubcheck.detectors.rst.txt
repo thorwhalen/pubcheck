@@ -10,6 +10,8 @@ pubcheck.detectors
    
       MIN_BARE_NAME_LEN
       PRIVATE_DOC
+      PROFILE_SIGNALS
+      PROFILE_KINDS
       SCANNER_ARGS
       SCANNER_ENV_DROPPED
       SCANNER_TIMEOUT
@@ -30,6 +32,7 @@ pubcheck.detectors
       mention
       names_term
       owner_relation
+      person_profile
       private_doc_ref
       private_ref
       private_repo_names

@@ -1,0 +1,35 @@
+pubcheck.push
+=============
+
+.. automodule:: pubcheck.push
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PUSH_DETECTORS
+      FOUND
+      OVERRIDE_ENV
+      PUSH_SECONDS
+      PUSH_CHARS
+      BATCH_CHARS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check_push
+      github_repo
+      main
+      own_names
+      pieces
+      published_texts
+      pushed_tips
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      PushReport
+   

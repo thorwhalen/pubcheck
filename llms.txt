@@ -17,10 +17,11 @@
 - [pubcheck.hold.render](_autosummary/pubcheck.hold.render.html.md): What a desk item says: the redacted text, its title, the key two holds share, the body.
 - [pubcheck.hold.store](_autosummary/pubcheck.hold.store.html.md): The local store of holds: the ledger of what was held and the one-time approvals.
 - [pubcheck.named](_autosummary/pubcheck.named.html.md): Which repositories a text names, the surest to be one first.
+- [pubcheck.push](_autosummary/pubcheck.push.html.md): Check what a git push publishes, from git’s own pre-push hook.
 - [pubcheck.rewrite](_autosummary/pubcheck.rewrite.html.md): Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.
 - [pubcheck.sources](_autosummary/pubcheck.sources.html.md): What the check looks up: a repo’s visibility, the acquaint registry, private companions.
 - [pubcheck.sweep](_autosummary/pubcheck.sweep.html.md): Audit what was already published: gather an account’s public texts, scan them with pubcheck.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 04:52 UTC from commit df42d26 on branch main, for pubchec...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 13:37 UTC from commit 6e650ba on branch main, for pubchec...
 
 ## Optional
 
