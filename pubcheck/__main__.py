@@ -7,6 +7,7 @@ post goes out: @mentions are held, and a missing registry or any failure is ``un
 ``public-text-guard diff [BASE] [--repo OWNER/REPO] [--body FILE] [--attended]`` checks what
 a change adds, file by file (and a PR body), one ``path: decision categories`` line per
 finding, with the same exit codes.
+``public-text-guard pre-push REMOTE URL`` is git's ``pre-push`` hook (:mod:`pubcheck.push`).
 ``--hold TARGET`` (unattended) also files a held post as a desk item and adds its URL to
 the JSON as ``desk_item``.
 
@@ -136,6 +137,12 @@ def _parser() -> argparse.ArgumentParser:
     ):
         v = sub.add_parser(verb, help=what)
         v.add_argument("key", help="the key on the desk item (hold key)")
+    g = sub.add_parser(
+        "pre-push",
+        help="git's pre-push hook: check what a push adds (the refs on stdin)",
+    )
+    g.add_argument("remote", help="the remote's name, as git gives it")
+    g.add_argument("url", help="the remote's URL, as git gives it")
     w = sub.add_parser(
         "sweep",
         help="audit texts already published: gather an account's public texts, scan them",
@@ -180,6 +187,10 @@ def main(argv=None) -> int:
         return _verb(args)
     if args.command == "diff":
         return _diff(args)
+    if args.command == "pre-push":
+        from pubcheck.push import main as pre_push
+
+        return pre_push(args.remote, args.url)
     try:
         from pubcheck.core import check
 

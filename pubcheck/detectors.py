@@ -429,7 +429,7 @@ def person_profile(text, ctx):
 
     The term names the kinds, never the words found: they are the personal data.
 
-    >>> person_profile("Her name is Ada. She is 9 years old, lives in Ulm with her "
+    >>> person_profile("Her name is Ada. She is 9 years old, was born in Ulm with her "
     ...     "brother, and she loves chess.", {})
     [('person-profile', 'a description of a person (age, name, place, relative, taste)')]
     >>> person_profile("Her brother is 9 years old.", {})

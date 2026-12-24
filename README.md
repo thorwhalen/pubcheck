@@ -70,6 +70,18 @@ public-text-guard diff origin/main --repo octo/app --body pr-body.md
 
 It checks unattended (fails closed) unless `--attended` says somebody reads the result, which is right on a hosted runner: it has no name registry, so the generic detectors run and a local run covers names. `BASE...HEAD` needs history: in CI check out with `fetch-depth: 0`, and name `BASE` when the default branch is not `main`. In Python: `pubcheck.diff.check_diff(base, repo=..., body=..., attended=...)` returns the findings.
 
+## Pre-push: also what is committed by hand
+
+`check` and `diff` run when an agent or a script asks. To cover a commit made in an editor or a terminal, let git ask, from a `pre-push` hook (one repository's, or a global `core.hooksPath`):
+
+```bash
+#!/bin/sh
+command -v public-text-guard >/dev/null || exit 0
+exec public-text-guard pre-push "$1" "$2"
+```
+
+On a push to a public GitHub repository it reads the lines and messages of every commit the remote does not have yet, and stops the push when they hold a registry name, a description of a person or a credential, naming the commit, the file and the category, never the text. Private targets pass. So does a push it could not check, with a note. To publish anyway: `PUBCHECK_PUSH_OK=1 git push`.
+
 ## Held posts become desk items
 
 With `hold_repo` set, a held post is filed as an issue in that private repo with the label the desk reads (`hold_label`, default `escalate`): the target, the title, the text (credential-shaped strings redacted) and the categories, so it can be published as is, edited or dropped. The hold repo's visibility is asked of GitHub just before filing, and nothing is copied to a repo that is not private. The same text held twice is filed once. With no `hold_repo`, the post is still held; only the desk item is missing. A trial gets no desk item either, and is recorded locally: a repository of the `example` account, or a test run, unless `PUBCHECK_HOLD_UNDER_TEST=1`. Where correspond keeps held writes and shows them on an approvals page (with the text masked when a credential was found, through the `card_text` this check gives it), name `pubcheck.correspond:before_send_no_desk` as the check there so a hold is not filed twice (leaving `hold_repo` unset also works when nothing else on the machine files desk items).
