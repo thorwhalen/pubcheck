@@ -143,6 +143,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     g.add_argument("remote", help="the remote's name, as git gives it")
     g.add_argument("url", help="the remote's URL, as git gives it")
+    g.add_argument(
+        "--repo-dir", help="the checkout that is pushed (default: the current directory)"
+    )
     w = sub.add_parser(
         "sweep",
         help="audit texts already published: gather an account's public texts, scan them",
@@ -190,7 +193,7 @@ def main(argv=None) -> int:
     if args.command == "pre-push":
         from pubcheck.push import main as pre_push
 
-        return pre_push(args.remote, args.url)
+        return pre_push(args.remote, args.url, repo_dir=args.repo_dir)
     try:
         from pubcheck.core import check
 
