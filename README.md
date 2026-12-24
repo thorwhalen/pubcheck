@@ -76,11 +76,14 @@ It checks unattended (fails closed) unless `--attended` says somebody reads the 
 
 ```bash
 #!/bin/sh
-command -v public-text-guard >/dev/null || exit 0
-exec public-text-guard pre-push "$1" "$2"
+public-text-guard pre-push "$1" "$2"
+[ $? -eq 10 ] && exit 1
+exit 0
 ```
 
-On a push to a public GitHub repository it reads the lines and messages of every commit the remote does not have yet, and stops the push when they hold a registry name, a description of a person or a credential, naming the commit, the file and the category, never the text. Private targets pass. So does a push it could not check, with a note. To publish anyway: `PUBCHECK_PUSH_OK=1 git push`.
+Only a finding exits 10, so a missing, old or broken install never stops a push.
+
+On a push to a public GitHub repository it reads the added lines, file names and messages of every commit the remote does not have yet (merges and annotated tags too), and stops the push when they hold a registry name, a description of a person or a credential, naming the commit, the file and the category, never the text. Private targets pass. So does a push it could not check, with a note. To publish anyway: `PUBCHECK_PUSH_OK=1 git push`.
 
 ## Held posts become desk items
 

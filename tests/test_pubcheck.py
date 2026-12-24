@@ -179,6 +179,35 @@ def test_person_profile():
     )
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ada, 9, lives in Ulm. Ada's mother is a baker. Ada loves chess.",
+        "My daughter Ada (9) lives in Ulm. Her best friend is Bo.",
+        "She's nine, she's called Ada, she lives in Ulm, and she loves chess.",
+        '{"name": "Ada", "age": 9, "city": "Ulm", "siblings": ["Cy"], "likes": ["chess"]}',
+        "name: Ada\nage: 9\nschool: Oak Lane\nhobbies: [chess]\n",
+        "# Her name is Ada and she is 9 years\n# old. She was born in Ulm. She loves\n# chess.",
+    ],
+)
+def test_person_profile_in_other_forms(text):
+    assert "person-profile" in cats(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "She lives in Oslo with her husband and two kids, plays the cello, and her dog Pixel "
+        "reviews every PR. She loves Rust.",
+        "Plugins: they live in `plugins/`. A plugin named Loader reads its config from their "
+        "parent package. My favorite way comes from our friends at Example Corp.",
+        '{"name": "app", "version": "1.2", "address": "0.0.0.0", "interests": []}',
+    ],
+)
+def test_ordinary_public_text_is_no_person_profile(text):
+    assert "person-profile" not in cats(text)
+
+
 def test_person_profile_in_a_notebook_cell_and_never_quoted():
     cell = json.dumps({"source": [s + "\n" for s in PROFILE.split(". ")]}, indent=1)
     found = d.person_profile(cell, {})

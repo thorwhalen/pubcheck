@@ -132,39 +132,63 @@ _KIN = (
     r"(?:(?:grand|step)?(?:father|mother|son|daughter|dad|mum|mom|parents?)|sisters?|"
     r"brothers?|siblings?|uncle|aunt|cousins?|nephew|niece|wife|husband)"
 )
-_WHO = r"(?:my|our|his|her|their|the (?:child|kid|girl|boy|student|learner)['’]s)"
-#: The kinds of detail a description of a person is made of. Each counts once.
+_WHO = r"(?:my|his|her|(?-i:[A-Z][a-z]+)['’]s|the (?:child|kid|girl|boy|student|learner)['’]s)"
+_HE = r"(?:he|she)"
+_IS = r"(?:['’]s| is| was)"
+_NAME = r"(?-i:[A-Z][a-z]+)"
+_AGE = r"(?:\d{1,2}|[a-z]+teen|five|six|seven|eight|nine|ten|eleven|twelve)(?![%.]?\d|%)"
+
+
+def _key(names: str) -> str:
+    """One field of a record (JSON, YAML, a dict, keyword arguments) that holds a value."""
+    return rf"""(?<![\w.])["']?(?:{names})\\?["']?\s*[:=]\s*(?=\\?["'\[\w])"""
+
+
+#: The kinds of detail a description of a person is made of. Each counts once. "They" and "we"
+#: are left out: in documentation they are files, tools and maintainers.
 PROFILE_SIGNALS = {
-    "relative": re.compile(rf"\b{_WHO} (?:\w+ )?{_KIN}\b", re.I),
+    "relative": re.compile(
+        rf"\b{_WHO} (?:\w+ )?{_KIN}\b|{_key('siblings?|brothers?|sisters?|mother|father')}",
+        re.I,
+    ),
     "age": re.compile(
-        r"\b(?:\d{1,2}|[a-z]+teen|six|seven|eight|nine|ten|eleven|twelve)[- ]years?[- ]olds?\b"
-        r"|\b(?:aged|(?:he|she) is|turn(?:s|ed|ing)) \d{1,2}\b(?![%.\d])",
+        rf"\b{_AGE}[- ]years?[- ]olds?\b|\b(?:aged|{_HE}{_IS}|{_HE} turn(?:s|ed)) {_AGE}\b"
+        rf"|\b{_NAME}(?:, {_AGE},| \({_AGE}\))"
+        rf"|{_key('age|birth_?da(?:y|te)|date_of_birth|dob')}",
         re.I,
     ),
     "place": re.compile(
-        r"\b(?:born (?:in|on|at)|grew up in|(?:he|she|they|we|family|who) (?:\w+ )?live[sd]? (?:in|near|with)"
-        r"|living (?:in|near))\b",
+        r"\b(?:born (?:in|on|at)|grew up in"
+        rf"|(?:{_HE}|family|who) (?:\w+ )?live[sd]? (?:in|near|with)"
+        rf"|{_NAME}(?:, {_AGE},| \({_AGE}\))? lives (?:in|near) {_NAME}|living (?:in|near) {_NAME})\b"
+        rf"|{_key('city|town|home_?town|address|lives_in')}",
         re.I,
     ),
     "circle": re.compile(
-        r"\b(?:best friends?|(?:his|her|my|our) (?:\w+ )?(?:friends?|school|classmates?|teacher|cat|dog)"
-        r"|goes to (?:\w+ )?school)\b",
+        rf"\b(?:best friends?|{_WHO} (?:\w+ )?(?:friends?|school|classmates?|teacher|cat|dog)"
+        rf"|goes to (?:\w+ )?school)\b|{_key('school|friends|best_friend|pets?|teacher')}",
         re.I,
     ),
     "taste": re.compile(
-        r"\b(?:(?:he|she) (?:\w+ )?(?:loves?|likes?|enjoys?|hates?|plays|practi[cs]es)"
-        r"|(?:his|her|my) (?:favou?rite|hobb(?:y|ies)|interests?|passions?))\b",
+        rf"\b(?:(?:{_HE}|{_NAME}) (?:\w+ )?(?:loves?|likes?|enjoys?|hates?|plays|practi[cs]es)"
+        rf"|(?:his|her) (?:favou?rite|hobb(?:y|ies)|interests?|passions?))\b"
+        rf"|{_key('likes|hobb(?:y|ies)|interests|favou?rite_[a-z]+')}",
         re.I,
     ),
     "name": re.compile(
         r"\b(?:(?:his|her|my|whose) (?:\w+ )?(?:first |full |last |nick)?names? (?:is|are)"
-        r"|(?:he|she) is (?:called|named)|(?:named|called) (?-i:[A-Z][a-z]+))\b",
+        rf"|{_HE}{_IS} (?:called|named)|{_WHO} (?:\w+ )?{_KIN},? {_NAME}"
+        rf"|{_NAME}(?:, {_AGE},| \({_AGE}\)))\b|{_key('(?:first_?|full_?)?name')}",
         re.I,
     ),
 }
-#: How many kinds of detail, within how many characters, make a description.
+#: How many kinds of detail, within how many characters, make a description. With no age,
+#: one more is asked for: a maintainer's own "about me" has a home, a family, a dog.
 PROFILE_KINDS = 4
+PROFILE_KINDS_AGELESS = 5
 PROFILE_WINDOW = 1500
+#: The start of a commented line, taken out so that a sentence wrapped in a comment is whole.
+_COMMENT = re.compile(r"\n[ \t]*(?:#+|//+|\*|>)[ \t]?")
 _QUOTED = re.compile(r"```.*?```|\"[^\"]*\"|“[^”]*”|`[^`]*`", re.S)
 _CODE = re.compile(r"```.*?```|`[^`]*`", re.S)
 
@@ -425,9 +449,10 @@ def private_ref(text, ctx):
 
 
 def person_profile(text, ctx):
-    """A passage that describes a person: ``PROFILE_KINDS`` kinds of detail close together.
+    """A passage or a record that describes a person: several kinds of detail close together.
 
-    The term names the kinds, never the words found: they are the personal data.
+    The term names the kinds, never the words found: they are the personal data. It reads
+    English only, and a person called "they" is not seen.
 
     >>> person_profile("Her name is Ada. She is 9 years old, was born in Ulm with her "
     ...     "brother, and she loves chess.", {})
@@ -435,6 +460,7 @@ def person_profile(text, ctx):
     >>> person_profile("Her brother is 9 years old.", {})
     []
     """
+    text = _COMMENT.sub("\n", text)
     hits = sorted(
         (m.start(), kind)
         for kind, pattern in PROFILE_SIGNALS.items()
@@ -446,9 +472,10 @@ def person_profile(text, ctx):
         while at - hits[first][0] > PROFILE_WINDOW:
             first += 1
         kinds = {kind for _, kind in hits[first : last + 1]}
-        if len(kinds) > len(best):
+        enough = PROFILE_KINDS if "age" in kinds else PROFILE_KINDS_AGELESS
+        if len(kinds) >= enough and len(kinds) > len(best):
             best = kinds
-    if len(best) < PROFILE_KINDS:
+    if not best:
         return []
     return [("person-profile", f"a description of a person ({', '.join(sorted(best))})")]
 
