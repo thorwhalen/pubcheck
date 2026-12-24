@@ -24,6 +24,10 @@ and the log never holds it). A credential's term is its pattern name, never the 
 - ``credential``: a credential-shaped string (:func:`openloops.egress.find_credentials`),
   and, when the operator sets ``credential_scanner``, what that external scanner finds
   (:func:`scanner_credential`);
+- ``person-profile``: a passage that describes a person: several different kinds of
+  personal detail (a relative, an age, where they were born or live, school or friends,
+  what they like, their name) close together. It needs no registry, so it sees somebody
+  nobody recorded; one detail alone never counts (:func:`person_profile`);
 - ``mention``: an ``@login`` or ``@org/team`` outside code, which notifies a person:
   sending it is messaging them. Only in :data:`UNATTENDED_DETECTORS`, since an attended
   author chose to notify.
@@ -124,6 +128,43 @@ PRIVATE_DOC = [
     ),
     re.compile(rf"\b(?:the )?(?:owner|operator) {_PRIVATE_NOUN}\b", re.I),
 ]
+_KIN = (
+    r"(?:(?:grand|step)?(?:father|mother|son|daughter|dad|mum|mom|parents?)|sisters?|"
+    r"brothers?|siblings?|uncle|aunt|cousins?|nephew|niece|wife|husband)"
+)
+_WHO = r"(?:my|our|his|her|their|the (?:child|kid|girl|boy|student|learner)['’]s)"
+#: The kinds of detail a description of a person is made of. Each counts once.
+PROFILE_SIGNALS = {
+    "relative": re.compile(rf"\b{_WHO} (?:\w+ )?{_KIN}\b", re.I),
+    "age": re.compile(
+        r"\b(?:\d{1,2}|[a-z]+teen|six|seven|eight|nine|ten|eleven|twelve)[- ]years?[- ]olds?\b"
+        r"|\b(?:aged|(?:he|she) is|turn(?:s|ed|ing)) \d{1,2}\b(?![%.\d])",
+        re.I,
+    ),
+    "place": re.compile(
+        r"\b(?:born (?:in|on|at)|grew up in|(?:he|she|they|we|family|who) (?:\w+ )?live[sd]? (?:in|near|with)"
+        r"|living (?:in|near))\b",
+        re.I,
+    ),
+    "circle": re.compile(
+        r"\b(?:best friends?|(?:his|her|my|our) (?:\w+ )?(?:friends?|school|classmates?|teacher|cat|dog)"
+        r"|goes to (?:\w+ )?school)\b",
+        re.I,
+    ),
+    "taste": re.compile(
+        r"\b(?:(?:he|she) (?:\w+ )?(?:loves?|likes?|enjoys?|hates?|plays|practi[cs]es)"
+        r"|(?:his|her|my) (?:favou?rite|hobb(?:y|ies)|interests?|passions?))\b",
+        re.I,
+    ),
+    "name": re.compile(
+        r"\b(?:(?:his|her|my|whose) (?:\w+ )?(?:first |full |last |nick)?names? (?:is|are)"
+        r"|(?:he|she) is (?:called|named)|(?:named|called) (?-i:[A-Z][a-z]+))\b",
+        re.I,
+    ),
+}
+#: How many kinds of detail, within how many characters, make a description.
+PROFILE_KINDS = 4
+PROFILE_WINDOW = 1500
 _QUOTED = re.compile(r"```.*?```|\"[^\"]*\"|“[^”]*”|`[^`]*`", re.S)
 _CODE = re.compile(r"```.*?```|`[^`]*`", re.S)
 
@@ -383,6 +424,35 @@ def private_ref(text, ctx):
     return out
 
 
+def person_profile(text, ctx):
+    """A passage that describes a person: ``PROFILE_KINDS`` kinds of detail close together.
+
+    The term names the kinds, never the words found: they are the personal data.
+
+    >>> person_profile("Her name is Ada. She is 9 years old, lives in Ulm with her "
+    ...     "brother, and she loves chess.", {})
+    [('person-profile', 'a description of a person (age, name, place, relative, taste)')]
+    >>> person_profile("Her brother is 9 years old.", {})
+    []
+    """
+    hits = sorted(
+        (m.start(), kind)
+        for kind, pattern in PROFILE_SIGNALS.items()
+        for m in pattern.finditer(text)
+    )
+    best: set = set()
+    first = 0
+    for last, (at, _) in enumerate(hits):
+        while at - hits[first][0] > PROFILE_WINDOW:
+            first += 1
+        kinds = {kind for _, kind in hits[first : last + 1]}
+        if len(kinds) > len(best):
+            best = kinds
+    if len(best) < PROFILE_KINDS:
+        return []
+    return [("person-profile", f"a description of a person ({', '.join(sorted(best))})")]
+
+
 def session_link(text, ctx):
     """Claude session links (not on commits, whose session links a commit hook strips)."""
     if ctx.get("surface") == "git commit":
@@ -542,6 +612,7 @@ DETECTORS: tuple[Detector, ...] = (
     owner_relation,
     private_ref,
     private_doc_ref,
+    person_profile,
     session_link,
     credential,
     scanner_credential,

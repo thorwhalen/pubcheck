@@ -20,6 +20,7 @@ A private target passes untouched. A public one, or one whose visibility is unkn
 - `registry`: names from the owner's acquaint records that its readers may not see (`acquaint disclosure --audience '{"scope": "public"}'`, or the shared conversation's own audience);
 - `owner-relation`: the owner's own preferences, corrections or relations ("the operator stated", "my agents");
 - `private-ref`: repos known to be private, private companions, this machine's home folder, and your own `private_patterns`. An **unattended** check also asks GitHub about up to five repositories the text names that this machine never looked up, within four seconds (`pubcheck.diff`: up to twenty for a whole change, within eight); those that prove public do not count, up to four times as many in all. One it could not ask about (no time left, `gh` signed out or refused) does not hold the post, and the event log, where the check writes one, counts it (`named_lookup_gap`);
+- `person-profile`: a passage that describes a person, whoever they are: at least four kinds of personal detail (a relative, an age, a place, friends or school, tastes, a name) within 1,500 characters. It needs no registry, and one detail alone never counts;
 - `session-link`: Claude session links;
 - `credential`: credential-shaped strings (the patterns of `openloops.egress`), plus what an external secret scanner finds when you set `credential_scanner`;
 - `mention`: `@login` and `@org/team` outside code, for an **unattended** writer only, since a mention notifies a person.
