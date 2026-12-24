@@ -22,6 +22,16 @@ def _no_registry(monkeypatch):
     monkeypatch.setattr("pubcheck.core.audience_vocabulary", lambda *a, **k: ([], True))
 
 
+@pytest.fixture(autouse=True)
+def target(repo, tmp_path):
+    """The repository pushed to: a bare one on disk, which git finds at :data:`URL`."""
+    bare = tmp_path / "target.git"
+    _git(repo, "init", "-q", "--bare", str(bare))
+    _git(repo, "config", f"url.{bare}.insteadOf", URL)
+    _git(repo, "push", "-q", URL, "main")
+    return bare
+
+
 def sha(root, ref="HEAD"):
     return subprocess.run(
         ["git", "rev-parse", ref], cwd=root, capture_output=True, text=True, check=True
@@ -185,7 +195,7 @@ def test_a_finding_made_before_an_error_still_stops_the_push(repo, monkeypatch):
     commit(repo, {"b.txt": TOKEN + "\n"})
 
     def fragile(text, **kwargs):  # the newest commit is read first
-        if text == "a.txt\na":
+        if text.startswith("a.txt"):
             raise RuntimeError
         return check(text, **kwargs)
 
@@ -209,23 +219,88 @@ def test_unknown_visibility_is_said_and_nothing_pushed_asks_nobody(repo, monkeyp
     push.check_push(gone, remote="origin", url=URL, repo_dir=repo)
     assert not asked
     commit(repo, {"notes.txt": PROFILE + "\n"})
-    code, said = pushing(repo)
+    code, said = pushing(repo, private=None)
     assert code == push.FOUND and "may be public" in said
 
 
-def test_a_push_to_an_address_skips_only_what_that_repository_has(repo):
+def test_what_a_remote_name_had_before_is_not_what_the_target_has(repo):
+    """``origin`` was a private repository, then its address was changed to this one."""
     commit(repo, {"notes.txt": PROFILE + "\n"})
-    _git(repo, "remote", "add", "elsewhere", "git@github.com:octo/_app.git")
-    _git(repo, "update-ref", "refs/remotes/elsewhere/topic", "HEAD")
+    _git(repo, "update-ref", "refs/remotes/origin/topic", "HEAD")
+    assert pushing(repo)[0] == push.FOUND
+    _git(repo, "push", "-q", URL, "topic")  # now the target itself has it
+    commit(repo, {"b.txt": "b\n"})
+    assert pushing(repo) == (0, "")
 
-    def push_to_address():
-        refs = [f"refs/heads/topic {sha(repo)} refs/heads/topic {ZERO}"]
-        known = {"octo/app": False}
-        return push.main(
-            URL, URL, refs=refs, out=io.StringIO(), repo_dir=repo, visibility=known
+
+def test_a_target_that_does_not_answer(repo, target):
+    commit(repo, {"notes.txt": PROFILE + "\n"})
+    _git(repo, "update-ref", "refs/remotes/origin/topic", "HEAD")
+    target.rename(target.with_name("gone.git"))
+    _git(repo, "remote", "add", "origin", "git@github.com:octo/_app.git")
+    code, said = pushing(repo)
+    assert code == push.FOUND and "did not say what it has" in said
+    _git(repo, "remote", "set-url", "origin", "git@github.com:Octo/app.git")
+    assert pushing(repo)[0] == 0
+
+
+def test_a_message_that_quotes_a_diff_is_read_whole(repo):
+    (repo / "a.txt").write_text("a\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", f"fix\n\ndiff --git a/x b/x\nsee {TOKEN}")
+    code, said = pushing(repo)
+    assert code == push.FOUND and push.MESSAGE in said
+
+
+@pytest.mark.parametrize("name", ["cats and dogs.ipynb", 'a "b".cfg', "é.srt", ":x"])
+def test_no_name_attribute_or_setting_hides_a_file(repo, name):
+    _git(repo, "config", "diff.dstPrefix", "zz/")
+    _git(repo, "config", "log.showRoot", "false")
+    commit(repo, {".gitattributes": "* -diff\n", name: TOKEN + "\n"})
+    assert pushing(repo)[0] == push.FOUND
+
+
+def test_a_first_commit_a_long_file_and_a_binary(repo):
+    _git(repo, "checkout", "-q", "--orphan", "new")
+    (repo / "p.png").write_bytes(bytes(range(256)) * 50)
+    commit(repo, {"long.txt": "ordinary text here\n" * 300_000 + TOKEN + "\n"})
+    code, said = pushing(repo)
+    assert code == push.FOUND and "long.txt" in said and "1 binary file" in said
+
+
+def test_a_merge_of_published_text_adds_nothing(repo):
+    commit(repo, {"a.txt": "mine\n"})
+    _git(repo, "checkout", "-q", "main")
+    commit(repo, {"a.txt": TOKEN + "\n"})
+    _git(repo, "push", "-q", URL, "main")
+    _git(repo, "checkout", "-q", "topic")
+    subprocess.run(["git", "merge", "-q", "main"], cwd=repo, capture_output=True)
+    (repo / "a.txt").write_text(f"mine\n{TOKEN}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "merge")
+    assert pushing(repo) == (0, "")
+
+
+def test_a_tag_of_a_tag_and_a_tag_on_a_file(repo):
+    _git(repo, "tag", "-a", "inner", "-m", TOKEN)
+    _git(repo, "tag", "-a", "outer", "-m", "outer", "inner")
+    (repo / "x.txt").write_text(TOKEN + "\n")
+    blob = subprocess.run(
+        ["git", "hash-object", "-w", "x.txt"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
+    known = {"octo/app": False}
+    for tip in (sha(repo, "outer"), blob):
+        refs = [f"refs/tags/t {tip} refs/tags/t {ZERO}"]
+        report = push.check_push(
+            refs, remote="origin", url=URL, repo_dir=repo, visibility=known
         )
+        assert report.findings
 
-    assert push_to_address() == push.FOUND  # another repository has it: news to this one
-    _git(repo, "remote", "add", "same", "git@github.com:octo/app.git")
-    _git(repo, "update-ref", "refs/remotes/same/topic", "HEAD")
-    assert push_to_address() == 0
+
+def test_an_ssh_host_nothing_resolves_is_said():
+    said = []
+    assert (
+        push.github_repo("work:octo/app", ssh_hostname=lambda h: None, note=said.append)
+        is None
+    )
+    assert "could not be resolved" in said[0]

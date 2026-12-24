@@ -139,9 +139,18 @@ _NAME = r"(?-i:[A-Z][a-z]+)"
 _AGE = r"(?:\d{1,2}|[a-z]+teen|five|six|seven|eight|nine|ten|eleven|twelve)(?![%.]?\d|%)"
 
 
-def _key(names: str) -> str:
+#: What a record's field holds when it is a value and not the name of a type.
+_TYPES = (
+    r"(?:str|string|list|array|sequence|optional|union|any|text|date|datetime|field|dict|mapping"
+    r"|map|set|tuple|int|integer|number|float|bool|boolean|object|variable|none|null)"
+)
+_VALUE = rf"""(?:\\?["'\[]|(?!{_TYPES}\b)(?-i:[A-Z]))"""
+_DIGIT = r"""\\?["']?\d"""
+
+
+def _key(names: str, value: str = _VALUE) -> str:
     """One field of a record (JSON, YAML, a dict, keyword arguments) that holds a value."""
-    return rf"""(?<![\w.])["']?(?:{names})\\?["']?\s*[:=]\s*(?=\\?["'\[\w])"""
+    return rf"""(?P<key>)(?<![\w.])["']?(?:{names})\\?["']?\s*[:=]\s*(?={value})"""
 
 
 #: The kinds of detail a description of a person is made of. Each counts once. "They" and "we"
@@ -154,7 +163,7 @@ PROFILE_SIGNALS = {
     "age": re.compile(
         rf"\b{_AGE}[- ]years?[- ]olds?\b|\b(?:aged|{_HE}{_IS}|{_HE} turn(?:s|ed)) {_AGE}\b"
         rf"|\b{_NAME}(?:, {_AGE},| \({_AGE}\))"
-        rf"|{_key('age|birth_?da(?:y|te)|date_of_birth|dob')}",
+        rf"|{_key('age|birth_?da(?:y|te)|date_of_birth|dob', _DIGIT)}",
         re.I,
     ),
     "place": re.compile(
@@ -182,10 +191,10 @@ PROFILE_SIGNALS = {
         re.I,
     ),
 }
-#: How many kinds of detail, within how many characters, make a description. With no age,
-#: one more is asked for: a maintainer's own "about me" has a home, a family, a dog.
+#: How many kinds of detail, within how many characters, make a description. With no age, or
+#: with fields of a record among them, one more is asked for: a maintainer's own "about me" has a home, a family, a dog.
 PROFILE_KINDS = 4
-PROFILE_KINDS_AGELESS = 5
+PROFILE_KINDS_WEAK = 5
 PROFILE_WINDOW = 1500
 #: The start of a commented line, taken out so that a sentence wrapped in a comment is whole.
 _COMMENT = re.compile(r"\n[ \t]*(?:#+|//+|\*|>)[ \t]?")
@@ -276,10 +285,13 @@ def registry(text, ctx):
         slugs = own.get(term.lower())
         return _repositories_pattern(tuple(slugs)).sub(" ", text) if slugs else text
 
+    # the pattern of every term over a long text is slow: look first for its first word
+    folded = text.replace("ı", "i").casefold()
     return [
         ("registry", t)
         for t in ctx.get("terms", ())
-        if names_term(without_own_repositories(t), t)
+        if (t.split() or [""])[0].replace("ı", "i").casefold() in folded
+        and names_term(without_own_repositories(t), t)
     ]
 
 
@@ -460,20 +472,23 @@ def person_profile(text, ctx):
     >>> person_profile("Her brother is 9 years old.", {})
     []
     """
-    text = _COMMENT.sub("\n", text)
     hits = sorted(
-        (m.start(), kind)
+        (m.start(), kind, "key" in m.re.groupindex and m.group("key") is not None)
         for kind, pattern in PROFILE_SIGNALS.items()
         for m in pattern.finditer(text)
     )
     best: set = set()
     first = 0
-    for last, (at, _) in enumerate(hits):
+    for last, (at, _, _) in enumerate(hits):
         while at - hits[first][0] > PROFILE_WINDOW:
             first += 1
-        kinds = {kind for _, kind in hits[first : last + 1]}
-        enough = PROFILE_KINDS if "age" in kinds else PROFILE_KINDS_AGELESS
-        if len(kinds) >= enough and len(kinds) > len(best):
+        near = hits[first : last + 1]
+        kinds = {kind for _, kind, _ in near}
+        said = {kind for _, kind, is_field in near if not is_field}
+        enough = len(kinds) >= PROFILE_KINDS_WEAK or (
+            "age" in said and len(said) >= PROFILE_KINDS
+        )
+        if enough and len(kinds) > len(best):
             best = kinds
     if not best:
         return []
@@ -668,7 +683,8 @@ HOUSE_UNATTENDED_DETECTORS: tuple[Detector, ...] = HOUSE_DETECTORS + (mention,)
 def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list[Finding]:
     """``[(category, term)]``, each once, found by ``detectors`` in any of ``texts``."""
     seen: list[Finding] = []
-    texts = [re.sub(r"\s+", " ", text or "") for text in texts]
+    # a sentence wrapped in a comment is one sentence
+    texts = [re.sub(r"\s+", " ", _COMMENT.sub("\n", text or "")) for text in texts]
     for detect in detectors:
         # a detector that starts a process sees the whole post once, not text by text
         batches = ["\n".join(texts)] if getattr(detect, "whole_batch", False) else texts

@@ -7,11 +7,12 @@ the command from a ``pre-push`` hook (one repository's, or a global ``core.hooks
     public-text-guard pre-push "$1" "$2"    # git gives the refs on stdin
     [ $? -eq 10 ] && exit 1                 # only a finding stops the push
 
-For a GitHub target not known to be private it reads, for each commit the remote does not
-have yet, its message, the names of the files it touches and the lines it adds (a line added
-and removed again is still published history; a merge's own lines count), and the messages of
-annotated tags. It looks for :data:`PUSH_DETECTORS`: names from the registry, a description of
-a person, a credential.
+For a GitHub target not known to be private it reads what the target does not have yet: each
+commit's message, the names of the files it adds or changes, the lines it adds to them (a line
+added and removed again is still published history; in a merge, the lines no parent has), and
+the messages of annotated tags. Files are read by their content, not from git's diff text, so
+no attribute, quoting or encoding hides a line. It looks for :data:`PUSH_DETECTORS`: names from
+the registry, a description of a person, a credential.
 
 The exit code is :data:`FOUND` on a finding and only then, so that a hook can tell it from a
 command that is missing, old or broken. Whatever could not be checked is said and does not
@@ -28,9 +29,10 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
+import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 
 from pubcheck.base import Budget
@@ -43,24 +45,20 @@ PUSH_DETECTORS = (registry, person_profile, credential)
 FOUND = 10
 #: Set to any value for one push, to publish despite the findings.
 OVERRIDE_ENV = "PUBCHECK_PUSH_OK"
-#: Seconds the whole check may take, and of those, the question "is it private?".
+#: Seconds the whole check may take, and of those, each question to GitHub.
 PUSH_SECONDS = 30.0
 VISIBILITY_SECONDS = 4.0
-#: The most characters read of one text, and of a whole push.
-TEXT_CHARS = 5_000_000
+REFS_SECONDS = 8.0
+#: The most characters read of a whole push.
 PUSH_CHARS = 40_000_000
 PIECE = 50_000
 #: Characters given to one check: a check per text would make a large push slow.
 BATCH_CHARS = 400_000
-#: Files read even when git calls them binary (a ``-diff`` attribute, UTF-16, a NUL).
-TEXT_FILES = re.compile(
-    r"\.(?:ipynb|md|txt|rst|csv|tsv|jsonl?|ya?ml|toml|html?|xml|py|js|ts|tsx|sql|log)$",
-    re.I,
-)
 MESSAGE = "(commit message)"
 _NONE = re.compile(r"^0+$")
-_COMMIT = "\x01"
-_HUNK = re.compile(r"^(@@+) ")
+_LINE = re.compile(r"\r\n|\r|\n")
+GITHUB = {"github.com", "www.github.com", "ssh.github.com"}
+GIST = "gist.github.com"
 
 
 @dataclass
@@ -95,31 +93,41 @@ def _ssh_hostname(host: str) -> str | None:
     return found.group(1).lower() if found else None
 
 
-def github_repo(url: str, *, ssh_hostname: Callable = _ssh_hostname) -> str | None:
-    """``owner/repo`` when ``url`` pushes to GitHub, by any of its addresses or an ssh alias.
+def github_repo(
+    url: str, *, ssh_hostname: Callable = _ssh_hostname, note=None
+) -> str | None:
+    """``owner/repo`` when ``url`` pushes to GitHub, by any of its addresses or an ssh alias;
+    ``gist.github.com/ID`` for a gist. ``note`` is told of an ssh host that nothing resolves.
 
     >>> alias = {"gh-work": "github.com"}.get
     >>> [github_repo(u, ssh_hostname=alias) for u in ("git@github.com:octo/app.git",
     ...     "https://www.github.com/octo/app", "ssh://git@ssh.github.com:443/octo/app.git",
-    ...     "gh-work:octo/app", "git@example.org:octo/app", "../app.git", "/srv/app.git")]
-    ['octo/app', 'octo/app', 'octo/app', 'octo/app', None, None, None]
+    ...     "gh-work:octo/app", "git@github.com:/octo/app.git")] == ["octo/app"] * 5
+    True
+    >>> [github_repo(u, ssh_hostname=alias) for u in ("git@gist.github.com:0a1b.git",
+    ...     "git@example.org:octo/app", "../app.git", "/srv/app.git", "C:/app")]
+    ['gist.github.com/0a1b', None, None, None, None]
     """
     if found := re.match(
         r"^([a-z][a-z0-9+.-]*)://(?:[^@/]*@)?([^/:]+)(?::\d+)?/(.+)$", url, re.I
     ):
         scheme, host, path = found.groups()
-        by_ssh = scheme.lower() in ("ssh", "git+ssh")
+        by_ssh = "ssh" in scheme.lower()
     elif found := re.match(
-        r"^(?:[^@/:]+@)?([^/:]{2,}):(?!/)(.+)$", url
-    ):  # C:\x is a drive
+        r"^(?:[^@/:]+@)?([^/:]{2,}):(.+)$", url
+    ):  # one letter is a drive
         (host, path), by_ssh = found.groups(), True
     else:
         return None
-    host = host.lower()
-    names = {"github.com", "www.github.com", "ssh.github.com"}
-    if host not in names and by_ssh:
-        host = ssh_hostname(host) or host
-    return parse_slug(f"https://github.com/{path}") if host in names else None
+    host, path = host.lower(), path.strip("/")
+    if by_ssh and host not in GITHUB | {GIST}:
+        real = ssh_hostname(host)
+        if real is None and note:
+            note("not checked: the ssh host of this remote could not be resolved")
+        host = real or host
+    if host == GIST:
+        return f"{GIST}/{path.removesuffix('.git').rpartition('/')[2]}"
+    return parse_slug(f"https://github.com/{path}") if host in GITHUB else None
 
 
 def pushed_tips(refs: Iterable[str]) -> tuple[list[str], list[str]]:
@@ -136,147 +144,223 @@ def pushed_tips(refs: Iterable[str]) -> tuple[list[str], list[str]]:
 
 
 class _Git:
-    """git in one checkout, until a moment: bytes in, text out, no newline translated."""
+    """git in one checkout, until a moment: then what runs is stopped, ``TimeoutError``."""
 
     def __init__(self, repo_dir, end: float):
         self.repo_dir, self.end = repo_dir, end
 
-    def _args(self, args):
-        return ["git", "-c", "core.quotepath=off", *args]
-
-    def __call__(self, *args) -> str | None:
+    def __call__(
+        self, *args, given: str = "", seconds: float = PUSH_SECONDS
+    ) -> bytes | None:
         """What git prints, or ``None`` when it fails."""
+        left = self.end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        # ask nobody: git push itself has just asked what there was to ask
+        quiet = {
+            "GIT_TERMINAL_PROMPT": "0",
+            "SSH_ASKPASS": "false",
+            "SSH_ASKPASS_REQUIRE": "force",
+        }
         done = subprocess.run(
-            self._args(args),
+            ["git", "-c", "core.quotepath=off", *args],
+            input=given.encode(),
             capture_output=True,
             cwd=self.repo_dir,
-            timeout=max(self.end - time.monotonic(), 0.1),
+            timeout=min(left, seconds),
+            env={**os.environ, **quiet},
         )
-        return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+        return done.stdout if done.returncode == 0 else None
 
-    def lines(self, *args, given: str = "") -> Iterator[str]:
-        """git's output line by line, as it comes; ``RuntimeError`` when git fails."""
-        with tempfile.TemporaryFile() as stdin:
-            stdin.write(given.encode())
-            stdin.seek(0)
-            process = subprocess.Popen(
-                self._args(args),
-                stdin=stdin,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                cwd=self.repo_dir,
-            )
+    def text(self, *args, **kwargs) -> str:
+        """What git prints, as text; empty when it fails."""
+        return (self(*args, **kwargs) or b"").decode("utf-8", "replace")
+
+    @contextmanager
+    def objects(self) -> Iterator[Callable]:
+        """A function that gives ``(type, content)`` of an object, from one running git."""
+        process = subprocess.Popen(
+            ["git", "cat-file", "--batch"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            cwd=self.repo_dir,
+        )
+        alarm = threading.Timer(max(self.end - time.monotonic(), 0), process.kill)
+        alarm.start()
+
+        def read(name: str) -> tuple[str, bytes]:
+            try:
+                process.stdin.write(name.encode() + b"\n")
+                process.stdin.flush()
+            except OSError:
+                raise TimeoutError from None
+            head = process.stdout.readline().split()
+            if not head:
+                raise TimeoutError
+            if len(head) != 3:
+                return "missing", b""
+            content = process.stdout.read(int(head[2]) + 1)
+            if len(content) <= int(head[2]):
+                raise TimeoutError
+            return head[1].decode(), content[:-1]
+
         try:
-            for line in process.stdout:
-                if time.monotonic() > self.end:
-                    raise TimeoutError
-                yield line.removesuffix(b"\n").decode("utf-8", "replace")
-            if process.wait() != 0:
-                raise RuntimeError("git log failed")
+            yield read
         finally:
-            process.stdout.close()
+            alarm.cancel()
             process.kill()
             process.wait()
+            process.stdout.close()
+            with suppress(OSError):
+                process.stdin.close()
 
 
-def _blob(git: _Git, commit: str, path: str) -> str | None:
-    """A file git calls binary, read as text: UTF-16 when it says so, else UTF-8."""
-    done = subprocess.run(
-        git._args(["cat-file", "blob", f"{commit}:{path}"]),
-        capture_output=True,
-        cwd=git.repo_dir,
-        timeout=max(git.end - time.monotonic(), 0.1),
-    )
-    if done.returncode != 0:
-        return None
-    utf16 = done.stdout[:2] in (b"\xff\xfe", b"\xfe\xff")
-    return done.stdout[: 2 * TEXT_CHARS].decode("utf-16" if utf16 else "utf-8", "replace")
+def _as_text(content: bytes) -> str | None:
+    """A file's content as text, whatever git calls it; ``None`` for a picture, an archive.
 
-
-def _remotes_of(repo: str, remote: str, *, git: _Git) -> list[str]:
-    """The remotes that are ``repo``: what they have is published there already.
-
-    A push to an address has no remote of its own. Another remote's commits do not count: a
-    private repository's history pushed to a public one is news there.
+    >>> _as_text(b"a\\0b token"), _as_text("a".encode("utf-16")), _as_text(bytes(range(32)) * 9)
+    ('a\\x00b token', 'a', None)
     """
-    names = [n for n in (git("remote") or "").split("\n") if n]
-    if remote in names:
-        return [remote]
-    return [
-        n
-        for n in names
-        if github_repo((git("remote", "get-url", n) or "").strip()) == repo
+    if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return content.decode("utf-16", "replace")
+    head = content[:8000]
+    control = sum(byte < 32 and byte not in b"\t\n\r\f\x1b" for byte in head)
+    if control > len(head) * 0.3:
+        return None
+    text = content.decode("utf-8", "replace")
+    return None if text[:8000].count("\ufffd") > len(head) * 0.1 else text
+
+
+def _changes(raw: bytes) -> Iterator[tuple[str, str, list[str], str]]:
+    """``(commit, path, the file before in each parent, the file now)`` from ``git log --raw -z``."""
+    commit, tokens = "", iter(raw.decode("utf-8", "replace").split("\0"))
+    for token in tokens:
+        token = token.strip("\n")
+        if found := re.match(r"\x01([0-9a-f]+)\s*", token):
+            commit, token = found.group(1), token[found.end() :]
+        if not token.startswith(":"):
+            continue
+        parents = len(token) - len(token.lstrip(":"))
+        parts = token[parents:].split(" ")
+        modes, names, status = parts[: parents + 1], parts[parents + 1 : -1], parts[-1]
+        path = next(tokens)
+        if parents == 1 and status[0] in "RC":
+            path = next(tokens)
+        if modes[-1] not in ("000000", "160000"):  # deleted; a submodule's commit
+            yield commit, path, names[:-1], names[-1]
+
+
+def _already_there(
+    repo: str, remote: str, url: str, *, git: _Git, note: Callable
+) -> list[str]:
+    """The commits the target has, by what it says itself.
+
+    The tracking refs of a remote are not proof: its address may have changed since, from a
+    private repository to this one. They count only when the target does not answer, and only
+    for a remote that both fetches from and pushes to it.
+    """
+    try:
+        listed = git("ls-remote", url, seconds=REFS_SECONDS)
+    except subprocess.TimeoutExpired:
+        listed = None
+    if listed is not None:
+        return [
+            line.split("\t")[0] for line in listed.decode("utf-8", "replace").splitlines()
+        ]
+    note("the repository did not say what it has already: some of this may be old")
+    addresses = [
+        git.text("remote", "get-url", *push, remote).strip() for push in ([], ["--push"])
     ]
+    if any((github_repo(a) or "").lower() != repo.lower() for a in addresses):
+        return []
+    form = "--format=%(objectname)"
+    return git.text("for-each-ref", form, f"refs/remotes/{remote}").split()
 
 
 def published_texts(
-    refs: Iterable[str], remotes: Iterable[str], *, git: _Git
+    tips: list[str],
+    known: Iterable[str],
+    *,
+    git: _Git,
+    note: Callable = lambda text: None,
 ) -> Iterator[tuple[str, str]]:
-    """``(place, text)`` for all a push publishes: tag and commit messages, and for each file
-    a commit touches, its name and the lines added to it.
+    """``(place, text)`` for all that ``tips`` add to the ``known`` commits: messages, and for
+    each file a commit touches, its name and the lines it had in no parent.
     """
-    tips, known = pushed_tips(refs)
-    for tip in tips:
-        if (git("cat-file", "-t", tip) or "").strip() == "tag":
-            yield f"{tip[:8]} (tag message)", git("cat-file", "tag", tip) or ""
-    # the remote's tip may be a commit this checkout never fetched
-    known = [k for k in known if git("cat-file", "-e", f"{k}^{{commit}}") is not None]
-    revisions = [*tips, *(f"^{k}" for k in known)]
-    log = git.lines(
-        *("log", f"--format={_COMMIT}%H%n%B", "-p", "--unified=0", "--no-color", "-M"),
-        *("--no-ext-diff", "--no-textconv", "--diff-merges=dense-combined"),
-        *("--stdin", "--not", *(f"--remotes={name}" for name in remotes)),
-        given="\n".join(revisions) + "\n",
-    )
-    commit, place, path, text, size, parents = "", None, None, [], 0, 0
-
-    def done():
-        return [(place, "\n".join(text))] if place and text else []
-
-    for line in log:
-        if re.match(rf"^{_COMMIT}[0-9a-f]{{40,64}}$", line):
-            yield from done()
-            commit, path, parents = line[1:], None, 0
-            place, text, size = f"{commit[:8]} {MESSAGE}", [], 0
-        elif line.startswith(("diff --git ", "diff --cc ", "diff --combined ")):
-            yield from done()
-            place, path, text, size, parents = None, None, [], 0, 0
-        elif place and place.endswith(MESSAGE):
-            text.append(line)
-        elif hunk := _HUNK.match(line):
-            parents = len(hunk.group(1)) - 1
-        elif not parents and line.startswith(("+++ ", "rename to ")):
-            path = (
-                line.removeprefix("+++ ")
-                .removeprefix("rename to ")
-                .rstrip("\t")
-                .strip('"')
+    with git.objects() as read:
+        commits, loose, seen = [], [], set()
+        for tip in tips:
+            name = tip
+            while (found := read(name))[0] == "tag" and name not in seen:
+                seen.add(name)
+                yield f"{tip[:8]} (tag message)", found[1].decode("utf-8", "replace")
+                name = found[1].split(b"\n", 1)[0].removeprefix(b"object ").decode()
+            (commits if found[0] == "commit" else loose).append((name, found[1]))
+        for name, content in loose:  # a tag on a file, not on a commit
+            yield f"{name[:8]} (tagged file)", _as_text(content) or ""
+        if not commits:
+            return
+        # the target may have commits this checkout never fetched
+        have = [k for k in dict.fromkeys(known) if read(k)[0] in ("commit", "tag")]
+        revisions = (
+            "\n".join([*(name for name, _ in commits), *(f"^{k}" for k in have)]) + "\n"
+        )
+        messages = git("log", "-z", "--format=%H%n%B", "--stdin", given=revisions)
+        changes = git(
+            *(
+                "-c",
+                "log.showRoot=true",
+                "log",
+                "-z",
+                "--format=%x01%H",
+                "--raw",
+                "--no-abbrev",
+            ),
+            *("-c", "-M", "--stdin"),
+            given=revisions,
+        )
+        if messages is None or changes is None:
+            raise RuntimeError("git log failed")
+        for message in filter(None, messages.decode("utf-8", "replace").split("\0")):
+            commit, _, body = message.partition("\n")
+            yield f"{commit[:8]} {MESSAGE}", body
+        pictures = 0
+        for commit, path, before, now in _changes(changes):
+            place = f"{commit[:8]} {path}"
+            text = _as_text(read(now)[1])
+            if text is None:
+                pictures += 1
+                yield place, path
+                continue
+            olds = (_as_text(read(old)[1]) for old in before if not _NONE.match(old))
+            had = {line for old in olds if old for line in _LINE.split(old)}
+            yield (
+                place,
+                "\n".join([path, *(x for x in _LINE.split(text) if x not in had)]),
             )
-            path = path.removeprefix("b/")
-            if path != "/dev/null":
-                place, text = f"{commit[:8]} {path}", [path]
-        elif not parents and line.startswith("Binary files "):
-            path = (
-                line.removesuffix(" differ")
-                .rpartition(" and ")[2]
-                .strip('"')
-                .removeprefix("b/")
-            )
-            if path != "/dev/null":
-                place, text = f"{commit[:8]} {path}", [path]
-                if TEXT_FILES.search(path):
-                    text.append(_blob(git, commit, path) or "")
-        elif parents and "+" in line[:parents] and "-" not in line[:parents]:
-            size += len(line)
-            if size <= TEXT_CHARS or len(text) == 1:
-                text.append(line[parents:])
-    yield from done()
+        if pictures:
+            note(f"{pictures} binary file(s) checked by name only")
 
 
-def own_names(repo: str, *, git) -> frozenset[str]:
+def own_names(repo: str, *, git: _Git) -> frozenset[str]:
     """The writer's own names, no news to anybody: the repository's owner, git's ``user.name``."""
-    full = (git("config", "user.name") or "").strip()
+    full = git.text("config", "user.name").strip()
     return frozenset(n.lower() for n in (repo.split("/")[0], full, *full.split()) if n)
+
+
+def _is_private(
+    repo: str, url: str, known: Mapping | None, seconds: float
+) -> bool | None:
+    """Whether ``repo`` is private: GitHub is asked each time (a repository made public today
+    must not pass on yesterday's answer), and the shared cache speaks when it does not answer."""
+    if known is not None and repo.lower() in known:
+        return known[repo.lower()]
+    remote = re.sub(r"//[^@/]*@", "//", url)  # a password in it is not for the cache
+    asked = lookup_visibility(
+        repo, {}, budget=Budget(min(seconds, VISIBILITY_SECONDS)), remote=remote
+    )
+    return cached_visibility().get(repo.lower()) if asked is None else asked
 
 
 def check_push(
@@ -298,13 +382,13 @@ def check_push(
     if check is None:
         from pubcheck import check
     report = PushReport()
-    refs = list(refs)
-    repo = github_repo(url) if pushed_tips(refs)[0] else None
+    tips, known = pushed_tips(refs)
+    repo = github_repo(url, note=report.note) if tips else None
     if repo is None:  # nothing pushed, or not to GitHub: a local path, another host
         return report
-    cache = cached_visibility() if visibility is None else visibility
-    budget = Budget(min(seconds, VISIBILITY_SECONDS))
-    private = lookup_visibility(repo, cache, budget=budget, remote=url)
+    private = (
+        None if repo.startswith(GIST) else _is_private(repo, url, visibility, seconds)
+    )
     if private is True:
         return report
     report.confirmed_public = private is False
@@ -351,9 +435,8 @@ def check_push(
     batch, size, total = [], 0, 0
     try:
         try:
-            for place, text in published_texts(
-                refs, _remotes_of(repo, remote, git=git), git=git
-            ):
+            known += _already_there(repo, remote, url, git=git, note=report.note)
+            for place, text in published_texts(tips, known, git=git, note=report.note):
                 if total + len(text) > max_chars:
                     report.note(f"{place} was not read: the push is too large")
                     continue
