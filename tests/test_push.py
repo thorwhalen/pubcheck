@@ -32,6 +32,13 @@ def target(repo, tmp_path):
     return bare
 
 
+def merge(root, other, resolved):
+    """Merge ``other`` and resolve it as ``resolved``, ``{file: text}``."""
+    _git(root, "merge", "-q", "--no-commit", "--no-ff", "-s", "ours", other)
+    commit(root, resolved)
+    assert sha(root, "HEAD^2")
+
+
 def sha(root, ref="HEAD"):
     return subprocess.run(
         ["git", "rev-parse", ref], cwd=root, capture_output=True, text=True, check=True
@@ -142,10 +149,7 @@ def test_a_merge_resolution_and_a_tag_message_are_read(repo):
     commit(repo, {"a.txt": "one\n"})
     _git(repo, "checkout", "-q", "-b", "other", "main")
     commit(repo, {"a.txt": "two\n"})
-    subprocess.run(["git", "merge", "-q", "topic"], cwd=repo, capture_output=True)
-    (repo / "a.txt").write_text(TOKEN + "\n")
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-q", "-m", "merge")
+    merge(repo, "topic", {"a.txt": TOKEN + "\n"})
     code, said = pushing(repo)
     assert code == push.FOUND and "a.txt: credential" in said
     _git(repo, "checkout", "-q", "-B", "clean", "main")
@@ -274,10 +278,7 @@ def test_a_merge_of_published_text_adds_nothing(repo):
     commit(repo, {"a.txt": TOKEN + "\n"})
     _git(repo, "push", "-q", URL, "main")
     _git(repo, "checkout", "-q", "topic")
-    subprocess.run(["git", "merge", "-q", "main"], cwd=repo, capture_output=True)
-    (repo / "a.txt").write_text(f"mine\n{TOKEN}\n")
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-q", "-m", "merge")
+    merge(repo, "main", {"a.txt": f"mine\n{TOKEN}\n"})
     assert pushing(repo) == (0, "")
 
 
