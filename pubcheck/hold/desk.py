@@ -15,6 +15,8 @@ the body carries the text's hash, and an open issue with that hash is reused.
 
 from __future__ import annotations
 
+import os
+import re
 import shutil
 from collections.abc import Mapping, Sequence
 
@@ -27,6 +29,29 @@ from pubcheck.sources import gh_repo_view
 #: :func:`file_hold`'s ``reason`` when no ``hold_repo`` is configured (a hold that is
 #: kept and shown elsewhere, such as on an approvals page, needs no desk item).
 NO_HOLD_REPO = "no hold_repo is configured"
+#: A test suite that means to file desk items (with its own ``gh``) sets this to 1.
+UNDER_TEST_ENV = "PUBCHECK_HOLD_UNDER_TEST"
+#: Targets nobody can post to: the reserved example domains (RFC 2606), and a repository
+#: of the ``example`` account.
+_PLACEHOLDER = re.compile(
+    r"(?:^(?:github|repo):(?:github\.com/)?example(?:-org)?/)"
+    r"|(?:[@/.:]example\.(?:com|net|org)(?![A-Za-z0-9.-]))"
+    r"|(?:\.(?:example|invalid|test)(?![A-Za-z0-9.-]))",
+    re.IGNORECASE,
+)
+
+
+def trial_reason(target: str) -> str | None:
+    """Why a hold for ``target`` is a trial that gets no desk item; ``None`` for a real one.
+
+    >>> trial_reason("github:example/app#12")
+    'the target is a placeholder'
+    """
+    if _PLACEHOLDER.search(target):
+        return "the target is a placeholder"
+    if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get(UNDER_TEST_ENV) != "1":
+        return f"this is a test run (set {UNDER_TEST_ENV}=1 to file from a test)"
+    return None
 
 
 def _existing(repo: str, key: str, budget: Budget):
@@ -109,6 +134,16 @@ def file_hold(
     budget = budget or Budget(s["budget_seconds"])
     if not repo:
         return {"filed": False, "reason": NO_HOLD_REPO}
+    if why := trial_reason(target):
+        try:  # no desk item, and still on record: an approval finds it by its key
+            key = hold_key(verdict, target)
+            _ledger_write(
+                key,
+                **{**_ledger_read(key), "target": target, "title": title, "text": text, "more": list(more)},
+            )
+        except Exception as error:
+            why += f"; not recorded ({type(error).__name__})"
+        return {"filed": False, "reason": why}
     if not shutil.which("gh"):
         return {"filed": False, "reason": "gh is not installed"}
     try:

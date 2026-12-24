@@ -59,6 +59,7 @@ def env(tmp_path, monkeypatch):
     (tmp_path / "config.toml").write_text(CONFIG)
     monkeypatch.setenv("PUBCHECK_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    monkeypatch.setenv("PUBCHECK_HOLD_UNDER_TEST", "1")  # these file through a fake gh
     monkeypatch.setattr(
         s, "ACQUAINT_CANDIDATES", ()
     )  # no acquaint: the vocabulary is the file's
@@ -3508,3 +3509,33 @@ def test_an_answer_that_does_not_say_what_it_could_not_read(env, acquaint):
     assert check("Fixed.", repo=PUBLIC, unattended=True, log=False).decision == (
         "unavailable"
     )
+
+
+@pytest.mark.parametrize(
+    "target, under_test, why",
+    [
+        ("github:example/app#12", True, "placeholder"),
+        ("email:pat@example.com", True, "placeholder"),
+        ("repo:Example-Org/app", True, "placeholder"),
+        ("webhook:https://hooks.example.invalid/x", True, "placeholder"),
+        ("github:octo/app#1", False, "test run"),
+    ],
+)
+def test_a_trial_opens_no_desk_item_and_is_still_recorded(env, monkeypatch, target, under_test, why):
+    from pubcheck.hold import _ledger_read, desk
+
+    if not under_test:
+        monkeypatch.delenv("PUBCHECK_HOLD_UNDER_TEST")
+    asked = []
+    monkeypatch.setattr(desk, "gh_repo_view", lambda *a, **k: asked.append(a) or True)
+    v = check("Ada Quill asked", repo=PUBLIC, unattended=True)
+    got = file_hold(v, target=target, text="Ada Quill asked", config={"hold_repo": "octo/_desk"})
+    assert not got["filed"] and why in got["reason"] and not asked
+    assert _ledger_read(desk.hold_key(v, target))["text"] == "Ada Quill asked"
+
+
+@pytest.mark.parametrize("target", ["github:octo/app#1", "email:pat@examples.com", "github:examplecorp/app"])
+def test_a_real_target_is_not_taken_for_a_trial(env, target):
+    from pubcheck.hold import desk
+
+    assert desk.trial_reason(target) is None
