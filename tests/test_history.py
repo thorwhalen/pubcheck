@@ -125,6 +125,8 @@ def test_the_report_never_holds_the_text(github, sweep, tmp_path, monkeypatch):
         ("Zed-Lee Quux", "zed_lee_quux.txt"),
         ("Zed O'Quux", "zed_oquux.txt"),
         ("Ren\u00e9 Quux", "Ren\u00e9Quux.txt"),
+        ("Paolo Esposito", "paoloesposito.txt"),
+        ("Jo\u00ebl B\u00e4r", "joel_baer.txt"),
     ],
 )
 def test_a_name_that_only_a_path_holds_is_found(github, sweep, monkeypatch, name, path):
@@ -147,6 +149,9 @@ def test_a_name_that_only_a_path_holds_is_found(github, sweep, monkeypatch, name
         ("Zo\u00eb M\u00fcller", "zoe-mueller.txt"),
         ("Zo\u00eb M\u00fcller", "mu\u0308ller.txt"),
         ("Quux Bar Ltd", "quuxbar.txt"),
+        ("Ada Evans", "adaevans.txt"),
+        ("Joe Quux", "joe.txt"),
+        ("Sue Quux", "sue-notes.txt"),
     ],
 )
 def test_a_path_with_a_part_of_a_name_found_in_it(github, sweep, monkeypatch, name, path):
@@ -165,6 +170,43 @@ def test_a_path_that_names_a_private_repository(github, sweep, monkeypatch):
     push(work)
     paths = set(entries(sweep()[0], "private-ref"))
     assert len(paths) == 2 and "fine.txt" in paths and "clientco_merger.md" not in paths
+
+
+def test_a_secret_that_an_underscore_touches_in_a_path(github, sweep):
+    names = [f"{TOKEN}_old.txt", f"backup_{TOKEN}.txt", f"a_{TOKEN}_b_c.txt"]
+    commit(work := github(), {name: TOKEN + "\n" for name in names})
+    push(work, "main", f"HEAD:refs/heads/fix_{TOKEN}")
+    [line] = sweep()
+    assert TOKEN not in json.dumps(line) and history.REF_NAME in entries(line)
+
+
+def test_the_label_of_a_message_is_no_path(github, sweep, monkeypatch):
+    rows = [{"term": "Zed Sage", "entity": "person:z"}]
+    monkeypatch.setattr(history, "vocabulary", lambda **k: (rows, True))
+    _git(work := github(), "commit", "-q", "--allow-empty", "-m", "by Zed Sage")
+    push(work)
+    assert set(entries(sweep()[0], "registry")) == {"(commit message)"}
+
+
+def test_a_branch_name_with_an_odd_line_end(github, sweep):
+    commit(work := github(), {"a.txt": TOKEN + "\n"})
+    push(work, "main", "HEAD:refs/heads/one\u2028two\u0085three")
+    [line] = sweep()
+    assert line["status"] == "whole" and "a.txt" in entries(line)
+
+
+def test_a_path_is_judged_once_however_much_its_file_holds(
+    github, sweep, monkeypatch
+):
+    rows = [{"term": f"Zed Quux{chr(97 + n)}", "entity": f"person:{n}"} for n in range(9)]
+    monkeypatch.setattr(history, "vocabulary", lambda **k: (rows, True))
+    commit(work := github(), {"a.txt": "\n".join(r["term"] for r in rows)})
+    push(work)
+    judged, real = [], history._Finder.shown
+    monkeypatch.setattr(
+        history._Finder, "shown", lambda self, p, n=(): judged.append(p) or real(self, p, n)
+    )
+    assert sweep()[0]["counts"] == {"registry": 9} and judged == ["a.txt"]
 
 
 def test_harmless_paths_are_shown(github, sweep, monkeypatch):
@@ -383,6 +425,22 @@ def test_the_scanner_is_not_started_for_every_text(github, sweep, tmp_path, monk
     [line] = sweep()
     assert entries(line)["40.txt"]["fake:odd"]["current"] is True
     assert set(entries(line)) == {"40.txt"} and len(runs) < 40
+
+
+def test_the_scanner_reads_each_text_on_lines_of_its_own(
+    github, sweep, tmp_path, monkeypatch
+):
+    (tmp_path / "with.toml").write_text('credential_scanner = "fake"\n')
+    monkeypatch.setenv("PUBCHECK_CONFIG", str(tmp_path / "with.toml"))
+
+    def scan(scanner, conf, text, ctx):  # as scanners do: a comment excuses its line
+        lines = [x for x in text.split("\n") if "scanner:allow" not in x]
+        return [{"RuleID": "odd"}] * "\n".join(lines).count("ODDKEY")
+
+    monkeypatch.setattr("pubcheck.detectors._run_scanner", scan)
+    commit(work := github(), {"a.txt": "ODDKEY\n", "b.txt": "# scanner:allow\n"})
+    push(work)
+    assert set(entries(sweep()[0])) == {"a.txt"}
 
 
 @pytest.mark.parametrize("fails", ["at first", "at the end"])

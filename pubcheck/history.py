@@ -109,6 +109,7 @@ ALL_REFS = ("+refs/*:refs/*", "^refs/pull/*/merge")
 #: Places that are in no file: messages, and the names of the refs themselves.
 MESSAGES = (MESSAGE, "(tag message)")
 REF_NAME = "(branch or tag name)"
+NO_FILE = (*MESSAGES, REF_NAME, NOT_LOCATED, "(tagged file)")
 KEY_FILE = "history.key"
 KEY_BYTES = 16
 #: A name of so many letters is looked for inside the words of a path too.
@@ -172,11 +173,15 @@ class _Reading:
         it may be written, from the path and the names found in the file."""
         found: dict[str, dict] = {}
         counts: dict[str, int] = {}
+        paths_told = {
+            path: path if path in NO_FILE else shown(path, self.names.get(path, ()))
+            for path in {path for _, path, _ in self.commits}
+        }
         for key, commits in sorted(self.commits.items()):
             category, path, what = key
             known = self.knows_current and path not in (*MESSAGES, NOT_LOCATED)
             paths = found.setdefault(category, {})
-            paths.setdefault(shown(path, self.names.get(path, ())), {})[what] = {
+            paths.setdefault(paths_told[path], {})[what] = {
                 "commits": len(commits),
                 "first": next(reversed(commits), None),
                 "current": key in self.current or (False if known else None),
@@ -232,15 +237,38 @@ def _words(text: str) -> list[str]:
     case, and digits apart.
 
     >>> _words("notes/Zo\u00eb_Mueller-AdaLOVELACE%20XMLFile2.txt")
-    ['notes', 'zo', 'muller', 'ada', 'lovelace', 'xml', 'file', '2', 'txt']
-    >>> _words("Zoe M\u00fcller")
-    ['zo', 'muller']
+    ['notes', 'zoe', 'mueller', 'ada', 'lovelace', 'xml', 'file', '2', 'txt']
     """
     text = unicodedata.normalize("NFKD", unquote(text))
     text = "".join(c for c in text if not unicodedata.combining(c))
     text = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", text).casefold()
-    # an umlaut is written with an e or without
-    return [re.sub(r"([aou])e", r"\1", w) for w in re.findall(r"[^\W\d_]+|\d+", text)]
+    return re.findall(r"[^\W\d_]+|\d+", text)
+
+
+def _spellings(text: str) -> tuple[list[str], list[str]]:
+    """The words of ``text``, and the same with an umlaut written with an e or without.
+
+    >>> _spellings("Zoe M\u00fcller")[1] == _spellings("zoe-mueller")[1]
+    True
+    """
+    words = _words(text)
+    return words, [re.sub(r"([aou])e", r"\1", word) for word in words]
+
+
+def _touched(path: str) -> str:
+    """The pieces of ``path`` from one underscore on, up to four together or to its end: a
+    credential's pattern does not see one that an underscore touches.
+
+    >>> _touched("old_gh_key").split()
+    ['old', 'old_gh', 'old_gh_key', 'gh', 'gh_key', 'key']
+    """
+    parts = path.split("_")
+    last = len(parts)
+    return "\n".join(
+        "_".join(parts[i:j])
+        for i in range(last)
+        for j in sorted({*range(i + 1, min(i + 4, last) + 1), last})
+    )
 
 
 def _is_in(name: list[str], path: list[str]) -> bool:
@@ -268,11 +296,13 @@ class _Finder:
         self.ctx = detector_context(repo, conf=conf, cache=cache, vocab=vocab)
         self.kinds = {" ".join(str(v["term"]).split()): str(v["entity"]) for v in vocab}
         #: the names of several words, which a path may write in ways no text does
-        names = {t: _words(t) for t in self.ctx["terms"] if t.lower() not in own}
-        self.names = {term: words for term, words in names.items() if len(words) > 1}
+        names = {t: _spellings(t) for t in self.ctx["terms"] if t.lower() not in own}
+        self.names = {term: both for term, both in names.items() if len(both[0]) > 1}
         self.each = [d for d in detectors if d is not scanner_credential]
         self.in_paths = [d for d in detectors if d in PATH_DETECTORS]
-        self.scanners = [self._scanner] if scanner_credential in detectors else []
+        scanner = partial(self._scanner)
+        scanner.whole_batch = True  # each text on lines of its own
+        self.scanners = [scanner] if scanner_credential in detectors else []
         #: how often the scanner did not run
         self.gaps = 0
         self.answers: dict[bytes, Found] = {}  # a history holds a text many times
@@ -301,8 +331,8 @@ class _Finder:
     def _scanned(self, texts: list[str]) -> Iterator[tuple[str, Found]]:
         """What the scanner finds in each text: a process per half, not one per text."""
         hits = set()
-        if texts and self.scanners:  # the post as a whole, as :func:`findings` gives it
-            hits = self._asked(["\n".join(texts)], self.scanners)
+        if texts and self.scanners:
+            hits = self._asked(texts, self.scanners)
         if hits and len(texts) > 1:
             half = len(texts) // 2
             yield from self._scanned(texts[:half])
@@ -325,13 +355,15 @@ class _Finder:
 
     def in_path(self, path: str) -> Found:
         """The names, private repositories and credentials that the words of a path hold."""
-        words = _words(path)
+        words = _spellings(path)
         spelled = re.sub(r"[\W_]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", path))
         held = {
             self._found("registry", term)
             for term, name in self.names.items()
-            if _is_in(name, words)
+            if any(map(_is_in, name, words))
         }
+        secrets_only = [d for d in self.in_paths if d is credential and "_" in path]
+        held |= self._asked([_touched(path)], secrets_only)
         return held | self._asked([spelled], self.in_paths)
 
     def shown(self, path: str, names: Iterable[tuple[str, str]] = ()) -> str:
@@ -339,18 +371,22 @@ class _Finder:
         the ``names`` found in its file, or when a scanner found something there and could
         not be asked about the path alone."""
         names = set(names)
-        before, words = self.gaps, _words(path)
-        joined = "".join(w for w in words if not w.isdigit())
+        before, spellings = self.gaps, _spellings(path)
 
         def tells(category: str, term: str) -> bool:
             if category == "credential":  # the term is a scanner's rule
                 return self.gaps > before
-            name = [w for w in _words(term) if not w.isdigit()]
-            if name and all(w in joined for w in name):
-                return True
-            return category == "registry" and any(
-                (len(w) > 2 and w in words) or (len(w) > 3 and w in joined) for w in name
-            )
+            for name, words in zip(_spellings(term), spellings):
+                name = [w for w in name if not w.isdigit()]
+                joined = "".join(w for w in words if not w.isdigit())
+                if name and all(w in joined for w in name):
+                    return True
+                if category == "registry" and any(
+                    (len(w) > 2 and w in words) or (len(w) > 3 and w in joined)
+                    for w in name
+                ):
+                    return True
+            return False
 
         if (
             self([path])
@@ -408,7 +444,7 @@ def _read_repository(git: Git, reading: _Reading, find: _Finder, *, end: float) 
     )
     if listed is None:
         raise RuntimeError("the refs could not be listed")
-    refs = [x.split(" ", 1) for x in listed.decode("utf-8", "replace").splitlines()]
+    refs = [x.split(" ", 1) for x in listed.decode("utf-8", "replace").split("\n") if x]
     for tip, name in refs:
         if not name.startswith("refs/pull/"):  # GitHub's own names
             name = re.sub(r"^refs/(heads|tags)/", "", name)
@@ -551,7 +587,7 @@ def sweep_repository(
                 _read_repository(clone, reading, find, end=end)
             find.end = time.monotonic() + ASK_SECONDS  # to check the paths themselves
             find([path for part in (reading, packed) for _, path, _ in part.commits])
-            line = {"refs": refs, **reading.report(find.shown)}
+            line = {"status": "partial", "refs": refs, **reading.report(find.shown)}
             if package:
                 line["package"] = _package_line(about, packed, find.shown)
             # last: what could not be checked of a path counts too
