@@ -3,10 +3,11 @@
 A detector is a callable ``(text, ctx) -> [(category, term)]``. ``ctx`` carries what the
 check knows about the post: ``repo`` (the target), ``surface`` (``git commit``, ``gh issue
 create``, ``correspond send``…), ``terms`` (the registry's terms for that repo) and
-``private_slugs`` (repos known to be private). Whitespace is normalised before any detector
-runs, so a name wrapped across lines still matches. ``term`` is what a local author needs
-to reword the text; it never leaves the machine (the CLI prints it only with ``--terms``,
-and the log never holds it). A credential's term is its pattern name, never the secret.
+``private_slugs`` (repos known to be private). Whitespace is normalised before a detector
+runs, so a name wrapped across lines still matches; only an external scanner gets the
+lines as they are. ``term`` is what a local author needs to reword the text; it never
+leaves the machine (the CLI prints it only with ``--terms``, and the log never holds it).
+A credential's term is its pattern name, never the secret.
 
 - ``registry``: a term of an acquaint record the target's readers may not see;
 - ``owner-relation``: "the operator stated", "the owner's preference", "my agents"…
@@ -559,10 +560,11 @@ def scanner_credential(text, ctx):
     with ``credential_scanner_args`` for another argument list). It adds the long tail of
     vendor formats to the built-in :func:`credential`, which stays.
 
-    It runs once per check, over every text of the post together (``whole_batch``). The
-    text goes on stdin, never in argv; the report is redacted; validation is never asked
-    for; the scanner runs from a neutral folder, so a repo's own scanner config is not
-    read, and only from an absolute path outside the current folder.
+    It runs once per check, over every text of the post together (``whole_batch``), each
+    with its own line ends: a scanner's allow comment is about its line. The text goes on
+    stdin, never in argv; the report is redacted; validation is never asked for; the
+    scanner runs from a neutral folder, so a repo's own scanner config is not read, and
+    only from an absolute path outside the current folder.
 
     A scanner that is missing, fails or runs out of time is a gap, logged every time. An
     attended check carries on with the built-in patterns (and says so once on stderr);
@@ -701,12 +703,13 @@ HOUSE_UNATTENDED_DETECTORS: tuple[Detector, ...] = HOUSE_DETECTORS + (mention,)
 def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list[Finding]:
     """``[(category, term)]``, each once, found by ``detectors`` in any of ``texts``."""
     seen: list[Finding] = []
+    texts = [text or "" for text in texts]
     # a sentence wrapped in a comment is one sentence
-    texts = [re.sub(r"\s+", " ", _COMMENT.sub("\n", text or "")) for text in texts]
+    flat = [re.sub(r"\s+", " ", _COMMENT.sub("\n", text)) for text in texts]
+    # to a detector that takes the whole post at once (it starts a process) a line is a line
+    whole = [re.sub(r"\r\n?", "\n", "\n".join(texts))]
     for detect in detectors:
-        # a detector that starts a process sees the whole post once, not text by text
-        batches = ["\n".join(texts)] if getattr(detect, "whole_batch", False) else texts
-        for text in batches:
+        for text in whole if getattr(detect, "whole_batch", False) else flat:
             for hit in detect(text, ctx):
                 if hit not in seen:
                     seen.append(hit)
