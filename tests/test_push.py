@@ -327,3 +327,10 @@ def test_the_target_moved_on_since_the_last_fetch(repo, tmp_path):
 
 def _git_refs(root):
     return subprocess.run(["git", "for-each-ref"], cwd=root, capture_output=True).stdout
+
+
+
+def test_no_object_stands_in_for_another(repo):
+    commit(repo, {"a.txt": TOKEN + "\n"})
+    _git(repo, "replace", "HEAD:a.txt", "HEAD:keep.txt")
+    assert pushing(repo)[0] == push.FOUND

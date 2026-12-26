@@ -8,6 +8,9 @@ post goes out: @mentions are held, and a missing registry or any failure is ``un
 a change adds, file by file (and a PR body), one ``path: decision categories`` line per
 finding, with the same exit codes.
 ``public-text-guard pre-push REMOTE URL`` is git's ``pre-push`` hook (:mod:`pubcheck.push`).
+``public-text-guard history OWNER/REPO... [--owner OWNER] [--package]`` sweeps what
+repositories already hold (:mod:`pubcheck.history`): one JSON line each, exit 0 nothing found,
+1 something, 2 a repository not read whole.
 ``--hold TARGET`` (unattended) also files a held post as a desk item and adds its URL to
 the JSON as ``desk_item``.
 
@@ -146,6 +149,40 @@ def _parser() -> argparse.ArgumentParser:
     g.add_argument(
         "--repo-dir", help="the checkout that is pushed (default: the current directory)"
     )
+    h = sub.add_parser(
+        "history",
+        help="sweep what public repositories already hold: files, history, source package",
+    )
+    h.add_argument(
+        "repos",
+        nargs="*",
+        metavar="REPO",
+        help="OWNER/REPO, or the path of a checkout (./app), which makes its clone quick",
+    )
+    h.add_argument(
+        "--owner",
+        action="append",
+        default=[],
+        help="also every public repository of this owner, forks aside (repeatable)",
+    )
+    h.add_argument(
+        "--package",
+        action="store_true",
+        help="also the newest source package on PyPI",
+    )
+    h.add_argument(
+        "--seconds", type=float, help="the most one repository may take (default 600)"
+    )
+    h.add_argument(
+        "--out",
+        metavar="FILE",
+        help="where the lines are kept, to resume from (default: beside the check's log)",
+    )
+    h.add_argument(
+        "--again",
+        action="store_true",
+        help="read again what was read whole in the last day and has not changed",
+    )
     w = sub.add_parser(
         "sweep",
         help="audit texts already published: gather an account's public texts, scan them",
@@ -186,6 +223,8 @@ def main(argv=None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "sweep":
         return _sweep(args)
+    if args.command == "history":
+        return _history(args)
     if args.command in ("accept", "ignore"):
         return _verb(args)
     if args.command == "diff":
@@ -313,6 +352,36 @@ def _sweep(args) -> int:
         counts["fixes"] = _fix(Path(args.out), apply=args.apply)
     print(json.dumps(counts))
     return 1 if len(counts) > 1 else 0  # 1 when anything was flagged
+
+
+def _history(args) -> int:
+    """Sweep repositories: one JSON line each on stdout, as soon as it is known."""
+    from pubcheck.history import FRESH_SECONDS, SWEEP_SECONDS, exit_code, sweep_history
+
+    if not (args.repos or args.owner):
+        print("history: name a repository, or an --owner", file=sys.stderr)
+        return 2
+    if args.seconds is not None and args.seconds <= 0:
+        print("history: --seconds must be more than 0", file=sys.stderr)
+        return 2
+    lines = []
+    try:
+        for line in sweep_history(
+            args.repos,
+            owners=args.owner,
+            out=args.out,
+            package=args.package,
+            seconds=SWEEP_SECONDS if args.seconds is None else args.seconds,
+            fresh_seconds=0 if args.again else FRESH_SECONDS,
+        ):
+            print(json.dumps(line), flush=True)
+            lines.append(line)
+    except (OSError, RuntimeError, ValueError) as error:  # what was asked cannot be done
+        print(f"history: {error}", file=sys.stderr)
+        return 2
+    if any(line["names"] != "checked" for line in lines):
+        print("history: the registry's names were not all looked for", file=sys.stderr)
+    return exit_code(lines)
 
 
 def _fix(out, *, apply: bool) -> dict:

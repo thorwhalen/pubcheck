@@ -34,6 +34,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from pubcheck.base import Budget
 from pubcheck.detectors import PROFILE_WINDOW, credential, person_profile, registry
@@ -55,8 +56,11 @@ PIECE = 50_000
 #: Characters given to one check: a check per text would make a large push slow.
 BATCH_CHARS = 400_000
 MESSAGE = "(commit message)"
+MISSING = "some files were not read: git does not have them here"
 _NONE = re.compile(r"^0+$")
 _LINE = re.compile(r"\r\n|\r|\n")
+#: git, reading each object as it was published, whatever a ``refs/replace`` puts in its place.
+GIT = ("git", "--no-replace-objects")
 GITHUB = {"github.com", "www.github.com", "ssh.github.com"}
 GIST = "gist.github.com"
 
@@ -143,32 +147,54 @@ def pushed_tips(refs: Iterable[str]) -> tuple[list[str], list[str]]:
     return tips, known
 
 
-class _Git:
-    """git in one checkout, until a moment: then what runs is stopped, ``TimeoutError``."""
+@lru_cache(maxsize=1)
+def _places_in_environment() -> tuple[str, ...]:
+    """The variables that tell git which repository to use, wherever it runs."""
+    asked = ["git", "rev-parse", "--local-env-vars"]
+    names = subprocess.run(asked, capture_output=True, text=True).stdout.split()
+    return tuple(name for name in names if not name.startswith("GIT_CONFIG"))
 
-    def __init__(self, repo_dir, end: float):
-        self.repo_dir, self.end = repo_dir, end
 
-    def __call__(
-        self, *args, given: str = "", seconds: float = PUSH_SECONDS
-    ) -> bytes | None:
-        """What git prints, or ``None`` when it fails."""
-        left = self.end - time.monotonic()
-        if left <= 0:
-            raise TimeoutError
+class Git:
+    """git in one checkout, until a moment: then what runs is stopped, ``TimeoutError``.
+
+    ``alone``: in ``repo_dir`` whatever repository the environment names, as it does in a
+    hook or an alias of git's.
+    """
+
+    def __init__(
+        self,
+        repo_dir,
+        end: float,
+        *,
+        seconds: float = PUSH_SECONDS,
+        alone: bool = False,
+    ):
+        self.repo_dir, self.end, self.seconds = repo_dir, end, seconds
         # ask nobody: git push itself has just asked what there was to ask
         quiet = {
             "GIT_TERMINAL_PROMPT": "0",
             "SSH_ASKPASS": "false",
             "SSH_ASKPASS_REQUIRE": "force",
         }
+        self.env = {**os.environ, **quiet}
+        for name in _places_in_environment() if alone else ():
+            self.env.pop(name, None)
+
+    def __call__(
+        self, *args, given: str = "", seconds: float | None = None
+    ) -> bytes | None:
+        """What git prints, or ``None`` when it fails; ``seconds`` bounds this one command."""
+        left = self.end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
         done = subprocess.run(
-            ["git", "-c", "core.quotepath=off", *args],
+            [*GIT, "-c", "core.quotepath=off", *args],
             input=given.encode(),
             capture_output=True,
             cwd=self.repo_dir,
-            timeout=min(left, seconds),
-            env={**os.environ, **quiet},
+            timeout=min(left, self.seconds if seconds is None else seconds),
+            env=self.env,
         )
         return done.stdout if done.returncode == 0 else None
 
@@ -180,11 +206,12 @@ class _Git:
     def objects(self) -> Iterator[Callable]:
         """A function that gives ``(type, content)`` of an object, from one running git."""
         process = subprocess.Popen(
-            ["git", "cat-file", "--batch"],
+            [*GIT, "cat-file", "--batch"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             cwd=self.repo_dir,
+            env=self.env,
         )
         alarm = threading.Timer(max(self.end - time.monotonic(), 0), process.kill)
         alarm.start()
@@ -216,10 +243,10 @@ class _Git:
                 process.stdin.close()
 
 
-def _as_text(content: bytes) -> str | None:
+def as_text(content: bytes) -> str | None:
     """A file's content as text, whatever git calls it; ``None`` for a picture, an archive.
 
-    >>> _as_text(b"a\\0b token"), _as_text("a".encode("utf-16")), _as_text(bytes(range(32)) * 9)
+    >>> as_text(b"a\\0b token"), as_text("a".encode("utf-16")), as_text(bytes(range(32)) * 9)
     ('a\\x00b token', 'a', None)
     """
     if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -252,7 +279,7 @@ def _changes(raw: bytes) -> Iterator[tuple[str, str, list[str], str]]:
 
 
 def _already_there(
-    repo: str, remote: str, url: str, *, git: _Git, note: Callable
+    repo: str, remote: str, url: str, *, git: Git, note: Callable
 ) -> list[str]:
     """The commits the target has, by what it says itself.
 
@@ -304,16 +331,41 @@ def _already_there(
     return names + git.text("for-each-ref", form, f"refs/remotes/{remote}").split()
 
 
+def tree_texts(
+    tree: str, place: str, *, git: Git, read: Callable, gap: Callable
+) -> Iterator[tuple[str, str]]:
+    """``(place and path, text)`` of each file of ``tree``; ``gap`` is told what is not there."""
+    listed = git("ls-tree", "-r", "-z", tree)
+    if listed is None:
+        gap("the files of a commit or a tag could not be listed")
+        return
+    for entry in filter(None, listed.split(b"\0")):
+        about, _, path = entry.partition(b"\t")
+        _, kind, name = about.decode().split()
+        if kind != "blob":  # a submodule's commit
+            continue
+        found, content = read(name)
+        if found != "blob":
+            gap(MISSING)
+        path = path.decode("utf-8", "replace")
+        yield f"{place} {path}", f"{path}\n{as_text(content) or ''}"
+
+
 def published_texts(
     tips: list[str],
     known: Iterable[str],
     *,
-    git: _Git,
+    git: Git,
     note: Callable = lambda text: None,
+    gap: Callable | None = None,
+    renames: bool = True,
 ) -> Iterator[tuple[str, str]]:
     """``(place, text)`` for all that ``tips`` add to the ``known`` commits: messages, and for
-    each file a commit touches, its name and the lines it had in no parent.
+    each file a commit touches, its name and the lines it had in no parent. With ``renames``
+    a file that only moved adds nothing; without, all its lines are added at the new place.
+    ``gap`` is told of what should have been read and was not (default: ``note``).
     """
+    gap = gap or note
     with git.objects() as read:
         commits, loose, seen = [], [], set()
         for tip in tips:
@@ -322,9 +374,17 @@ def published_texts(
                 seen.add(name)
                 yield f"{tip[:8]} (tag message)", found[1].decode("utf-8", "replace")
                 name = found[1].split(b"\n", 1)[0].removeprefix(b"object ").decode()
-            (commits if found[0] == "commit" else loose).append((name, found[1]))
-        for name, content in loose:  # a tag on a file, not on a commit
-            yield f"{name[:8]} (tagged file)", _as_text(content) or ""
+            if found[0] in ("missing", "tree", "blob"):
+                loose.append((name, *found))
+            elif found[0] == "commit":
+                commits.append((name, found[1]))
+        for name, kind, content in loose:  # a tag on files, not on a commit
+            if kind == "tree":
+                yield from tree_texts(name, name[:8], git=git, read=read, gap=gap)
+            elif kind == "missing" or (text := as_text(content)) is None:
+                gap(MISSING) if kind == "missing" else note("a tagged file is binary")
+            else:
+                yield f"{name[:8]} (tagged file)", text
         if not commits:
             return
         # the target may have commits this checkout never fetched
@@ -343,7 +403,7 @@ def published_texts(
                 "--raw",
                 "--no-abbrev",
             ),
-            *("-c", "-M", "--stdin"),
+            *("-c", "-M" if renames else "--no-renames", "--stdin"),
             given=revisions,
         )
         if messages is None or changes is None:
@@ -354,12 +414,15 @@ def published_texts(
         pictures = 0
         for commit, path, before, now in _changes(changes):
             place = f"{commit[:8]} {path}"
-            text = _as_text(read(now)[1])
+            kind, content = read(now)
+            if kind != "blob":
+                gap(MISSING)
+            text = as_text(content)
             if text is None:
                 pictures += 1
                 yield place, path
                 continue
-            olds = (_as_text(read(old)[1]) for old in before if not _NONE.match(old))
+            olds = (as_text(read(old)[1]) for old in before if not _NONE.match(old))
             had = {line for old in olds if old for line in _LINE.split(old)}
             yield (
                 place,
@@ -369,7 +432,52 @@ def published_texts(
             note(f"{pictures} binary file(s) checked by name only")
 
 
-def own_names(repo: str, *, git: _Git) -> frozenset[str]:
+def judged(
+    texts: Iterable[tuple[str, str]], ask: Callable[[list[str]], set], *, end: float
+) -> Iterator[tuple[str | None, set]]:
+    """``(place, found)`` for each of ``texts``, ``(place, text)``, where ``ask`` finds something.
+
+    ``ask`` is asked once for a batch of texts, then text by text to say where, until the
+    moment ``end``: then a batch known to hold something comes back once, its place ``None``,
+    and ``TimeoutError`` is raised. When reading ``texts`` fails, what was read is judged first.
+
+    >>> said = judged([("a", "x"), ("b", "BAD")], lambda ts: {t for t in ts if t == "BAD"},
+    ...     end=time.monotonic() + 9)
+    >>> list(said)
+    [('b', {'BAD'})]
+    """
+
+    def judge(batch):
+        if not batch:
+            return
+        if time.monotonic() > end:
+            raise TimeoutError
+        if not (whole := ask([text for _, text in batch])):
+            return
+        for place, text in batch:
+            if time.monotonic() > end:
+                yield None, whole
+                raise TimeoutError
+            if found := ask([text]):
+                yield place, found
+
+    batch, size, failed = [], 0, None
+    try:
+        for place, text in texts:
+            for piece in pieces(text):
+                batch.append((place, piece))
+                size += len(piece)
+                if size > BATCH_CHARS:
+                    full, batch, size = batch, [], 0
+                    yield from judge(full)
+    except Exception as error:
+        failed = error
+    yield from judge(batch)
+    if failed:
+        raise failed
+
+
+def own_names(repo: str, *, git: Git) -> frozenset[str]:
     """The writer's own names, no news to anybody: the repository's owner, git's ``user.name``."""
     full = git.text("config", "user.name").strip()
     return frozenset(n.lower() for n in (repo.split("/")[0], full, *full.split()) if n)
@@ -419,7 +527,7 @@ def check_push(
         return report
     report.confirmed_public = private is False
     end = time.monotonic() + seconds
-    git = _Git(repo_dir, end)
+    git = Git(repo_dir, end)
     own = own_names(repo, git=git)
 
     def ask(texts) -> set[str]:
@@ -443,38 +551,22 @@ def check_push(
             if not (category == "registry" and term.lower() in own)
         }
 
-    def judge(batch) -> None:
-        """One check for the batch; then a check per text, to say where, while time allows."""
-        if not batch:
-            return
-        if time.monotonic() > end:
-            raise TimeoutError
-        if not (whole := ask([text for _, text in batch])):
-            return
-        for place, text in batch:
-            if time.monotonic() > end:
-                report.findings.append(("(somewhere in this push)", tuple(sorted(whole))))
-                raise TimeoutError
-            if found := ask([text]):
-                report.findings.append((place, tuple(sorted(found))))
+    def added() -> Iterator[tuple[str, str]]:
+        there = _already_there(repo, remote, url, git=git, note=report.note)
+        total = 0
+        for place, text in published_texts(
+            tips, known + there, git=git, note=report.note
+        ):
+            if total + len(text) > max_chars:
+                report.note(f"{place} was not read: the push is too large")
+                continue
+            total += len(text)
+            yield place, text
 
-    batch, size, total = [], 0, 0
     try:
-        try:
-            known += _already_there(repo, remote, url, git=git, note=report.note)
-            for place, text in published_texts(tips, known, git=git, note=report.note):
-                if total + len(text) > max_chars:
-                    report.note(f"{place} was not read: the push is too large")
-                    continue
-                total += len(text)
-                for piece in pieces(text):
-                    batch.append((place, piece))
-                    size += len(piece)
-                    if size > BATCH_CHARS:
-                        full, batch, size = batch, [], 0
-                        judge(full)
-        finally:
-            judge(batch)
+        for place, found in judged(added(), ask, end=end):
+            place = place or "(somewhere in this push)"
+            report.findings.append((place, tuple(sorted(found))))
     except (TimeoutError, subprocess.TimeoutExpired):
         report.note(f"part of it was not read: {seconds:.0f} seconds were not enough")
     except Exception as error:  # the type only: a message can echo the text
