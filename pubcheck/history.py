@@ -114,6 +114,17 @@ KEY_FILE = "history.key"
 KEY_BYTES = 16
 #: A name of so many letters is looked for inside the words of a path too.
 LONG_NAME = 8
+#: Letters that do not come apart into a plain one and its accent.
+PLAIN = str.maketrans(
+    {"\u00f8": "oe", "\u00e6": "ae", "\u0153": "oe", "\u0142": "l", "\u0131": "i"}
+    | {"\u0111": "d", "\u00f0": "d", "\u00fe": "th"}
+    | {"\u00d8": "Oe", "\u00c6": "Ae", "\u0152": "Oe", "\u0141": "L"}
+    | {"\u0110": "D", "\u00d0": "D", "\u00de": "Th"}
+)
+#: A long run of letters and digits: more likely a key, whatever its form, than a name.
+OPAQUE = re.compile(r"(?=[A-Za-z]*[0-9])(?=[0-9]*[A-Za-z])[A-Za-z0-9]{16,}")
+#: Pieces between underscores that are looked at together.
+PIECES = 12
 #: What the words of a path are searched for: the others look for sentences.
 PATH_DETECTORS = (registry, private_ref, credential)
 ENTITY_KINDS = ("person", "org", "project")
@@ -239,36 +250,43 @@ def _words(text: str) -> list[str]:
     >>> _words("notes/Zo\u00eb_Mueller-AdaLOVELACE%20XMLFile2.txt")
     ['notes', 'zoe', 'mueller', 'ada', 'lovelace', 'xml', 'file', '2', 'txt']
     """
-    text = unicodedata.normalize("NFKD", unquote(text))
+    text = unicodedata.normalize("NFKD", unquote(text)).translate(PLAIN)
     text = "".join(c for c in text if not unicodedata.combining(c))
     text = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", text).casefold()
     return re.findall(r"[^\W\d_]+|\d+", text)
 
 
 def _spellings(text: str) -> tuple[list[str], list[str]]:
-    """The words of ``text``, and the same with an umlaut written with an e or without.
+    """The words of ``text``, and the same with no e, which an umlaut is written with or
+    without; the words themselves again when too little would be left to tell a name by.
 
-    >>> _spellings("Zoe M\u00fcller")[1] == _spellings("zoe-mueller")[1]
+    >>> _spellings("Zoe M\u00fcller")[1] == _spellings("zoe-mueller")[1] == ["zo", "mullr"]
     True
+    >>> _spellings("Lee Dee")
+    (['lee', 'dee'], ['lee', 'dee'])
     """
     words = _words(text)
-    return words, [re.sub(r"([aou])e", r"\1", word) for word in words]
+    short = [word.replace("e", "") for word in words]
+    return words, short if all(short) and len("".join(short)) > 3 else words
 
 
 def _touched(path: str) -> str:
-    """The pieces of ``path`` from one underscore on, up to four together or to its end: a
-    credential's pattern does not see one that an underscore touches.
+    """The pieces of ``path`` from one underscore on, some together or to its end, and what
+    follows each dash: a credential's pattern does not see one that these touch.
 
     >>> _touched("old_gh_key").split()
     ['old', 'old_gh', 'old_gh_key', 'gh', 'gh_key', 'key']
+    >>> _touched("old-gh-key").split()
+    ['old-gh-key', 'gh-key', 'key']
     """
     parts = path.split("_")
     last = len(parts)
-    return "\n".join(
+    pieces = (
         "_".join(parts[i:j])
         for i in range(last)
-        for j in sorted({*range(i + 1, min(i + 4, last) + 1), last})
+        for j in sorted({*range(i + 1, min(i + PIECES, last) + 1), last})
     )
+    return "\n".join([*pieces, *(path[dash.end() :] for dash in re.finditer("-+", path))])
 
 
 def _is_in(name: list[str], path: list[str]) -> bool:
@@ -280,8 +298,9 @@ def _is_in(name: list[str], path: list[str]) -> bool:
     (True, False, False)
     """
     joined = "".join(name)
+    # one letter less: the e of an umlaut may be gone
     return f" {' '.join(name)} " in f" {' '.join(path)} " or (
-        len(joined) >= LONG_NAME and joined in "".join(path)
+        len(joined) >= LONG_NAME - 1 and joined in "".join(path)
     )
 
 
@@ -362,14 +381,14 @@ class _Finder:
             for term, name in self.names.items()
             if any(map(_is_in, name, words))
         }
-        secrets_only = [d for d in self.in_paths if d is credential and "_" in path]
+        secrets_only = [d for d in self.in_paths if d is credential]
         held |= self._asked([_touched(path)], secrets_only)
         return held | self._asked([spelled], self.in_paths)
 
     def shown(self, path: str, names: Iterable[tuple[str, str]] = ()) -> str:
         """``path`` as it may be reported: an id when it holds a finding, or a part of one of
         the ``names`` found in its file, or when a scanner found something there and could
-        not be asked about the path alone."""
+        not be asked about the path alone; and when it holds what may be a key."""
         names = set(names)
         before, spellings = self.gaps, _spellings(path)
 
@@ -389,7 +408,8 @@ class _Finder:
             return False
 
         if (
-            self([path])
+            OPAQUE.search(path)
+            or self([path])
             or self.in_path(path)
             or any(tells(category, term) for category, term in names)
         ):

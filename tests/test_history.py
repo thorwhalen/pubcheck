@@ -127,6 +127,9 @@ def test_the_report_never_holds_the_text(github, sweep, tmp_path, monkeypatch):
         ("Ren\u00e9 Quux", "Ren\u00e9Quux.txt"),
         ("Paolo Esposito", "paoloesposito.txt"),
         ("Jo\u00ebl B\u00e4r", "joel_baer.txt"),
+        ("Jo\u00ebl B\u00f6hm", "joelboehm.txt"),
+        ("Jan L\u00fcer", "jan_lueer.txt"),
+        ("\u0141ukasz Kowal", "lukasz_kowal.txt"),
     ],
 )
 def test_a_name_that_only_a_path_holds_is_found(github, sweep, monkeypatch, name, path):
@@ -152,6 +155,10 @@ def test_a_name_that_only_a_path_holds_is_found(github, sweep, monkeypatch, name
         ("Ada Evans", "adaevans.txt"),
         ("Joe Quux", "joe.txt"),
         ("Sue Quux", "sue-notes.txt"),
+        ("Lea Erdm\u00fcller", "leaerdmueller.txt"),
+        ("Bo L\u00fcer", "bo_lueer.txt"),
+        ("S\u00f8ren B\u00f8gh", "soren-bogh.txt"),
+        ("\u0141ukasz Wa\u0142\u0119sa", "lukasz_walesa.txt"),
     ],
 )
 def test_a_path_with_a_part_of_a_name_found_in_it(github, sweep, monkeypatch, name, path):
@@ -178,6 +185,17 @@ def test_a_secret_that_an_underscore_touches_in_a_path(github, sweep):
     push(work, "main", f"HEAD:refs/heads/fix_{TOKEN}")
     [line] = sweep()
     assert TOKEN not in json.dumps(line) and history.REF_NAME in entries(line)
+
+
+def test_a_long_run_of_letters_and_digits_in_a_path_is_not_shown(github, sweep):
+    value, web = "Zq7" * 6, "eyJ" + "hbGciOiJI" * 2 + "." + "eyJ" + "zdWIi" * 4 + ".A1b2c3d4e5f6"
+    paths = {f"old-{value}.txt": f"api_key={value}\n", f"run-{web}.txt": web + "\n"}
+    commit(work := github(), {**paths, "2026-12-26-a_long-file-name.txt": TOKEN + "\n"})
+    push(work, "main", f"HEAD:refs/heads/fix-{web}")
+    [line] = sweep()
+    said = json.dumps(line)
+    assert value not in said and web not in said and "a_long-file-name" in said
+    assert history.REF_NAME in entries(line)
 
 
 def test_the_label_of_a_message_is_no_path(github, sweep, monkeypatch):
