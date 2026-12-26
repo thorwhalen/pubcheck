@@ -1,4 +1,4 @@
-"""An external scanner reads a text line by line, whatever the command."""
+"""What an external scanner is given of a text, whatever the command."""
 
 import io
 import json
@@ -91,17 +91,19 @@ def test_the_other_detectors_still_read_across_lines():
 @pytest.mark.parametrize(
     "text, given",
     [
-        ("a\n\n  b", "a\n\n b"),
-        ("key =\t   'v'", "key = 'v'"),
-        ("# key =\n#    'v'", "# key =\n 'v'"),
+        ("key =\t   'v'\n", "key = 'v'\n"),
+        ("a\n\n  b", "a\n\n b\nnext\na b"),
+        ("# key =\n#    'v'", "# key =\n 'v'\nnext\n# key = 'v'"),
+        ("a\nk # x:allow\nb", "a\nk # x:allow\nb\nnext\na b"),
     ],
 )
-def test_a_run_of_blanks_in_a_line_is_one(text, given, monkeypatch):
+def test_by_line_and_on_one_line(text, given, monkeypatch):
     seen = []
     scan = lambda scanner, conf, text, ctx: seen.append(text) or []
     monkeypatch.setattr("pubcheck.detectors._run_scanner", scan)
     d.findings([text, "next"], {"settings": {"credential_scanner": "fake"}})
-    assert seen == [given + "\nnext"]
+    [seen] = seen
+    assert seen == (given if "next" in given else given + "\nnext")
 
 
 @pytest.mark.skipif(not shutil.which("betterleaks"), reason="betterleaks is not installed")
@@ -115,5 +117,13 @@ def test_the_real_scanner_reads_lines_too(monkeypatch):
     assert key not in json.dumps(apart)
     assert d.findings([f"a {key} # gitleaks:allow\n"], ctx, detectors=scan) == []
     value = '"' + "0f3a9c71" + "e5b2d846" * 3 + '"'
-    for before in ("datadog =         ", "datadog =\n        ", "# datadog =\n#   "):
+    for before in (
+        "datadog =         ",
+        "datadog =\n        ",
+        "# datadog =\n#   ",
+        "datadog =" + "\n" * 6,
+        "# Datadog\nDD_X = ",
+        "## Datadog\n\nstaging: ",
+    ):
         assert d.findings([before + value], ctx, detectors=scan), before
+        assert d.findings([f"{before}{value} # gitleaks:allow"], ctx, detectors=scan) == []

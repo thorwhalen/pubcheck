@@ -4,8 +4,8 @@ A detector is a callable ``(text, ctx) -> [(category, term)]``. ``ctx`` carries 
 check knows about the post: ``repo`` (the target), ``surface`` (``git commit``, ``gh issue
 create``, ``correspond send``…), ``terms`` (the registry's terms for that repo) and
 ``private_slugs`` (repos known to be private). Whitespace is normalised before a detector
-runs, so a name wrapped across lines still matches; an external scanner gets each
-line as a line. ``term`` is what a local author needs to reword the text; it never
+runs, so a name wrapped across lines still matches; an external scanner gets the
+lines too. ``term`` is what a local author needs to reword the text; it never
 leaves the machine (the CLI prints it only with ``--terms``, and the log never holds it).
 A credential's term is its pattern name, never the secret.
 
@@ -199,6 +199,8 @@ PROFILE_KINDS_WEAK = 5
 PROFILE_WINDOW = 1500
 #: The start of a commented line, taken out so that a sentence wrapped in a comment is whole.
 _COMMENT = re.compile(r"\n[ \t]*(?:#+|//+|\*|>)[ \t]?")
+#: A line that a comment excuses from a secret scanner (``gitleaks:allow``).
+_ALLOWED_LINE = re.compile(r"[^\n]*\w:allow\b[^\n]*")
 _QUOTED = re.compile(r"```.*?```|\"[^\"]*\"|“[^”]*”|`[^`]*`", re.S)
 _CODE = re.compile(r"```.*?```|`[^`]*`", re.S)
 
@@ -560,8 +562,8 @@ def scanner_credential(text, ctx):
     with ``credential_scanner_args`` for another argument list). It adds the long tail of
     vendor formats to the built-in :func:`credential`, which stays.
 
-    It runs once per check, over every text of the post together (``whole_batch``), each
-    line by line: a scanner's allow comment is about its line. The text goes on
+    It runs once per check, over every text of the post together (``whole_batch``), by line
+    and on one line without the lines an allow comment excuses. The text goes on
     stdin, never in argv; the report is redacted; validation is never asked for; the
     scanner runs from a neutral folder, so a repo's own scanner config is not read, and
     only from an absolute path outside the current folder.
@@ -707,9 +709,16 @@ def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list
     # a sentence wrapped in a comment is one sentence
     bare = [_COMMENT.sub("\n", text) for text in texts]
     flat = [re.sub(r"\s+", " ", text) for text in bare]
-    # a detector that starts a process sees the whole post once, and its lines as lines; a
-    # run of blanks is one there too: scanners allow only a few before a value
-    whole = [re.sub(r"[^\S\n]+", " ", "\n".join(bare))]
+    # a detector that starts a process sees the whole post once, in two forms: by line, as an
+    # allow comment is about its line, and each text on one line, as a value may be lines away
+    # from its name (a scanner bounds the lines and the blanks between them)
+    lines = [re.sub(r"[^\S\n]+", " ", text) for text in bare]
+    lines += [
+        re.sub(r"\s+", " ", _ALLOWED_LINE.sub("", text))
+        for text in bare
+        if "\n" in text.strip()
+    ]
+    whole = ["\n".join(lines)]
     for detect in detectors:
         for text in whole if getattr(detect, "whole_batch", False) else flat:
             for hit in detect(text, ctx):
