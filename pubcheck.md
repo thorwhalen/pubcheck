@@ -1,4 +1,4 @@
-> built 2026-12-26 10:12 UTC from 99ee3ca (main) · pubcheck 0.0.27. Details: build_info.json
+> built 2026-12-26 10:38 UTC from fd7c837 (main) · pubcheck 0.0.27. Details: build_info.json
 
 # index.html.md
 
@@ -2960,7 +2960,7 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-26 10:12 UTC** from commit 99ee3ca on branch main, for **pubcheck 0.0.27** (from pyproject.toml).
+This documentation was built on **2026-12-26 10:38 UTC** from commit fd7c837 on branch main, for **pubcheck 0.0.27** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2969,9 +2969,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 99ee3caa786e6a6dda42c8dc143963986e911fd0 |
+| Commit              | fd7c837ffdc2d3916dbe018b10a08a18885edf21 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.27                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/thorwhalen/pubcheck   |
 
@@ -2980,9 +2980,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 51932692114                                                                   |
+| Run          | 51935588016                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2931d1463f16cad786566edb1d98b0e465972a29 (in the history of the built commit) |
+| Event commit | fd7c837ffdc2d3916dbe018b10a08a18885edf21 (in the history of the built commit) |
 
 ## Tools
 
@@ -3013,7 +3013,7 @@ Latest release: 0.0.27, the same as the documented version.
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 99ee3caa786e6a6dda42c8dc143963986e911fd0
+git checkout fd7c837ffdc2d3916dbe018b10a08a18885edf21
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
