@@ -61,7 +61,7 @@ It gathers every issue and PR the owners' accounts created or updated in the win
 
 ## History: sweep what a repository already holds
 
-The other commands look at texts, or at what a change adds. `history` reads what is public already: the current files, every commit message, tag message, note and added line of all branches, tags and pull requests, and with `--package` the newest source package on PyPI, which often ships files nobody thinks of as published.
+The other commands look at texts, or at what a change adds. `history` reads what is public already: the current files, every commit message, tag message, note and added line of all branches, tags and pull requests, the names of the branches and tags, and with `--package` the newest source package on PyPI, which often ships files nobody thinks of as published.
 
 ```bash
 public-text-guard history octo/app octo/site --package
@@ -77,8 +77,8 @@ It prints one JSON line per repository, and never the text it found:
 ```
 
 - A finding is a category, a path and what was found there: the pattern of a credential, `person:` or `org:` and an id for a name of the registry, `text:` and an id for a phrase or a path. With it: how many commits publish it, the first of them, and whether the default branch's file, read whole as it is now, still shows it.
-- The ids are made with a key that stays on this machine. They are the same from one run to the next, so two reports can be compared, and they tell nobody else what they stand for. A path that holds what was found is replaced by an id too. To see the text itself, open the file on your own machine: `git show 1a2b3c4d:config.py`.
-- `status` is `whole`, `partial` or `failed` (`unread` says why), `private` or `fork` (left out; a fork you name is read). `names` says whether the registry's names were looked for: a machine without `acquaint` says `not checked`, and `"counts": {}` there says nothing about names.
+- The ids are made with a key that stays on this machine. They are the same from one run to the next, so two reports can be compared, and they tell nobody else what they stand for. A path that holds what was found, or a part of a name found in its file, is replaced by an id too. To see the text itself, open the file on your own machine: `git show 1a2b3c4d:config.py`, or `git show --stat 1a2b3c4d` for the files of a commit when the path is withheld.
+- `status` is `whole`, `partial` or `failed` (`unread` says why, the package's own for the package), `private` or `fork` (left out; a fork you name is read). `names` says whether the registry's names were looked for: a machine without `acquaint` says `not checked`, and `"counts": {}` there says nothing about names.
 - A miss stays public and a false alarm costs a look, so every detector runs and nothing is masked: expect findings in test data and generated files, and sort them by category and path.
 - One repository may take 600 seconds (`--seconds`), its clone and its package included. The package comes first, then the current files, then the history from the newest commit back, so when time ran out it is the oldest part that is missing. Count two to three minutes for 80 MB of history; a branch of built documentation is often most of it.
 - Each repository is cloned to a temporary folder, one at a time. For one you have on disk, name the checkout (`./app`, with its leading `.`, `/` or `~`): the clone takes its objects from there and is quick, and what you never pushed is not read.

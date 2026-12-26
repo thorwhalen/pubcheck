@@ -59,6 +59,8 @@ MESSAGE = "(commit message)"
 MISSING = "some files were not read: git does not have them here"
 _NONE = re.compile(r"^0+$")
 _LINE = re.compile(r"\r\n|\r|\n")
+#: git, reading each object as it was published, whatever a ``refs/replace`` puts in its place.
+GIT = ("git", "--no-replace-objects")
 GITHUB = {"github.com", "www.github.com", "ssh.github.com"}
 GIST = "gist.github.com"
 
@@ -187,7 +189,7 @@ class Git:
         if left <= 0:
             raise TimeoutError
         done = subprocess.run(
-            ["git", "-c", "core.quotepath=off", *args],
+            [*GIT, "-c", "core.quotepath=off", *args],
             input=given.encode(),
             capture_output=True,
             cwd=self.repo_dir,
@@ -204,7 +206,7 @@ class Git:
     def objects(self) -> Iterator[Callable]:
         """A function that gives ``(type, content)`` of an object, from one running git."""
         process = subprocess.Popen(
-            ["git", "cat-file", "--batch"],
+            [*GIT, "cat-file", "--batch"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -329,20 +331,6 @@ def _already_there(
     return names + git.text("for-each-ref", form, f"refs/remotes/{remote}").split()
 
 
-def spelled_out(path: str) -> str:
-    """The words of a path, as a name in it would be written in a text.
-
-    >>> spelled_out("notes/ada_lovelace-AdaLovelace.txt")
-    'notes ada lovelace Ada Lovelace txt'
-    """
-    return re.sub(r"[\W_]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", path)).strip()
-
-
-def file_text(path: str, lines: str) -> str:
-    """What is checked of a file: its name, the words in it, and ``lines``."""
-    return f"{path}\n{spelled_out(path)}\n{lines}"
-
-
 def tree_texts(
     tree: str, place: str, *, git: Git, read: Callable, gap: Callable
 ) -> Iterator[tuple[str, str]]:
@@ -360,7 +348,7 @@ def tree_texts(
         if found != "blob":
             gap(MISSING)
         path = path.decode("utf-8", "replace")
-        yield f"{place} {path}", file_text(path, as_text(content) or "")
+        yield f"{place} {path}", f"{path}\n{as_text(content) or ''}"
 
 
 def published_texts(
@@ -384,8 +372,7 @@ def published_texts(
             name = tip
             while (found := read(name))[0] == "tag" and name not in seen:
                 seen.add(name)
-                message = found[1].partition(b"\n\n")[2]  # after who made it, and when
-                yield f"{tip[:8]} (tag message)", message.decode("utf-8", "replace")
+                yield f"{tip[:8]} (tag message)", found[1].decode("utf-8", "replace")
                 name = found[1].split(b"\n", 1)[0].removeprefix(b"object ").decode()
             if found[0] in ("missing", "tree", "blob"):
                 loose.append((name, *found))
@@ -433,12 +420,14 @@ def published_texts(
             text = as_text(content)
             if text is None:
                 pictures += 1
-                yield place, file_text(path, "")
+                yield place, path
                 continue
             olds = (as_text(read(old)[1]) for old in before if not _NONE.match(old))
             had = {line for old in olds if old for line in _LINE.split(old)}
-            added = "\n".join(x for x in _LINE.split(text) if x not in had)
-            yield place, file_text(path, added)
+            yield (
+                place,
+                "\n".join([path, *(x for x in _LINE.split(text) if x not in had)]),
+            )
         if pictures:
             note(f"{pictures} binary file(s) checked by name only")
 

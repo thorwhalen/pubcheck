@@ -114,15 +114,107 @@ def test_the_report_never_holds_the_text(github, sweep, tmp_path, monkeypatch):
     assert sweep(fresh_seconds=0)[0]["found"] == line["found"]  # the ids stay
 
 
-@pytest.mark.parametrize("path", ["zed_quux.md", "zed-quux-cv.txt", "ZedQuux/x.txt"])
-def test_a_name_that_only_a_path_holds_is_found(github, sweep, monkeypatch, path):
-    monkeypatch.setattr(history, "vocabulary", lambda **k: (ADA, True))
+@pytest.mark.parametrize(
+    "name, path",
+    [
+        ("Zed Quux", "zed_quux.md"),
+        ("Zed Quux", "zed-quux-cv.txt"),
+        ("Zed Quux", "ZedQuux/x.txt"),
+        ("Zed Quux", "ZEDQuux.txt"),
+        ("Zed Quux", "Zed%20Quux.txt"),
+        ("Zed-Lee Quux", "zed_lee_quux.txt"),
+        ("Zed O'Quux", "zed_oquux.txt"),
+        ("Ren\u00e9 Quux", "Ren\u00e9Quux.txt"),
+    ],
+)
+def test_a_name_that_only_a_path_holds_is_found(github, sweep, monkeypatch, name, path):
+    rows = [{"term": name, "entity": "person:z"}]
+    monkeypatch.setattr(history, "vocabulary", lambda **k: (rows, True))
     work = github()
     (work / path).parent.mkdir(exist_ok=True)
     commit(work, {path: "clean\n"})
     push(work)
     [line] = sweep()
     assert line["counts"] == {"registry": 1} and "uux" not in json.dumps(line)
+
+
+@pytest.mark.parametrize(
+    "name, path",
+    [
+        ("Zed Quux", "cv-quux-2020.txt"),
+        ("Zed K. Quux", "zed-quux.txt"),
+        ("Zo\u00eb M\u00fcller", "zoe-muller.txt"),
+        ("Zo\u00eb M\u00fcller", "zoe-mueller.txt"),
+        ("Zo\u00eb M\u00fcller", "mu\u0308ller.txt"),
+        ("Quux Bar Ltd", "quuxbar.txt"),
+    ],
+)
+def test_a_path_with_a_part_of_a_name_found_in_it(github, sweep, monkeypatch, name, path):
+    rows = [{"term": name, "entity": "person:z"}]
+    monkeypatch.setattr(history, "vocabulary", lambda **k: (rows, True))
+    commit(work := github(), {path: f"by {name}\n", "fine.txt": f"by {name}\n"})
+    push(work)
+    paths = set(entries(sweep()[0], "registry"))
+    assert len(paths) == 2 and "fine.txt" in paths and path not in paths
+
+
+def test_a_path_that_names_a_private_repository(github, sweep, monkeypatch):
+    monkeypatch.setattr(history, "cached_visibility", lambda: {"clientco/merger": True})
+    said = "see clientco/merger\n"
+    commit(work := github(), {"clientco_merger.md": said, "fine.txt": said})
+    push(work)
+    paths = set(entries(sweep()[0], "private-ref"))
+    assert len(paths) == 2 and "fine.txt" in paths and "clientco_merger.md" not in paths
+
+
+def test_harmless_paths_are_shown(github, sweep, monkeypatch):
+    """Parts of words, digits, phrases, and the owner's own name hold nobody's."""
+    terms = ["Project 42", "Li Na", "Base 10", "Tee Vee", "Max Power"]
+    rows = [{"term": t, "entity": f"person:{n}"} for n, t in enumerate(terms)]
+    monkeypatch.setattr(history, "vocabulary", lambda **k: (rows, True))
+    monkeypatch.setattr(history, "own_names", lambda *a, **k: frozenset(["tee vee"]))
+    names = ["pyproject.txt", "linalg.py", "database.py", "teevee.txt", "my_client.py"]
+    commit(work := github(), {name: TOKEN + "\n" for name in names})
+    named(work, "teevee-tools")
+    [line] = sweep(package=True, fetch=pypi(b""))
+    assert set(entries(line)) == set(names) and line["counts"] == {"credential": 5}
+    assert line["package"]["name"] == "teevee-tools" and line["status"] == "whole"
+
+
+def test_the_names_of_branches_and_tags(github, sweep, monkeypatch):
+    monkeypatch.setattr(history, "vocabulary", lambda **k: (ADA, True))
+    work = github()
+    push(work, f"HEAD:refs/heads/{TOKEN}", "HEAD:refs/tags/by/Zed_Quux")
+    [line] = sweep()
+    assert line["counts"] == {"credential": 1, "registry": 1}
+    [entry] = entries(line)[history.REF_NAME].values()
+    assert entry["current"] is True and entry["commits"] == 1
+    assert TOKEN not in json.dumps(line) and "uux" not in json.dumps(line)
+
+
+@pytest.mark.parametrize("replaced", ["HEAD", "HEAD:a.txt"])
+def test_no_object_stands_in_for_another(github, sweep, replaced):
+    commit(work := github(), {"a.txt": TOKEN + "\n"})
+    other = {"HEAD": "HEAD~1", "HEAD:a.txt": "HEAD:keep.txt"}[replaced]
+    push(work)
+    _git(work, "replace", replaced, other)
+    push(work, "refs/replace/*:refs/replace/*")
+    entry = entries(sweep()[0])["a.txt"]["github_token"]
+    assert entry["current"] is True and entry["commits"] == 1
+
+
+def test_the_ids_are_made_with_this_machines_key(github, sweep, tmp_path):
+    commit(work := github(), {"a.txt": "see /home/anyone/x\n"})
+    push(work)
+    ids = lambda: list(entries(sweep(fresh_seconds=0)[0], "abs-path")["a.txt"])
+    first = ids()
+    key = tmp_path / "state" / history.KEY_FILE
+    assert ids() == first and stat.S_IMODE(key.stat().st_mode) == 0o600
+    key.unlink()
+    assert ids() != first
+    key.write_text("")
+    with pytest.raises(RuntimeError):
+        ids()
 
 
 def test_a_record_with_no_kind_is_not_named(github, sweep, monkeypatch):
@@ -239,6 +331,8 @@ def test_out_of_time_says_so_and_does_not_claim_what_it_did_not_see(github, swee
     assert line["status"] == "failed" and "0 seconds" in line["unread"][0]
 
     def slow(text, ctx):  # time runs out in the first question
+        if TOKEN not in text:
+            return []
         history.time.sleep(1.5)
         return [("credential", "slow")]
 
@@ -289,6 +383,35 @@ def test_the_scanner_is_not_started_for_every_text(github, sweep, tmp_path, monk
     [line] = sweep()
     assert entries(line)["40.txt"]["fake:odd"]["current"] is True
     assert set(entries(line)) == {"40.txt"} and len(runs) < 40
+
+
+@pytest.mark.parametrize("fails", ["at first", "at the end"])
+def test_a_scanner_that_stops_for_a_while(github, sweep, tmp_path, monkeypatch, fails):
+    (tmp_path / "with.toml").write_text('credential_scanner = "fake"\n')
+    monkeypatch.setenv("PUBCHECK_CONFIG", str(tmp_path / "with.toml"))
+    reported, runs = [], []
+    report = history._Reading.report
+    monkeypatch.setattr(
+        history._Reading, "report", lambda *a: reported.append(1) or report(*a)
+    )
+
+    def scan(scanner, conf, text, ctx):
+        runs.append(text)
+        paths_only = "ODDKEY-7.txt" in text and "\n" not in text and " x" not in text
+        if (fails == "at the end" and paths_only) or (
+            fails == "at first" and "keep.txt" in text and not runs[:-1].count(text)
+            and sum("keep.txt" in t for t in runs) == 1
+        ):
+            raise history.ScannerUnavailable("no")
+        return [{"RuleID": "odd"}] * text.count("ODDKEY")
+
+    monkeypatch.setattr("pubcheck.detectors._run_scanner", scan)
+    commit(work := github(), {"a.txt": "ODDKEY x\n", "ODDKEY-7.txt": "ODDKEY x\n"})
+    push(work)
+    [line] = sweep()
+    assert line["status"] == "partial" and "ODDKEY" not in json.dumps(line)
+    if fails == "at first":  # found in the history, and not said to be gone
+        assert entries(line)["a.txt"]["fake:odd"]["current"] is None
 
 
 def test_what_was_read_before_an_error_is_judged(github, sweep, monkeypatch):
@@ -352,6 +475,8 @@ def test_a_second_run_reads_only_what_it_has_to(github, sweep, monkeypatch, tmp_
     seen, before = again()
     assert seen == {"octo/app", "octo/other"}
     assert again() == (set(), before)
+    push(work, "HEAD:refs/pull/1/merge")  # GitHub's own, made anew all the time
+    assert again() == (set(), before)
     commit(work, {"b.txt": "b\n"})
     push(work)
     assert again()[0] == {"octo/app"}
@@ -366,6 +491,13 @@ def test_a_second_run_reads_only_what_it_has_to(github, sweep, monkeypatch, tmp_
     (tmp_path / "new.toml").write_text('private_patterns = ["ordinary"]\n')
     monkeypatch.setenv("PUBCHECK_CONFIG", str(tmp_path / "new.toml"))
     assert again(package=True)[0] == {"octo/app", "octo/other"}
+
+
+def test_a_kept_line_is_bound_to_the_version_and_the_detectors(monkeypatch):
+    before = history._rules(history.HISTORY_DETECTORS)
+    assert history._rules(history.HISTORY_DETECTORS[1:]) != before
+    monkeypatch.setattr(history, "version", lambda name: "99")
+    assert history._rules(history.HISTORY_DETECTORS) != before
 
 
 def test_a_repository_not_read_whole_is_read_again(github, sweep):
@@ -427,10 +559,11 @@ def test_what_a_checkout_never_pushed_is_not_published(github, sweep, monkeypatc
     assert line["repo"] == "octo/app" and line["status"] == "whole"
     assert set(entries(line)) == {"pushed.txt"}
     assert refs().stdout == before
-    monkeypatch.setenv("GIT_DIR", str(work / ".git"))  # as in a hook, or an alias of git's
-    [line] = sweep(str(work), fresh_seconds=0)
-    assert set(entries(line)) == {"pushed.txt"}
-    monkeypatch.delenv("GIT_DIR")
+    for elsewhere in (work, github("octo/other")):  # as in a hook, or an alias of git's
+        monkeypatch.setenv("GIT_DIR", str(elsewhere / ".git"))
+        [line] = sweep(str(work), fresh_seconds=0)
+        assert line["status"] == "whole" and set(entries(line)) == {"pushed.txt"}
+        monkeypatch.delenv("GIT_DIR")
     assert refs().stdout == before
 
 
@@ -467,6 +600,7 @@ def test_a_linked_worktree_lends_its_objects(github, sweep, tmp_path, monkeypatc
         return real(git)
 
     monkeypatch.setattr(history.Git, "objects", spy)
+    monkeypatch.setenv("GIT_DIR", str(github("octo/other") / ".git"))
     assert sweep(str(tmp_path / "linked"))[0]["status"] == "whole"
     assert str(work / ".git") in lent[0]
 
@@ -481,7 +615,23 @@ def test_a_file_git_does_not_have_is_said(repo):
     list(history.published_texts([sha(repo)], [], git=git, gap=gaps.append))
     with git.objects() as read:
         list(history.tree_texts("HEAD", "HEAD", git=git, read=read, gap=gaps.append))
-    assert len(gaps) == 2 and "were not read" in gaps[0]
+    list(history.published_texts(["1" * 40], [], git=git, gap=gaps.append))
+    assert len(gaps) == 3 and "were not read" in gaps[0]
+
+
+def test_a_file_missing_from_the_history_is_no_whole_sweep(
+    github, sweep, repo, monkeypatch
+):
+    github()
+    commit(repo, {"a.txt": "lost\n"})
+    asked = ["git", "rev-parse", "HEAD:a.txt"]
+    name = subprocess.run(asked, cwd=repo, capture_output=True, text=True).stdout
+    commit(repo, {"a.txt": "clean\n"})
+    (repo / ".git/objects" / name[:2] / name[2:].strip()).unlink()
+    damaged = lambda url, folder, *, git, reference: history.Git(repo, git.end)
+    monkeypatch.setattr(history, "_clone", damaged)
+    [line] = sweep()
+    assert line["status"] == "partial" and "were not read" in line["unread"][0]
 
 
 def test_an_empty_repository(github, sweep, tmp_path):
@@ -589,6 +739,15 @@ def test_a_package_name_that_holds_a_finding_goes_nowhere(
     [line] = sweep(package=True, fetch=lambda url, end: asked.append(url))
     assert not asked and line["package"]["name"].startswith("(name withheld")
     assert name not in json.dumps(line) and line["status"] == "partial"
+
+
+def test_a_file_name_in_no_encoding(github, sweep, monkeypatch):
+    monkeypatch.setattr(history, "vocabulary", lambda **k: (ADA, True))
+    named(github())
+    content = _tar({"zed_quux\udcff.txt": TOKEN.encode()})
+    [line] = sweep(package=True, fetch=pypi(content))
+    assert line["status"] == "whole" and "uux" not in json.dumps(line)
+    assert line["package"]["counts"] == {"credential": 1, "registry": 1}
 
 
 def test_a_name_pypi_does_not_accept(github, sweep):

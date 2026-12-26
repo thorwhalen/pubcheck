@@ -329,18 +329,8 @@ def _git_refs(root):
     return subprocess.run(["git", "for-each-ref"], cwd=root, capture_output=True).stdout
 
 
-def test_the_words_of_a_path_and_not_the_header_of_a_tag(repo, monkeypatch):
-    terms = [{"term": "Zed Quux", "entity": "person:z"}]
-    monkeypatch.setattr(
-        "pubcheck.core.audience_vocabulary", lambda *a, **k: (terms, True)
-    )
-    who = ("-c", "user.name=Zed Quux", "-c", "user.email=z@example.org")
-    subprocess.run(["git", *who, "tag", "-a", "v1", "-m", "one"], cwd=repo, check=True)
-    refs = [f"refs/tags/v1 {sha(repo, 'v1')} refs/tags/v1 {ZERO}"]
-    known = {"octo/app": False}
-    report = push.check_push(
-        refs, remote="origin", url=URL, repo_dir=repo, visibility=known
-    )
-    assert report.findings == []
-    commit(repo, {"zed_quux.txt": "clean\n"})
+
+def test_no_object_stands_in_for_another(repo):
+    commit(repo, {"a.txt": TOKEN + "\n"})
+    _git(repo, "replace", "HEAD:a.txt", "HEAD:keep.txt")
     assert pushing(repo)[0] == push.FOUND
