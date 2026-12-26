@@ -219,3 +219,20 @@ def test_unknown_visibility_is_public(repo, monkeypatch):
     fake = Fake()
     df.check_diff("main", repo_dir=repo, check=fake)
     assert fake.calls[0][1]["public"] is True
+
+
+@pytest.mark.parametrize(
+    "between, lines",
+    [
+        ("\r", ["one", "BAD", "two"]),
+        ("\r\n", ["one", "BAD", "two"]),
+        *((c, [f"one{c}BAD{c}two"]) for c in "\v\f\x1c\x1d\x1e\x85\u2028\u2029"),
+    ],
+)
+def test_all_of_an_added_line_is_read(repo, between, lines):
+    text = between.join(["one", "BAD", "two"]) + "\n"
+    (repo / "a.txt").write_bytes(text.encode())
+    commit(repo, {})
+    assert df.added_lines("main", repo_dir=repo) == {"a.txt": lines}
+    [found] = df.check_diff("main", repo_dir=repo, check=Fake())
+    assert df.format_finding(found) == "a.txt: flag credential"
