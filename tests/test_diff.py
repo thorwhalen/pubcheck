@@ -236,3 +236,90 @@ def test_all_of_an_added_line_is_read(repo, between, lines):
     assert df.added_lines("main", repo_dir=repo) == {"a.txt": lines}
     [found] = df.check_diff("main", repo_dir=repo, check=Fake())
     assert df.format_finding(found) == "a.txt: flag credential"
+
+
+@pytest.mark.parametrize("where", ["sub", "sub/deep", "."])
+@pytest.mark.parametrize("relative", ["false", "true"])
+def test_any_folder_of_the_checkout_will_do(repo, where, relative, monkeypatch):
+    (repo / "sub/deep").mkdir(parents=True)
+    commit(repo, {"top.txt": "BAD\n", "sub/a.txt": "BAD\n", "sub/deep/b.txt": "fine\n"})
+    _git(repo, "config", "diff.relative", relative)
+    every = {"top.txt": ["BAD"], "sub/a.txt": ["BAD"], "sub/deep/b.txt": ["fine"]}
+    assert df.added_lines("main", repo_dir=repo / where) == every
+    monkeypatch.chdir(repo / where)
+    assert df.added_lines("main") == every
+    found = df.check_diff("main", check=Fake())
+    assert [f.where for f in found] == ["sub/a.txt", "top.txt"]
+
+
+def test_a_repository_without_a_working_tree(repo, tmp_path):
+    commit(repo, {"a.txt": "one\n"})
+    _git(repo, "clone", "-q", "--bare", str(repo), str(tmp_path / "bare.git"))
+    assert df.added_lines("main", repo_dir=tmp_path / "bare.git", head="topic") == {
+        "a.txt": ["one"]
+    }
+
+
+def _commit_named(root, name: bytes, text: bytes):
+    """Commit a file whose name the disk may not take."""
+    run = dict(cwd=root, check=True, capture_output=True)
+    made = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=text, **run)
+    entry = b"100644," + made.stdout.strip() + b"," + name
+    git = ["git", "-c", "core.precomposeunicode=false"]
+    subprocess.run([*git, "update-index", "--add", "--cacheinfo", entry], **run)
+    _git(root, "commit", "-q", "-m", "change")
+
+
+def test_a_file_name_in_another_encoding(repo):
+    _commit_named(repo, b"caf\xe9.txt", b"BAD\n")
+    assert df.added_lines("main", repo_dir=repo) == {"caf\\xe9.txt": ["BAD"]}
+    [found] = df.check_diff("main", repo_dir=repo, check=Fake())
+    df.format_finding(found).encode("utf-8")  # it can be printed
+
+
+def test_lines_that_git_counts_and_does_not_show(repo, monkeypatch, capsys):
+    commit(repo, {"a.txt": "fine\n"})
+    real = df._git
+    monkeypatch.setattr(df, "_git", lambda *a: b"" if "--unified=0" in a else real(*a))
+    with pytest.raises(RuntimeError):
+        df.added_lines("main", repo_dir=repo)
+    assert main(["diff", "main", "--repo-dir", str(repo), "--attended"]) == 2
+    assert "unavailable" in capsys.readouterr().out
+
+
+def test_a_submodule_and_a_link_that_replaces_a_file(repo):
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    _git(repo, "update-index", "--add", "--cacheinfo", f"160000,{sha},module")
+    _git(repo, "config", "diff.submodule", "log")
+    _git(repo, "config", "diff.ignoreSubmodules", "all")
+    (repo / "keep.txt").unlink()
+    (repo / "keep.txt").symlink_to("elsewhere")
+    _git(repo, "add", "keep.txt")
+    _git(repo, "commit", "-q", "-m", "change")
+    assert df.added_lines("main", repo_dir=repo) == {
+        "module": [f"Subproject commit {sha}"],
+        "keep.txt": ["elsewhere"],
+    }
+
+
+@pytest.mark.parametrize("how", ["mode only", "empty"])
+def test_a_binary_file_that_adds_nothing(repo, how):
+    (repo / ".gitattributes").write_text("*.bin binary\n")
+    if how == "mode only":
+        (repo / "x.bin").write_bytes(b"\0\1")
+        commit(repo, {})
+        _git(repo, "branch", "-f", "main", "HEAD")
+        _git(repo, "update-index", "--chmod=+x", "x.bin")
+        _git(repo, "commit", "-q", "-m", "change")
+    else:
+        commit(repo, {"x.bin": ""})
+    assert df.added_lines("main", repo_dir=repo)["x.bin"] == []
+
+
+def test_an_accent_written_as_two_characters(repo):
+    _git(repo, "config", "core.precomposeunicode", "true")
+    name = "cafe\u0301.txt"
+    _commit_named(repo, name.encode(), b"BAD\n")
+    assert df.added_lines("main", repo_dir=repo) == {name: ["BAD"]}

@@ -69,16 +69,24 @@ def format_finding(finding: DiffFinding) -> str:
     return f"{finding.where}: " + " ".join([finding.decision, detail]).strip()
 
 
-def _git(repo_dir, *args: str) -> str:
+#: The same text whatever the settings of the machine: from the top of the checkout, a name
+#: for each file, no other program, and a submodule as the line git writes for it.
+_DIFF = (
+    *("diff", "--diff-filter=d", "--no-relative", "--no-renames", "--no-color"),
+    *("--no-ext-diff", "--no-textconv", "--submodule=short", "--ignore-submodules=none"),
+)
+
+
+def _git(repo_dir, *args: str) -> bytes:
     done = subprocess.run(
-        ["git", "-c", "core.quotepath=off", *args],
+        # names as they are committed, not quoted nor recomposed (macOS)
+        ["git", "-c", "core.quotepath=off", "-c", "core.precomposeunicode=false", *args],
         capture_output=True,
         check=True,
         cwd=repo_dir,
         env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"},  # a file name is not a pattern
     )
-    # not in text mode, which would make a line end of a lone carriage return
-    return done.stdout.decode("utf-8", "replace")
+    return done.stdout  # not in text mode: a lone carriage return would end a line
 
 
 def added_lines(base: str = "origin/main", *, repo_dir=None, head: str = "HEAD"):
@@ -87,30 +95,22 @@ def added_lines(base: str = "origin/main", *, repo_dir=None, head: str = "HEAD")
     Each file is diffed on its own, by its literal name, and only lines inside hunks are
     taken, so no added line can pass for a file header. A binary file maps to ``[BINARY]``;
     a file that adds no lines (empty, mode-only) maps to ``[]``: its name is still checked.
+    ``repo_dir`` may be any folder of the checkout. Raises ``RuntimeError`` when git counts
+    lines in a file and shows none.
 
     >>> added_lines.__name__
     'added_lines'
     """
     rng = f"{base}...{head}"
-    names = _git(
-        repo_dir, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=d", rng
-    ).split("\0")
+    up = os.fsdecode(_git(repo_dir, "rev-parse", "--show-cdup")).removesuffix("\n")
+    top = os.path.join(repo_dir or os.curdir, up)
     added: dict[str, list[str]] = {}
-    for path in filter(None, names):
-        diff = _git(
-            repo_dir,
-            "diff",
-            "--unified=0",
-            "--no-color",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-            rng,
-            "--",
-            path,
-        )
+    for entry in filter(None, _git(top, *_DIFF, "--numstat", "-z", rng).split(b"\0")):
+        count, _, name = entry.split(b"\t", 2)
+        diff = _git(top, *_DIFF, "--unified=0", rng, "--", os.fsdecode(name))
         lines, in_hunk = [], False
-        for line in diff.split("\n"):  # git ends its lines with this and nothing else
+        # git ends its lines with a line feed and nothing else
+        for line in diff.decode("utf-8", "replace").split("\n"):
             if line.startswith("diff --git "):
                 in_hunk = False
             elif line.startswith("@@"):
@@ -119,7 +119,11 @@ def added_lines(base: str = "origin/main", *, repo_dir=None, head: str = "HEAD")
                 lines += line[1:].removesuffix("\r").split("\r")
             elif not in_hunk and line.startswith("Binary files "):
                 lines = [BINARY]
-        added[path] = lines  # a file with no added lines is still a published name
+        if not diff or (not lines and count not in (b"0", b"-")):  # "-": binary
+            raise RuntimeError("the lines of a changed file could not be read")
+        # a file with no added lines is still a published name
+        shown = name.decode("utf-8", "backslashreplace")
+        added[shown] = added.get(shown, []) + lines
     return added
 
 
