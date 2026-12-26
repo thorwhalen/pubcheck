@@ -59,6 +59,32 @@ public-text-guard sweep --owner octo --since 2026-11-21 --until 2026-11-25 --aut
 
 It gathers every issue and PR the owners' accounts created or updated in the window (`gh search`, split by day and throttled, one GraphQL query per item for the body, comments, reviews, review comments and PR commit messages), keeps the author's texts created in the window in public repos, and scans each with `check`. Every response is cached under `--out/cache`, so a run stopped by a rate limit resumes. `hits.jsonl` holds categories, credential rule names, the URL and a hash of the text, never the text or a matched term. It also flags any user's home path (`/Users/<anyone>`, `/home/<anyone>`, `/root/...`), and hides commit SHAs and `pass: tests`-style prose from the credential shape. It needs the `gh` CLI, logged in. Rewording flagged texts in place is not part of it: a real credential is a rotation, never an edit. `--out` holds copies of public texts; keep it out of version control.
 
+## History: sweep what a repository already holds
+
+The other commands look at texts, or at what a change adds. `history` reads what is public already: the current files, every commit message, tag message and added line of all branches, tags and pull requests, and with `--package` the newest source package on PyPI, which often ships files nobody thinks of as published.
+
+```bash
+public-text-guard history octo/app octo/site --package
+public-text-guard history --owner octo        # every public repository of the account, forks aside
+# exit 0 nothing found, 1 something found, 2 a repository was not read whole
+```
+
+It prints one JSON line per repository, and never the text it found:
+
+```json
+{"repo": "octo/app", "status": "whole", "names": "checked", "unread": [], "counts": {"credential": 1},
+ "found": {"credential": {"config.py": {"commits": 2, "first": "1a2b3c4d", "current": false, "what": ["github_token"]}}}}
+```
+
+- For each category and path: how many commits publish it there, the first of them, whether the default branch still holds it, and the name of the credential's pattern. A person or an organisation of the registry is given by an id, and a path that itself holds something found is withheld. To see the words, on your own machine: `git show 1a2b3c4d:config.py | public-text-guard check --repo octo/app --terms`.
+- `status` is `whole`, `partial` or `failed` (`unread` says why), `private` or `fork` (left out; a fork you name is read). `names` says whether the registry's names were looked for: a machine without `acquaint` says `not checked`, and `"counts": {}` there says nothing about names.
+- A miss stays public and a false alarm costs a look, so every detector runs and nothing is masked: expect findings in test data and generated files, and sort them by category and path.
+- One repository may take 600 seconds (`--seconds`), its clone and its package included. The current files come first and the history from the newest commit back, so what a `partial` line lacks is the oldest part. Count one to two minutes for 50 MB of history; a branch of built documentation is often most of it.
+- Each repository is cloned to a temporary folder, one at a time. For one you have on disk, name the checkout (`./app`, with its leading `.`, `/` or `~`): the clone takes its objects from there and is quick, and what you never pushed is not read.
+- The lines are kept in `~/.local/state/public-text-guard/history.jsonl` (mode 0600; `--out FILE` for another place, outside any checkout). Run the same command again after an interruption: a repository read whole in the last day and unchanged since is not read again, unless you say `--again`.
+
+It does not read issues and pull request texts (`sweep` does), the wiki, release files, older packages, or the names and addresses of commit authors; a binary file is checked by its name only. It changes nothing: a credential that was public has to be replaced, whatever becomes of the history. In Python: `pubcheck.history.sweep_history(["octo/app"], package=True)`.
+
 ## Diff: check what a pull request adds
 
 A pull request is a set of files, and what it adds is what needs checking. `diff` takes the lines a change adds to each file (and, with `--body`, the PR body), checks each as one text for the target repository, and prints one `path: decision categories` line per text that does not pass, never the text itself.
@@ -125,4 +151,4 @@ Visibility comes from a cache shared with other tools (`~/.cache/priv/repo_visib
 
 ## System requirements
 
-`gh` (authenticated) for visibility lookups and desk items; `acquaint` for the registry. Without `gh`, visibility is unknown and so public; without `acquaint`, an unattended check is unavailable.
+`gh` (authenticated) for visibility lookups and desk items; `git` for `diff`, `pre-push` and `history`; `acquaint` for the registry. Without `gh`, visibility is unknown and so public; without `acquaint`, an unattended check is unavailable.

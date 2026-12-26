@@ -143,16 +143,16 @@ def pushed_tips(refs: Iterable[str]) -> tuple[list[str], list[str]]:
     return tips, known
 
 
-class _Git:
+class Git:
     """git in one checkout, until a moment: then what runs is stopped, ``TimeoutError``."""
 
-    def __init__(self, repo_dir, end: float):
-        self.repo_dir, self.end = repo_dir, end
+    def __init__(self, repo_dir, end: float, *, seconds: float = PUSH_SECONDS):
+        self.repo_dir, self.end, self.seconds = repo_dir, end, seconds
 
     def __call__(
-        self, *args, given: str = "", seconds: float = PUSH_SECONDS
+        self, *args, given: str = "", seconds: float | None = None
     ) -> bytes | None:
-        """What git prints, or ``None`` when it fails."""
+        """What git prints, or ``None`` when it fails; ``seconds`` bounds this one command."""
         left = self.end - time.monotonic()
         if left <= 0:
             raise TimeoutError
@@ -167,7 +167,7 @@ class _Git:
             input=given.encode(),
             capture_output=True,
             cwd=self.repo_dir,
-            timeout=min(left, seconds),
+            timeout=min(left, self.seconds if seconds is None else seconds),
             env={**os.environ, **quiet},
         )
         return done.stdout if done.returncode == 0 else None
@@ -216,10 +216,10 @@ class _Git:
                 process.stdin.close()
 
 
-def _as_text(content: bytes) -> str | None:
+def as_text(content: bytes) -> str | None:
     """A file's content as text, whatever git calls it; ``None`` for a picture, an archive.
 
-    >>> _as_text(b"a\\0b token"), _as_text("a".encode("utf-16")), _as_text(bytes(range(32)) * 9)
+    >>> as_text(b"a\\0b token"), as_text("a".encode("utf-16")), as_text(bytes(range(32)) * 9)
     ('a\\x00b token', 'a', None)
     """
     if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -252,7 +252,7 @@ def _changes(raw: bytes) -> Iterator[tuple[str, str, list[str], str]]:
 
 
 def _already_there(
-    repo: str, remote: str, url: str, *, git: _Git, note: Callable
+    repo: str, remote: str, url: str, *, git: Git, note: Callable
 ) -> list[str]:
     """The commits the target has, by what it says itself.
 
@@ -308,11 +308,13 @@ def published_texts(
     tips: list[str],
     known: Iterable[str],
     *,
-    git: _Git,
+    git: Git,
     note: Callable = lambda text: None,
+    renames: bool = True,
 ) -> Iterator[tuple[str, str]]:
     """``(place, text)`` for all that ``tips`` add to the ``known`` commits: messages, and for
-    each file a commit touches, its name and the lines it had in no parent.
+    each file a commit touches, its name and the lines it had in no parent. With ``renames``
+    a file that only moved adds nothing; without, all its lines are added at the new place.
     """
     with git.objects() as read:
         commits, loose, seen = [], [], set()
@@ -324,7 +326,7 @@ def published_texts(
                 name = found[1].split(b"\n", 1)[0].removeprefix(b"object ").decode()
             (commits if found[0] == "commit" else loose).append((name, found[1]))
         for name, content in loose:  # a tag on a file, not on a commit
-            yield f"{name[:8]} (tagged file)", _as_text(content) or ""
+            yield f"{name[:8]} (tagged file)", as_text(content) or ""
         if not commits:
             return
         # the target may have commits this checkout never fetched
@@ -343,7 +345,7 @@ def published_texts(
                 "--raw",
                 "--no-abbrev",
             ),
-            *("-c", "-M", "--stdin"),
+            *("-c", "-M" if renames else "--no-renames", "--stdin"),
             given=revisions,
         )
         if messages is None or changes is None:
@@ -354,12 +356,12 @@ def published_texts(
         pictures = 0
         for commit, path, before, now in _changes(changes):
             place = f"{commit[:8]} {path}"
-            text = _as_text(read(now)[1])
+            text = as_text(read(now)[1])
             if text is None:
                 pictures += 1
                 yield place, path
                 continue
-            olds = (_as_text(read(old)[1]) for old in before if not _NONE.match(old))
+            olds = (as_text(read(old)[1]) for old in before if not _NONE.match(old))
             had = {line for old in olds if old for line in _LINE.split(old)}
             yield (
                 place,
@@ -369,7 +371,52 @@ def published_texts(
             note(f"{pictures} binary file(s) checked by name only")
 
 
-def own_names(repo: str, *, git: _Git) -> frozenset[str]:
+def judged(
+    texts: Iterable[tuple[str, str]], ask: Callable[[list[str]], set], *, end: float
+) -> Iterator[tuple[str | None, set]]:
+    """``(place, found)`` for each of ``texts``, ``(place, text)``, where ``ask`` finds something.
+
+    ``ask`` is asked once for a batch of texts, then text by text to say where, until the
+    moment ``end``: then a batch known to hold something comes back once, its place ``None``,
+    and ``TimeoutError`` is raised. When reading ``texts`` fails, what was read is judged first.
+
+    >>> said = judged([("a", "x"), ("b", "BAD")], lambda ts: {t for t in ts if t == "BAD"},
+    ...     end=time.monotonic() + 9)
+    >>> list(said)
+    [('b', {'BAD'})]
+    """
+
+    def judge(batch):
+        if not batch:
+            return
+        if time.monotonic() > end:
+            raise TimeoutError
+        if not (whole := ask([text for _, text in batch])):
+            return
+        for place, text in batch:
+            if time.monotonic() > end:
+                yield None, whole
+                raise TimeoutError
+            if found := ask([text]):
+                yield place, found
+
+    batch, size, failed = [], 0, None
+    try:
+        for place, text in texts:
+            for piece in pieces(text):
+                batch.append((place, piece))
+                size += len(piece)
+                if size > BATCH_CHARS:
+                    full, batch, size = batch, [], 0
+                    yield from judge(full)
+    except Exception as error:
+        failed = error
+    yield from judge(batch)
+    if failed:
+        raise failed
+
+
+def own_names(repo: str, *, git: Git) -> frozenset[str]:
     """The writer's own names, no news to anybody: the repository's owner, git's ``user.name``."""
     full = git.text("config", "user.name").strip()
     return frozenset(n.lower() for n in (repo.split("/")[0], full, *full.split()) if n)
@@ -419,7 +466,7 @@ def check_push(
         return report
     report.confirmed_public = private is False
     end = time.monotonic() + seconds
-    git = _Git(repo_dir, end)
+    git = Git(repo_dir, end)
     own = own_names(repo, git=git)
 
     def ask(texts) -> set[str]:
@@ -443,38 +490,22 @@ def check_push(
             if not (category == "registry" and term.lower() in own)
         }
 
-    def judge(batch) -> None:
-        """One check for the batch; then a check per text, to say where, while time allows."""
-        if not batch:
-            return
-        if time.monotonic() > end:
-            raise TimeoutError
-        if not (whole := ask([text for _, text in batch])):
-            return
-        for place, text in batch:
-            if time.monotonic() > end:
-                report.findings.append(("(somewhere in this push)", tuple(sorted(whole))))
-                raise TimeoutError
-            if found := ask([text]):
-                report.findings.append((place, tuple(sorted(found))))
+    def added() -> Iterator[tuple[str, str]]:
+        there = _already_there(repo, remote, url, git=git, note=report.note)
+        total = 0
+        for place, text in published_texts(
+            tips, known + there, git=git, note=report.note
+        ):
+            if total + len(text) > max_chars:
+                report.note(f"{place} was not read: the push is too large")
+                continue
+            total += len(text)
+            yield place, text
 
-    batch, size, total = [], 0, 0
     try:
-        try:
-            known += _already_there(repo, remote, url, git=git, note=report.note)
-            for place, text in published_texts(tips, known, git=git, note=report.note):
-                if total + len(text) > max_chars:
-                    report.note(f"{place} was not read: the push is too large")
-                    continue
-                total += len(text)
-                for piece in pieces(text):
-                    batch.append((place, piece))
-                    size += len(piece)
-                    if size > BATCH_CHARS:
-                        full, batch, size = batch, [], 0
-                        judge(full)
-        finally:
-            judge(batch)
+        for place, found in judged(added(), ask, end=end):
+            place = place or "(somewhere in this push)"
+            report.findings.append((place, tuple(sorted(found))))
     except (TimeoutError, subprocess.TimeoutExpired):
         report.note(f"part of it was not read: {seconds:.0f} seconds were not enough")
     except Exception as error:  # the type only: a message can echo the text

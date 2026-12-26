@@ -216,6 +216,26 @@ def _unattended_gaps(conf: Mapping, *, house: bool = False) -> list[str]:
     return gaps
 
 
+def detector_context(repo, *, conf: Mapping, cache: Mapping, vocab) -> dict:
+    """What the detectors know of a post to the public repository ``repo``: from the settings
+    ``conf``, the visibility ``cache`` and the registry's rows ``vocab``.
+
+    >>> ctx = detector_context("o/r", conf=settings(), cache={"o/x": True}, vocab=[])
+    >>> ctx["private_slugs"], ctx["audience"], ctx["terms"]
+    (['o/x'], 'public', [])
+    """
+    return {
+        "repo": repo or "",
+        "terms": terms_for(vocab, repo),
+        "private_slugs": [s for s, p in cache.items() if p],
+        "public_slugs": [s for s, p in cache.items() if p is False],
+        "private_owner": conf["private_owner"],
+        "private_patterns": conf["private_patterns"],
+        "audience": "public",
+        "settings": conf,
+    }
+
+
 def check(
     text: str,
     *,
@@ -439,19 +459,13 @@ def _judge(
                 budget=b,
             )
         ctx = {
-            "repo": repo or "",
+            **detector_context(repo, conf=conf, cache=cache, vocab=vocab),
             "surface": surface,
-            "terms": terms_for(vocab, repo),
             "own_repositories": own_repositories(readers, cache, repo) if shared else (),
-            "private_slugs": [s for s, p in cache.items() if p],
-            "public_slugs": [s for s, p in cache.items() if p is False],
             "named_private": named_private or (),
-            "private_owner": conf["private_owner"],
-            "private_patterns": conf["private_patterns"],
             "unattended": unattended,
             "audience": audience,
             "house_owners": house_owners,
-            "settings": conf,
             "budget": b,
         }
         if detectors is None and house:

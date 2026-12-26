@@ -258,6 +258,15 @@ def _term_pattern(term):
     return re.compile(rf"(?<![\w-]){body}(?![\w-])", flags)
 
 
+def _folded(text: str) -> str:
+    """``text`` in one case, as a pattern that ignores case reads it.
+
+    >>> _folded("OCTO/App") == _folded("octo/app"), _folded("\u0130\u0131") == "ii"
+    (True, True)
+    """
+    return text.replace("\u0131", "i").replace("\u0130", "i").casefold()
+
+
 def names_term(text: str, term: str) -> bool:
     """Whether ``text`` has ``term`` as :func:`registry` looks for it."""
     return bool(_term_pattern(term).search(text))
@@ -286,11 +295,11 @@ def registry(text, ctx):
         return _repositories_pattern(tuple(slugs)).sub(" ", text) if slugs else text
 
     # the pattern of every term over a long text is slow: look first for its first word
-    folded = text.replace("ı", "i").casefold()
+    folded = _folded(text)
     return [
         ("registry", t)
         for t in ctx.get("terms", ())
-        if (t.split() or [""])[0].replace("ı", "i").casefold() in folded
+        if _folded((t.split() or [""])[0]) in folded
         and names_term(without_own_repositories(t), t)
     ]
 
@@ -437,8 +446,11 @@ def private_ref(text, ctx):
         patterns += _local_paths()
     out = [("private-ref", m.group(0)) for p in patterns for m in p.finditer(text)]
     target = (ctx.get("repo") or "").lower()
+    folded = _folded(text)
     # what this text was looked up for counts by its full name only (not its bare name)
     for slug in (*ctx.get("private_slugs", ()), *ctx.get("named_private", ())):
+        if _folded(slug) not in folded:  # the pattern of every slug is slow
+            continue
         if ascii_lower(slug.split("/")[0]) in owners:
             continue  # the house's own private work
         if slug.lower() != target and re.search(
@@ -472,11 +484,17 @@ def person_profile(text, ctx):
     >>> person_profile("Her brother is 9 years old.", {})
     []
     """
-    hits = sorted(
-        (m.start(), kind, "key" in m.re.groupindex and m.group("key") is not None)
-        for kind, pattern in PROFILE_SIGNALS.items()
-        for m in pattern.finditer(text)
-    )
+    hits, absent = [], 0
+    for kind, pattern in PROFILE_SIGNALS.items():
+        found = [
+            (m.start(), kind, "key" in m.re.groupindex and m.group("key") is not None)
+            for m in pattern.finditer(text)
+        ]
+        absent += not found
+        if absent > len(PROFILE_SIGNALS) - PROFILE_KINDS:  # too few kinds are left
+            return []
+        hits += found
+    hits.sort()
     best: set = set()
     first = 0
     for last, (at, _, _) in enumerate(hits):
