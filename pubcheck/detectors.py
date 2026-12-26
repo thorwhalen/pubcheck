@@ -4,8 +4,8 @@ A detector is a callable ``(text, ctx) -> [(category, term)]``. ``ctx`` carries 
 check knows about the post: ``repo`` (the target), ``surface`` (``git commit``, ``gh issue
 create``, ``correspond send``…), ``terms`` (the registry's terms for that repo) and
 ``private_slugs`` (repos known to be private). Whitespace is normalised before a detector
-runs, so a name wrapped across lines still matches; only an external scanner gets the
-lines as they are. ``term`` is what a local author needs to reword the text; it never
+runs, so a name wrapped across lines still matches; an external scanner gets each
+line as a line. ``term`` is what a local author needs to reword the text; it never
 leaves the machine (the CLI prints it only with ``--terms``, and the log never holds it).
 A credential's term is its pattern name, never the secret.
 
@@ -561,7 +561,7 @@ def scanner_credential(text, ctx):
     vendor formats to the built-in :func:`credential`, which stays.
 
     It runs once per check, over every text of the post together (``whole_batch``), each
-    with its own line ends: a scanner's allow comment is about its line. The text goes on
+    line by line: a scanner's allow comment is about its line. The text goes on
     stdin, never in argv; the report is redacted; validation is never asked for; the
     scanner runs from a neutral folder, so a repo's own scanner config is not read, and
     only from an absolute path outside the current folder.
@@ -703,11 +703,13 @@ HOUSE_UNATTENDED_DETECTORS: tuple[Detector, ...] = HOUSE_DETECTORS + (mention,)
 def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list[Finding]:
     """``[(category, term)]``, each once, found by ``detectors`` in any of ``texts``."""
     seen: list[Finding] = []
-    texts = [text or "" for text in texts]
+    texts = [re.sub(r"\r\n?", "\n", text or "") for text in texts]
     # a sentence wrapped in a comment is one sentence
-    flat = [re.sub(r"\s+", " ", _COMMENT.sub("\n", text)) for text in texts]
-    # to a detector that takes the whole post at once (it starts a process) a line is a line
-    whole = [re.sub(r"\r\n?", "\n", "\n".join(texts))]
+    bare = [_COMMENT.sub("\n", text) for text in texts]
+    flat = [re.sub(r"\s+", " ", text) for text in bare]
+    # a detector that starts a process sees the whole post once, and its lines as lines; a
+    # run of blanks is one there too: scanners allow only a few before a value
+    whole = [re.sub(r"[^\S\n]+", " ", "\n".join(bare))]
     for detect in detectors:
         for text in whole if getattr(detect, "whole_batch", False) else flat:
             for hit in detect(text, ctx):
