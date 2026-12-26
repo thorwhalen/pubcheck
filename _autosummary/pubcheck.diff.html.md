@@ -66,6 +66,8 @@ The lines a diff from `base` adds, by file (everything but deletions; renames co
 Each file is diffed on its own, by its literal name, and only lines inside hunks are
 taken, so no added line can pass for a file header. A binary file maps to `[BINARY]`;
 a file that adds no lines (empty, mode-only) maps to `[]`: its name is still checked.
+`repo_dir` may be any folder of the checkout. Raises `RuntimeError` when git counts
+lines in a file and shows none.
 
 ```pycon
 >>> added_lines.__name__

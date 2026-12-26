@@ -23,7 +23,7 @@
 - [pubcheck.sdist](_autosummary/pubcheck.sdist.html.md): The newest source package of a project on PyPI, read in memory: each file’s path and content.
 - [pubcheck.sources](_autosummary/pubcheck.sources.html.md): What the check looks up: a repo’s visibility, the acquaint registry, private companions.
 - [pubcheck.sweep](_autosummary/pubcheck.sweep.html.md): Audit what was already published: gather an account’s public texts, scan them with pubcheck.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 11:13 UTC from commit fa0f68f on branch main, for pubchec...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 11:16 UTC from commit 748fd6c on branch main, for pubchec...
 
 ## Optional
 

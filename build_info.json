@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-26T11:13:51Z",
+  "built_at": "2026-12-26T11:16:44Z",
   "package": {
     "name": "pubcheck",
-    "version": "0.0.28",
+    "version": "0.0.29",
     "display_name": "pubcheck",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "fa0f68fdfd3606e94254819f3d65f3fcb20fe382",
-    "short_commit": "fa0f68f",
+    "commit": "748fd6c53361feab47b6a76d852c9a5b14fa4df3",
+    "short_commit": "748fd6c",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/pubcheck",
-    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/fa0f68fdfd3606e94254819f3d65f3fcb20fe382",
+    "commit_url": "https://github.com/thorwhalen/pubcheck/commit/748fd6c53361feab47b6a76d852c9a5b14fa4df3",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/pubcheck",
-    "sha": "fa0f68fdfd3606e94254819f3d65f3fcb20fe382",
+    "sha": "748fd6c53361feab47b6a76d852c9a5b14fa4df3",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51939381437",
-    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/51939381437",
+    "run_id": "51939683386",
+    "run_url": "https://github.com/thorwhalen/pubcheck/actions/runs/51939683386",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.28",
+    "latest": "0.0.29",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout fa0f68fdfd3606e94254819f3d65f3fcb20fe382\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/pubcheck && cd pubcheck\ngit checkout 748fd6c53361feab47b6a76d852c9a5b14fa4df3\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

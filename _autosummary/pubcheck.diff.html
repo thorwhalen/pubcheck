@@ -258,7 +258,9 @@ naming where and which categories, never the text itself.</p>
 <dd><p>The lines a diff from <code class="docutils literal notranslate"><span class="pre">base</span></code> adds, by file (everything but deletions; renames count as adds).</p>
 <p>Each file is diffed on its own, by its literal name, and only lines inside hunks are
 taken, so no added line can pass for a file header. A binary file maps to <code class="docutils literal notranslate"><span class="pre">[BINARY]</span></code>;
-a file that adds no lines (empty, mode-only) maps to <code class="docutils literal notranslate"><span class="pre">[]</span></code>: its name is still checked.</p>
+a file that adds no lines (empty, mode-only) maps to <code class="docutils literal notranslate"><span class="pre">[]</span></code>: its name is still checked.
+<code class="docutils literal notranslate"><span class="pre">repo_dir</span></code> may be any folder of the checkout. Raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> when git counts
+lines in a file and shows none.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">added_lines</span><span class="o">.</span><span class="vm">__name__</span>
 </span><span data-line="2"><span class="go">'added_lines'</span>
 </span></pre></div>
@@ -394,7 +396,7 @@ that N chunks make one lookup, not N. A target that cannot be named stays as giv
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=26ffa1e9"></script>
+      <script src="../_static/documentation_options.js?v=828725f0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
