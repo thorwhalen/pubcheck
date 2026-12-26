@@ -1,4 +1,4 @@
-> built 2026-12-26 10:38 UTC from fd7c837 (main) · pubcheck 0.0.27. Details: build_info.json
+> built 2026-12-26 11:13 UTC from fa0f68f (main) · pubcheck 0.0.28. Details: build_info.json
 
 # index.html.md
 
@@ -148,7 +148,7 @@ List an organisation only if every member of it, present and future, and every a
 
 A write is a house write only when correspond’s audience has scope `org` with every collaborator and invitation listed, and one fresh GitHub GraphQL call (its own 4 s, tried again only when no JSON came back) answers for the repository asked about (not one it was transferred or renamed to) and says private (not internal), owned by an organisation, and zero outside collaborators. Anything less, including a failed or slow call, checks the write as shared, with the check’s full budget. A dry run makes the same call. A write to a would-be house target may wait up to about 4 seconds longer for that call. A review target is always held, whatever its owner.
 
-`credential_scanner` adds the long tail of vendor key formats (betterleaks ships several hundred rules) to the built-in patterns, which stay. The text is piped to `<scanner> stdin` with the report redacted, and live validation is never requested, since checking whether a key works means sending it to its vendor. It runs once per check over the whole post, from a neutral folder, and only from an absolute path outside the current folder. A scanner that is missing or fails is logged as a gap: an attended check carries on with the built-in patterns (and says so once on stderr), an unattended one is `unavailable` and holds the text. A held post whose credential only the scanner found is filed without its text, since the redaction patterns cannot find that credential. `credential_scanner_args` (config only) replaces the argument list for a scanner whose flags differ.
+`credential_scanner` adds the long tail of vendor key formats (betterleaks ships several hundred rules) to the built-in patterns, which stay. The text is piped to `<scanner> stdin` with the report redacted, and live validation is never requested, since checking whether a key works means sending it to its vendor. It runs once per check over the whole post, both by line and with each text on one line (a scanner’s allow comment excuses its own line only), from a neutral folder, and only from an absolute path outside the current folder. A scanner that is missing or fails is logged as a gap: an attended check carries on with the built-in patterns (and says so once on stderr), an unattended one is `unavailable` and holds the text. A held post whose credential only the scanner found is filed without its text, since the redaction patterns cannot find that credential. `credential_scanner_args` (config only) replaces the argument list for a scanner whose flags differ.
 
 ## Caches and log
 
@@ -1013,10 +1013,11 @@ The detectors: what in a text a public reader may not see.
 A detector is a callable `(text, ctx) -> [(category, term)]`. `ctx` carries what the
 check knows about the post: `repo` (the target), `surface` (`git commit`, `gh issue
 create`, `correspond send`…), `terms` (the registry’s terms for that repo) and
-`private_slugs` (repos known to be private). Whitespace is normalised before any detector
-runs, so a name wrapped across lines still matches. `term` is what a local author needs
-to reword the text; it never leaves the machine (the CLI prints it only with `--terms`,
-and the log never holds it). A credential’s term is its pattern name, never the secret.
+`private_slugs` (repos known to be private). Whitespace is normalised before a detector
+runs, so a name wrapped across lines still matches; an external scanner gets the
+lines too. `term` is what a local author needs to reword the text; it never
+leaves the machine (the CLI prints it only with `--terms`, and the log never holds it).
+A credential’s term is its pattern name, never the secret.
 
 - `registry`: a term of an acquaint record the target’s readers may not see;
 - `owner-relation`: “the operator stated”, “the owner’s preference”, “my agents”…
@@ -1306,10 +1307,11 @@ weighed in thorwhalen/pubcheck#3; any gitleaks-compatible `stdin` command works,
 with `credential_scanner_args` for another argument list). It adds the long tail of
 vendor formats to the built-in [`credential()`](_autosummary/pubcheck.detectors.html.md#pubcheck.detectors.credential), which stays.
 
-It runs once per check, over every text of the post together (`whole_batch`). The
-text goes on stdin, never in argv; the report is redacted; validation is never asked
-for; the scanner runs from a neutral folder, so a repo’s own scanner config is not
-read, and only from an absolute path outside the current folder.
+It runs once per check, over every text of the post together (`whole_batch`), by line
+and on one line without the lines an allow comment excuses. The text goes on
+stdin, never in argv; the report is redacted; validation is never asked for; the
+scanner runs from a neutral folder, so a repo’s own scanner config is not read, and
+only from an absolute path outside the current folder.
 
 A scanner that is missing, fails or runs out of time is a gap, logged every time. An
 attended check carries on with the built-in patterns (and says so once on stderr);
@@ -2960,7 +2962,7 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-26 10:38 UTC** from commit fd7c837 on branch main, for **pubcheck 0.0.27** (from pyproject.toml).
+This documentation was built on **2026-12-26 11:13 UTC** from commit fa0f68f on branch main, for **pubcheck 0.0.28** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2969,7 +2971,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fd7c837ffdc2d3916dbe018b10a08a18885edf21 |
+| Commit              | fa0f68fdfd3606e94254819f3d65f3fcb20fe382 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2980,9 +2982,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 51935588016                                                                   |
+| Run          | 51939381437                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fd7c837ffdc2d3916dbe018b10a08a18885edf21 (in the history of the built commit) |
+| Event commit | fa0f68fdfd3606e94254819f3d65f3fcb20fe382 (in the history of the built commit) |
 
 ## Tools
 
@@ -3007,13 +3009,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.27, the same as the documented version.
+Latest release: 0.0.28, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout fd7c837ffdc2d3916dbe018b10a08a18885edf21
+git checkout fa0f68fdfd3606e94254819f3d65f3fcb20fe382
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -5,10 +5,11 @@ The detectors: what in a text a public reader may not see.
 A detector is a callable `(text, ctx) -> [(category, term)]`. `ctx` carries what the
 check knows about the post: `repo` (the target), `surface` (`git commit`, `gh issue
 create`, `correspond send`…), `terms` (the registry’s terms for that repo) and
-`private_slugs` (repos known to be private). Whitespace is normalised before any detector
-runs, so a name wrapped across lines still matches. `term` is what a local author needs
-to reword the text; it never leaves the machine (the CLI prints it only with `--terms`,
-and the log never holds it). A credential’s term is its pattern name, never the secret.
+`private_slugs` (repos known to be private). Whitespace is normalised before a detector
+runs, so a name wrapped across lines still matches; an external scanner gets the
+lines too. `term` is what a local author needs to reword the text; it never
+leaves the machine (the CLI prints it only with `--terms`, and the log never holds it).
+A credential’s term is its pattern name, never the secret.
 
 - `registry`: a term of an acquaint record the target’s readers may not see;
 - `owner-relation`: “the operator stated”, “the owner’s preference”, “my agents”…
@@ -298,10 +299,11 @@ weighed in thorwhalen/pubcheck#3; any gitleaks-compatible `stdin` command works,
 with `credential_scanner_args` for another argument list). It adds the long tail of
 vendor formats to the built-in [`credential()`](#pubcheck.detectors.credential), which stays.
 
-It runs once per check, over every text of the post together (`whole_batch`). The
-text goes on stdin, never in argv; the report is redacted; validation is never asked
-for; the scanner runs from a neutral folder, so a repo’s own scanner config is not
-read, and only from an absolute path outside the current folder.
+It runs once per check, over every text of the post together (`whole_batch`), by line
+and on one line without the lines an allow comment excuses. The text goes on
+stdin, never in argv; the report is redacted; validation is never asked for; the
+scanner runs from a neutral folder, so a repo’s own scanner config is not read, and
+only from an absolute path outside the current folder.
 
 A scanner that is missing, fails or runs out of time is a gap, logged every time. An
 attended check carries on with the built-in patterns (and says so once on stderr);

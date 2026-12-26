@@ -171,10 +171,11 @@ data-aria-dark="Switch to auto color mode">
 <p>A detector is a callable <code class="docutils literal notranslate"><span class="pre">(text,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">[(category,</span> <span class="pre">term)]</span></code>. <code class="docutils literal notranslate"><span class="pre">ctx</span></code> carries what the
 check knows about the post: <code class="docutils literal notranslate"><span class="pre">repo</span></code> (the target), <code class="docutils literal notranslate"><span class="pre">surface</span></code> (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">commit</span></code>, <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">issue</span>
 <span class="pre">create</span></code>, <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">send</span></code>…), <code class="docutils literal notranslate"><span class="pre">terms</span></code> (the registry’s terms for that repo) and
-<code class="docutils literal notranslate"><span class="pre">private_slugs</span></code> (repos known to be private). Whitespace is normalised before any detector
-runs, so a name wrapped across lines still matches. <code class="docutils literal notranslate"><span class="pre">term</span></code> is what a local author needs
-to reword the text; it never leaves the machine (the CLI prints it only with <code class="docutils literal notranslate"><span class="pre">--terms</span></code>,
-and the log never holds it). A credential’s term is its pattern name, never the secret.</p>
+<code class="docutils literal notranslate"><span class="pre">private_slugs</span></code> (repos known to be private). Whitespace is normalised before a detector
+runs, so a name wrapped across lines still matches; an external scanner gets the
+lines too. <code class="docutils literal notranslate"><span class="pre">term</span></code> is what a local author needs to reword the text; it never
+leaves the machine (the CLI prints it only with <code class="docutils literal notranslate"><span class="pre">--terms</span></code>, and the log never holds it).
+A credential’s term is its pattern name, never the secret.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">registry</span></code>: a term of an acquaint record the target’s readers may not see;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">owner-relation</span></code>: “the operator stated”, “the owner’s preference”, “my agents”…
@@ -579,10 +580,11 @@ term is not looked for in the name of a repository of theirs that is known to ex
 weighed in thorwhalen/pubcheck#3; any gitleaks-compatible <code class="docutils literal notranslate"><span class="pre">stdin</span></code> command works,
 with <code class="docutils literal notranslate"><span class="pre">credential_scanner_args</span></code> for another argument list). It adds the long tail of
 vendor formats to the built-in <a class="reference internal" href="#pubcheck.detectors.credential" title="pubcheck.detectors.credential"><code class="xref py py-func docutils literal notranslate"><span class="pre">credential()</span></code></a>, which stays.</p>
-<p>It runs once per check, over every text of the post together (<code class="docutils literal notranslate"><span class="pre">whole_batch</span></code>). The
-text goes on stdin, never in argv; the report is redacted; validation is never asked
-for; the scanner runs from a neutral folder, so a repo’s own scanner config is not
-read, and only from an absolute path outside the current folder.</p>
+<p>It runs once per check, over every text of the post together (<code class="docutils literal notranslate"><span class="pre">whole_batch</span></code>), by line
+and on one line without the lines an allow comment excuses. The text goes on
+stdin, never in argv; the report is redacted; validation is never asked for; the
+scanner runs from a neutral folder, so a repo’s own scanner config is not read, and
+only from an absolute path outside the current folder.</p>
 <p>A scanner that is missing, fails or runs out of time is a gap, logged every time. An
 attended check carries on with the built-in patterns (and says so once on stderr);
 an <strong>unattended</strong> one raises <a class="reference internal" href="#pubcheck.detectors.ScannerUnavailable" title="pubcheck.detectors.ScannerUnavailable"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScannerUnavailable</span></code></a>, so the check is
@@ -641,7 +643,7 @@ an <strong>unattended</strong> one raises <a class="reference internal" href="#p
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cee5022b"></script>
+      <script src="../_static/documentation_options.js?v=26ffa1e9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
