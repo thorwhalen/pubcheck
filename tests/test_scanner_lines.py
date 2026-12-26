@@ -3,6 +3,7 @@
 import io
 import json
 import shutil
+import time
 
 import pytest
 from test_diff import _git, commit, repo  # noqa: F401  (a fixture)
@@ -13,7 +14,7 @@ from pubcheck import detectors as d
 from pubcheck.__main__ import main
 
 KEY = "ODDKEY"  # only the scanner knows it
-ALLOW = "# scanner:allow"
+ALLOW = "# gitleaks:allow"
 APART = f"first {KEY}\nan ordinary line\nlast {ALLOW}\n"
 TOGETHER = f"first {KEY} {ALLOW}\nan ordinary line\n"
 #: a text, and whether the scanner finds something there
@@ -89,21 +90,32 @@ def test_the_other_detectors_still_read_across_lines():
 
 
 @pytest.mark.parametrize(
-    "text, given",
+    "text, by_line, on_one_line",
     [
-        ("key =\t   'v'\n", "key = 'v'\n"),
-        ("a\n\n  b", "a\n\n b\nnext\na b"),
-        ("# key =\n#    'v'", "# key =\n 'v'\nnext\n# key = 'v'"),
-        ("a\nk # x:allow\nb", "a\nk # x:allow\nb\nnext\na b"),
+        ("key =\t   'v'\n", "key = 'v'\n", None),
+        ("a\n\n  b", "a\n\n b", "a b"),
+        ("# key =\n#    'v'", "# key =\n 'v'", "# key = 'v'"),
+        ("a\nk # gitleaks:allow\nb", "a\nk # gitleaks:allow\nb", "a b"),
+        ("a\nk # betterleaks:allowed\nb", "a\nk # betterleaks:allowed\nb", "a b"),
+        ("a\nrole:allow\nb", "a\nrole:allow\nb", "a role:allow b"),
     ],
 )
-def test_by_line_and_on_one_line(text, given, monkeypatch):
+def test_by_line_and_on_one_line(text, by_line, on_one_line, monkeypatch):
     seen = []
     scan = lambda scanner, conf, text, ctx: seen.append(text) or []
     monkeypatch.setattr("pubcheck.detectors._run_scanner", scan)
     d.findings([text, "next"], {"settings": {"credential_scanner": "fake"}})
-    [seen] = seen
-    assert seen == (given if "next" in given else given + "\nnext")
+    [given] = seen
+    first, _, second = given.partition("\n" * 20)
+    assert first == by_line + "\nnext"
+    assert second == (on_one_line + "\nnext" if on_one_line else "")
+
+
+def test_a_long_line_takes_no_time():
+    text = "first\n" + "ab:al" * 80_000 + "\nlast"
+    began = time.process_time()
+    d.findings([text], {}, detectors=[d.scanner_credential])
+    assert time.process_time() - began < 2
 
 
 @pytest.mark.skipif(not shutil.which("betterleaks"), reason="betterleaks is not installed")

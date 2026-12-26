@@ -199,8 +199,10 @@ PROFILE_KINDS_WEAK = 5
 PROFILE_WINDOW = 1500
 #: The start of a commented line, taken out so that a sentence wrapped in a comment is whole.
 _COMMENT = re.compile(r"\n[ \t]*(?:#+|//+|\*|>)[ \t]?")
-#: A line that a comment excuses from a secret scanner (``gitleaks:allow``).
-_ALLOWED_LINE = re.compile(r"[^\n]*\w:allow\b[^\n]*")
+#: The comment that excuses a line from a secret scanner.
+_ALLOW = re.compile("(?:gitleaks|betterleaks):allow")
+#: Lines between the two forms of a post: more than any scanner's rule reaches over.
+_APART = "\n" * 20
 _QUOTED = re.compile(r"```.*?```|\"[^\"]*\"|“[^”]*”|`[^`]*`", re.S)
 _CODE = re.compile(r"```.*?```|`[^`]*`", re.S)
 
@@ -702,6 +704,12 @@ HOUSE_DETECTORS: tuple[Detector, ...] = (private_ref, credential, scanner_creden
 HOUSE_UNATTENDED_DETECTORS: tuple[Detector, ...] = HOUSE_DETECTORS + (mention,)
 
 
+def _on_one_line(text: str) -> str:
+    """``text`` on one line, without the lines that an allow comment excuses."""
+    lines = (line for line in text.split("\n") if not _ALLOW.search(line))
+    return re.sub(r"\s+", " ", "\n".join(lines))
+
+
 def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list[Finding]:
     """``[(category, term)]``, each once, found by ``detectors`` in any of ``texts``."""
     seen: list[Finding] = []
@@ -712,13 +720,9 @@ def findings(texts: Iterable[str], ctx: Mapping, *, detectors=DETECTORS) -> list
     # a detector that starts a process sees the whole post once, in two forms: by line, as an
     # allow comment is about its line, and each text on one line, as a value may be lines away
     # from its name (a scanner bounds the lines and the blanks between them)
-    lines = [re.sub(r"[^\S\n]+", " ", text) for text in bare]
-    lines += [
-        re.sub(r"\s+", " ", _ALLOWED_LINE.sub("", text))
-        for text in bare
-        if "\n" in text.strip()
-    ]
-    whole = ["\n".join(lines)]
+    whole = ["\n".join(re.sub(r"[^\S\n]+", " ", text) for text in bare)]
+    if any("\n" in text.strip() for text in bare):
+        whole[0] += _APART + "\n".join(map(_on_one_line, bare))
     for detect in detectors:
         for text in whole if getattr(detect, "whole_batch", False) else flat:
             for hit in detect(text, ctx):
