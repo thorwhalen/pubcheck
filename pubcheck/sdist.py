@@ -11,6 +11,7 @@ from __future__ import annotations
 import configparser
 import io
 import json
+import re
 import tarfile
 import time
 import tomllib
@@ -22,6 +23,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import urlopen
 
+#: What PyPI accepts as a name.
+PROJECT_NAME = re.compile(r"[A-Z0-9]([A-Z0-9._-]*[A-Z0-9])?", re.I | re.A)
 PYPI = "https://pypi.org/pypi/{name}/json"
 #: The most bytes read of a package, and of one file in it.
 MAX_BYTES = 200_000_000

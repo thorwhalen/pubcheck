@@ -2,53 +2,72 @@
 
 :func:`pubcheck.check` judges a text before it goes out and :mod:`pubcheck.push` what a push
 adds. This looks at what is public already: for each repository every commit message, tag
-message and added line that GitHub serves (all branches, all tags, the commits of all pull
-requests), the current files, and with ``package`` the newest source package on PyPI.
+message and added line that GitHub serves (all branches, tags and notes, the commits of all
+pull requests), the current files, and with ``package`` the newest source package on PyPI.
 
 :func:`sweep_history` gives one JSON-ready line per repository, and never the text it found::
 
     {"repo": "octo/app", "status": "whole", "names": "checked", "unread": [],
      "counts": {"credential": 1},
-     "found": {"credential": {"config.py":
-         {"commits": 2, "first": "1a2b3c4d", "current": false, "what": ["github_token"]}}}}
+     "found": {"credential": {"config.py": {"github_token":
+         {"commits": 2, "first": "1a2b3c4d", "current": false}}}}}
 
-``counts`` is the number of paths of each category. ``commits`` is how many commits (or tags) publish it at that path, ``first`` the oldest of
-them, ``current`` whether the default branch's files still hold it (``null``: not known).
-``commits`` is 0 for what shows only in a file as a whole, whose lines came one by one.
-``what`` names the credential's pattern, and a person or an organisation by an id that is not
-their name; a path that itself holds something found is withheld.
+A finding is a category, a path and what was found there: a credential's pattern, ``person:``
+or ``org:`` and an id for a name of the registry, ``text:`` and an id for a phrase or a path. An
+id is made with a key kept on this machine: it is the same from one run to the next, so that
+two reports can be compared, and tells nobody else what it stands for. A path that holds what
+was found is replaced by an id too.
+
+``commits`` is how many commits (or tags) publish the finding, ``first`` the oldest of them;
+0 and ``null`` for what shows only in a file as a whole, whose lines came one by one.
+``current`` says whether the default branch's file, read whole as it is now, shows it (``null``:
+not known, or a message). ``counts`` is the number of findings of each category.
 
 ``status`` is ``whole``; ``partial`` (out of time or an error: ``unread`` says so); ``failed``
 (nothing could be read); ``private`` or ``fork`` (left out). ``names`` says whether the
-registry's names were looked for: ``checked``, ``partly`` or ``not checked``. ``refs`` is a
-digest of the branches and tags that were read, and ``swept_at`` the time (Unix).
+registry's names were looked for: ``checked``, ``partly`` or ``not checked``. ``refs`` and
+``rules`` are digests of what was there to read and of what it was read with, and ``swept_at``
+the time (Unix).
 
 **What a miss and a false alarm cost.** A miss stays public, a false alarm costs a look. So
-every detector runs, nothing is masked, and the reader sorts by category and path.
+every detector runs, nothing is masked, and the reader sorts by category and path. One thing is
+not seen: a text whose lines came in separate commits and which is no longer in the current
+files, since each commit is read by the lines it adds.
 
 Each repository is cloned to a temporary folder, one at a time; a checkout named instead of
-``OWNER/REPO`` is only a source of objects for that clone, so that what it holds and never
-pushed is not taken for published. Lines are kept in a private file, and a run that is started
-again gives a kept line for a repository read whole that has not changed since.
+``OWNER/REPO`` only lends objects to that clone, so that what it holds and never pushed is not
+taken for published. Lines are kept in a private file, and a run that is started again gives a
+kept line for a repository read whole that has not changed since.
 """
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import subprocess
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from functools import partial
+from functools import lru_cache, partial
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from urllib.parse import unquote
 
 from pubcheck import sdist
-from pubcheck.base import STATE_DIR, STATE_DIR_ENV, Budget, settings, text_hash
+from pubcheck.base import (
+    STATE_DIR,
+    STATE_DIR_ENV,
+    Budget,
+    settings,
+    text_hash,
+    write_private,
+)
 from pubcheck.core import detector_context
 from pubcheck.detectors import (
     DETECTORS,
@@ -56,7 +75,16 @@ from pubcheck.detectors import (
     findings,
     scanner_credential,
 )
-from pubcheck.push import Git, as_text, judged, own_names, published_texts
+from pubcheck.push import (
+    MESSAGE,
+    Git,
+    as_text,
+    file_text,
+    judged,
+    own_names,
+    published_texts,
+    tree_texts,
+)
 from pubcheck.sources import cached_visibility, lookup_visibility, origin, vocabulary
 from pubcheck.sweep import EXTRA_PATTERNS, GhRunner, gh_json
 
@@ -71,13 +99,18 @@ OWNER_CAP = 4000
 HEAD = "HEAD"
 #: Where something is when time ran out before the place was known.
 NOT_LOCATED = "(not located)"
-#: What GitHub serves of a repository's history.
-PUBLIC_REFS = re.compile(r"\srefs/(?:heads/.*|tags/.*|pull/\d+/head)$")
-PULLS = "+refs/pull/*/head:refs/pull/*/head"
+#: GitHub's own trial merges of open pull requests: served, but nobody's text.
+TRIAL_MERGES = re.compile(r"\srefs/pull/\d+/merge$")
+ALL_REFS = ("+refs/*:refs/*", "^refs/pull/*/merge")
+#: Paths of messages, which are in no file.
+MESSAGES = (MESSAGE, "(tag message)")
+KEY_FILE = "history.key"
+ENTITY_KINDS = ("person", "org", "project")
 _SLUG = re.compile(r"[A-Za-z0-9][\w-]*/[\w.-]+", re.ASCII)
 _EXTRA = {category: re.compile(p) for category, p in EXTRA_PATTERNS.items()}
 
-Found = set[tuple[str, str]]
+#: Findings as ``(category, what, term)``: ``term`` is the text found, and never leaves here.
+Found = set[tuple[str, str, str]]
 
 
 def github_url(repo: str) -> str:
@@ -89,10 +122,11 @@ def github_url(repo: str) -> str:
 class _Reading:
     """What one repository's sweep has found so far, and what it could not read."""
 
-    #: ``(category, path)`` to the commits that publish it there, newest first, and what it is
-    commits: dict[tuple[str, str], dict[str, None]] = field(default_factory=dict)
-    what: dict[tuple[str, str], set[str]] = field(default_factory=dict)
-    current: set[tuple[str, str]] = field(default_factory=set)
+    #: ``(category, path, what)`` to the commits that publish it there, newest first
+    commits: dict[tuple[str, str, str], dict[str, None]] = field(default_factory=dict)
+    current: set[tuple[str, str, str]] = field(default_factory=set)
+    #: the registry's names found in each file: its path may hold them too
+    names: dict[str, set[str]] = field(default_factory=dict)
     #: whether all the current files were read, so that ``current`` can say no
     knows_current: bool = False
     unread: dict[str, None] = field(default_factory=dict)
@@ -110,55 +144,75 @@ class _Reading:
     def add(self, place: str | None, found: Found) -> None:
         """``place`` is a commit and a path, as :func:`published_texts` writes them."""
         commit, _, path = (place or "").partition(" ")
-        for category, what in found:
-            key = category, path or NOT_LOCATED
+        path = path or NOT_LOCATED
+        for category, what, term in found:
+            key = category, path, what
             commits = self.commits.setdefault(key, {})
             if commit == HEAD:
                 self.current.add(key)
             elif commit:
                 commits[commit] = None
-            self.what.setdefault(key, set()).update({what} - {""})
+            if category == "registry":
+                self.names.setdefault(path, set()).add(term)
 
-    def report(self, name: Callable[[str], str]) -> dict:
-        """``counts`` and ``found``, as the module describes them; ``name`` gives a path as
-        it may be written."""
+    def report(self, shown: Callable[[str, Iterable[str]], str]) -> dict:
+        """``counts`` and ``found``, as the module describes them; ``shown`` gives a path as
+        it may be written, from the path and the names found in the file."""
         found: dict[str, dict] = {}
-        for (category, path), commits in sorted(self.commits.items()):
-            key = category, path
-            now = key in self.current
-            found.setdefault(category, {})[name(path)] = {
+        counts: dict[str, int] = {}
+        for key, commits in sorted(self.commits.items()):
+            category, path, what = key
+            known = self.knows_current and path not in (*MESSAGES, NOT_LOCATED)
+            paths = found.setdefault(category, {})
+            paths.setdefault(shown(path, self.names.get(path, ())), {})[what] = {
                 "commits": len(commits),
                 "first": next(reversed(commits), None),
-                "current": now or (False if self.knows_current else None),
-                "what": sorted(self.what[key]),
+                "current": key in self.current or (False if known else None),
             }
-        return {"counts": {c: len(paths) for c, paths in found.items()}, "found": found}
+            counts[category] = counts.get(category, 0) + 1
+        return {"counts": counts, "found": found}
 
 
 def extra_patterns(text: str, ctx: Mapping) -> list[tuple[str, str]]:
     """The patterns of :data:`pubcheck.sweep.EXTRA_PATTERNS`: any machine's home folder."""
-    return [(category, "") for category, p in _EXTRA.items() if p.search(text)]
+    return [(c, m.group(0)) for c, p in _EXTRA.items() for m in p.finditer(text)]
 
 
 #: What a sweep looks for: all that an attended check does, and any machine's paths.
 HISTORY_DETECTORS = (*DETECTORS, extra_patterns)
 
 
-def entity_id(entity: str) -> str:
-    """An id for a record of the registry that does not hold its name.
+def _state_dir() -> Path:
+    return Path(os.environ.get(STATE_DIR_ENV) or STATE_DIR).expanduser()
 
-    >>> entity_id("person:ada")[:7], "ada" in entity_id("person:ada")
-    ('person:', False)
-    """
-    return f"{entity.partition(':')[0]}:{text_hash(entity)[:8]}"
+
+def machine_key() -> bytes:
+    """The key of this machine's ids, made at the first use."""
+    file = _state_dir() / KEY_FILE
+    if not file.exists():
+        write_private(file, secrets.token_hex(16))
+    return file.read_bytes()
+
+
+def _told(category: str, term: str, *, kinds: Mapping[str, str], id_of: Callable) -> str:
+    """What is said of a finding, never its text."""
+    if category == "credential":  # its term is the name of the pattern
+        return term
+    if category == "person-profile":
+        return "a description of a person"
+    if category == "registry":
+        entity = kinds.get(term, "")
+        kind, colon, _ = entity.partition(":")
+        return f"{kind if colon and kind in ENTITY_KINDS else 'record'}:{id_of(entity)}"
+    return f"text:{id_of(term)}"
 
 
 def _finder(
-    repo: str, *, vocab, detectors, own: frozenset, end: float, reading: _Reading
+    repo: str, *, vocab, detectors, own: frozenset, end: float, reading: _Reading, id_of
 ) -> Callable[[list[str]], Found]:
-    """A function that gives the ``(category, what)`` found in texts, ``what`` fit to report."""
+    """A function that gives what is found in texts."""
     ctx = detector_context(repo, conf=settings(), cache=cached_visibility(), vocab=vocab)
-    ids = {" ".join(str(v["term"]).split()): entity_id(str(v["entity"])) for v in vocab}
+    kinds = {" ".join(str(v["term"]).split()): str(v["entity"]) for v in vocab}
 
     def scanner(text, ctx):
         try:  # as when unattended: a scanner that did not run is said, never passed over
@@ -167,72 +221,72 @@ def _finder(
             reading.cut("the credential scanner did not run on all of it")
             return []
 
+    each = [d for d in detectors if d is not scanner_credential]
     scanner.whole_batch = True
-    detectors = [scanner if d is scanner_credential else d for d in detectors]
-    each = [d for d in detectors if not getattr(d, "whole_batch", False)]
-    together = [d for d in detectors if getattr(d, "whole_batch", False)]
+    scanners = [scanner] if scanner_credential in detectors else []
 
     def asked(texts: list[str], detectors: Sequence) -> Found:
         left = Budget(max(end - time.monotonic(), 0))
-        hits = findings(texts, {**ctx, "budget": left}, detectors=detectors)
-        # a credential's term is the name of its pattern; any other is the text
-        what = {"registry": ids.get, "credential": lambda term: term}
         return {
-            (category, what.get(category, lambda term: "")(term) or "")
-            for category, term in hits
+            (category, _told(category, term, kinds=kinds, id_of=id_of), term)
+            for category, term in findings(
+                texts, {**ctx, "budget": left}, detectors=detectors
+            )
             if not (category == "registry" and term.lower() in own)
         }
 
-    answers: dict[str, Found] = {}  # a history holds the same text many times
+    def scanned(texts: list[str]) -> Iterator[tuple[str, Found]]:
+        """What the scanner finds in each text: a process per half, not one per text."""
+        hits = asked(texts, scanners) if texts else set()
+        if hits and len(texts) > 1:
+            half = len(texts) // 2
+            yield from scanned(texts[:half])
+            yield from scanned(texts[half:])
+        else:
+            yield from ((text, hits) for text in texts)
+
+    answers: dict[bytes, Found] = {}  # a history holds the same text many times
 
     def find(texts: list[str]) -> Found:
-        out = asked(texts, together)
-        for text in texts:
-            digest = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
-            if digest not in answers:
-                answers[digest] = asked([text], each)
-            out |= answers[digest]
-        return out
+        keys = [hashlib.sha256(t.encode("utf-8", "replace")).digest() for t in texts]
+        new = {t: k for t, k in zip(texts, keys) if k not in answers}
+        for text, hits in list(scanned(list(new))):
+            answers[new[text]] = hits | asked([text], each)
+        return set().union(*(answers[k] for k in keys))
 
     return find
 
 
-def _current_files(git: Git, note: Callable) -> Iterator[tuple[str, str]]:
-    """``(place, text)`` of each file of the default branch, its name first."""
-    listed = git("ls-tree", "-r", "-z", HEAD)
-    if listed is None:
-        note("the current files could not be listed")
-        return
-    with git.objects() as read:
-        for entry in filter(None, listed.split(b"\0")):
-            about, _, path = entry.partition(b"\t")
-            _, kind, name = about.decode().split()
-            if kind == "blob":
-                path = path.decode("utf-8", "replace")
-                yield f"{HEAD} {path}", f"{path}\n{as_text(read(name)[1]) or ''}"
+def _letters(text: str) -> str:
+    """The letters of ``text`` alone, in one case.
 
-
-def _spelled_out(path: str) -> str:
-    """The words of a path, as a name in it would be written in a text.
-
-    >>> _spelled_out("notes/ada_lovelace-AdaLovelace.txt")
-    'notes ada lovelace Ada Lovelace txt'
+    >>> _letters("Ada%20Lovelace_2.txt")
+    'adalovelacetxt'
     """
-    return re.sub(r"[\W_]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", path)).strip()
+    return re.sub(r"[\W\d_]+", "", unquote(text)).casefold()
 
 
-def _namer(find: Callable[[list[str]], Found]) -> Callable[[str], str]:
-    """A function that gives a path as it may be reported: withheld when it holds a finding."""
-    shown: dict[str, str] = {}
+def _path_teller(
+    find: Callable, *, vocab, id_of: Callable
+) -> Callable[[str, Iterable[str]], str]:
+    """A function that gives a path as it may be reported: replaced by an id when it holds a
+    finding, a full name of the registry however it is written, or the words of a name that
+    was found in the file."""
+    full = {_letters(v["term"]) for v in vocab if len(str(v["term"]).split()) > 1} - {""}
+    holds = lru_cache(maxsize=None)(lambda path: bool(find([file_text(path, "")])))
 
-    def name(path: str) -> str:
-        if path not in shown:
-            hidden = sum(v.startswith("(name withheld") for v in shown.values())
-            holds = find([path, _spelled_out(path)])
-            shown[path] = f"(name withheld {hidden + 1})" if holds else path
-        return shown[path]
+    def shown(path: str, names: Iterable[str]) -> str:
+        letters = _letters(path)
+        words = ([_letters(w) for w in name.split()] for name in names)
+        if (
+            holds(path)
+            or any(name in letters for name in full)
+            or any(all(word in letters for word in name) for name in words)
+        ):
+            return f"(name withheld, {id_of(path)})"
+        return path
 
-    return name
+    return shown
 
 
 def _remote_refs(git: Git, url: str) -> str | None:
@@ -241,34 +295,48 @@ def _remote_refs(git: Git, url: str) -> str | None:
     if listed is None:
         return None
     lines = listed.decode("utf-8", "replace").splitlines()
-    return text_hash(*sorted(x for x in lines if PUBLIC_REFS.search(x) or "\tHEAD" in x))
+    return text_hash(*sorted(x for x in lines if not TRIAL_MERGES.search(x)))
 
 
-def _clone(url: str, folder: Path, *, git: Git, reference, end: float) -> Git | None:
-    """A bare clone of all that is public, pull requests' commits too."""
-    borrow = ["--reference-if-able", str(reference)] if reference else []
+def _clone(url: str, folder: Path, *, git: Git, reference=None) -> Git | None:
+    """A bare clone of all that is public, pull requests' commits and notes too."""
+    borrow = []
+    if reference:  # of a linked worktree, the repository it belongs to
+        shared = Git(reference, git.end, alone=True).text(
+            "rev-parse", "--path-format=absolute", "--git-common-dir"
+        )
+        borrow = ["--reference-if-able", shared.strip() or str(reference)]
     if git("clone", "-q", "--bare", *borrow, url, str(folder)) is None:
         return None
-    clone = Git(folder, end, seconds=git.seconds)
-    return clone if clone("fetch", "-q", url, PULLS) is not None else None
+    clone = Git(folder, git.end, seconds=git.seconds, alone=True)
+    whole = clone("fetch", "-q", url, *ALL_REFS) is not None
+    if reference:  # one that lacks objects itself (a partial clone) is no help
+        whole = whole and clone("rev-list", "--objects", "--all", "--quiet") is not None
+        if not whole:
+            return _clone(url, folder.with_name("again"), git=git)
+    return clone if whole else None
 
 
 def _read_repository(git: Git, reading: _Reading, find: Callable, *, end: float) -> None:
     """Read the current files, then the whole history."""
-    listed = git("for-each-ref", "--format=%(objectname)")
+    # newest first, as git log gives the commits: the last one seen is the oldest
+    listed = git("for-each-ref", "--sort=-creatordate", "--format=%(objectname)")
     if listed is None:
         raise RuntimeError("the refs could not be listed")
     tips = list(dict.fromkeys(listed.decode().split()))
     if not tips:  # an empty repository
-        reading.knows_current = True
         return
     unlisted: list[str] = []
-    for place, found in judged(_current_files(git, unlisted.append), find, end=end):
-        reading.add(place, found)
+    with git.objects() as read:
+        files = tree_texts(HEAD, HEAD, git=git, read=read, gap=unlisted.append)
+        for place, found in judged(files, find, end=end):
+            reading.add(place, found)
     for text in unlisted:
         reading.cut(text)
     reading.knows_current = not unlisted
-    history = published_texts(tips, [], git=git, note=reading.note, renames=False)
+    history = published_texts(
+        tips, [], git=git, note=reading.note, gap=reading.cut, renames=False
+    )
     for place, found in judged(history, find, end=end):
         reading.add(place, found)
 
@@ -280,6 +348,7 @@ def _read_package(
     *,
     end: float,
     fetch: Callable,
+    shown: Callable,
     about: dict,
 ) -> None:
     """Read the newest source package of the repository; ``about`` gets its name and version."""
@@ -287,7 +356,13 @@ def _read_package(
     if name is None:
         reading.note("the repository names no package")
         return
-    about["name"] = name
+    if not sdist.PROJECT_NAME.fullmatch(name):
+        reading.note("the repository's name for its package is not one PyPI accepts")
+        return
+    about["name"] = shown(name, ())
+    if about["name"] != name:
+        reading.cut("PyPI was not asked about a name that is withheld")
+        return
     if (newest := sdist.newest_source_package(name, fetch=fetch)) is None:
         reading.note("not on PyPI")
         return
@@ -301,25 +376,20 @@ def _read_package(
             text = as_text(content)
             if text is None:
                 reading.note("binary files checked by name only")
-            yield f"{HEAD} {path}", f"{path}\n{text or ''}"
+            yield f"{HEAD} {path}", file_text(path, text or "")
 
     for place, found in judged(texts(), find, end=end):
         reading.add(place, found)
 
 
-def _package_line(about: dict, reading: _Reading, name: Callable[[str], str]) -> dict:
-    """The report's ``package``: by category and path only, a package has no commits."""
-    report = reading.report(name)
+def _package_line(about: dict, reading: _Reading, shown: Callable) -> dict:
+    """The report's ``package``: what is found at each path, a package has no commits."""
+    report = reading.report(shown)
     found = {
-        category: {path: {"what": entry["what"]} for path, entry in paths.items()}
+        category: {path: sorted(entries) for path, entries in paths.items()}
         for category, paths in report["found"].items()
     }
-    return {
-        **about,
-        "unread": list(reading.unread),
-        "counts": report["counts"],
-        "found": found,
-    }
+    return {**about, "unread": list(reading.unread), **report, "found": found}
 
 
 @contextmanager
@@ -360,16 +430,18 @@ def sweep_repository(
         ) as tmp,
         _guarded(reading, "the repository", seconds=seconds),
     ):
-        git = Git(tmp, end, seconds=seconds)
+        git = Git(tmp, end, seconds=seconds, alone=True)
         if (refs := _remote_refs(git, url)) is None:
             reading.cut("GitHub did not answer for this repository")
         elif before := kept(refs):
             return before
         elif (
-            clone := _clone(url, Path(tmp) / "r", git=git, reference=reference, end=end)
+            clone := _clone(url, Path(tmp) / "r", git=git, reference=reference)
         ) is None:
             reading.cut("the repository could not be cloned")
         else:
+            key = machine_key()
+            id_of = lambda text: hmac.digest(key, text.encode(), "sha256").hex()[:8]
             find = _finder(
                 repo,
                 vocab=vocab,
@@ -377,20 +449,23 @@ def sweep_repository(
                 own=own_names(repo, git=git),
                 end=end,
                 reading=reading,
+                id_of=id_of,
             )
-            name = _namer(find)
+            shown = _path_teller(find, vocab=vocab, id_of=id_of)
             extra = {}
             if package:  # first: it is small, and a history may take all the time
                 about, packed = {}, _Reading()
                 with _guarded(packed, "the package", seconds=seconds):
                     ask = partial(fetch, end=end)
-                    _read_package(clone, packed, find, end=end, fetch=ask, about=about)
-                extra["package"] = _package_line(about, packed, name)
+                    _read_package(
+                        clone, packed, find, end=end, fetch=ask, shown=shown, about=about
+                    )
+                extra["package"] = _package_line(about, packed, shown)
                 reading.whole = reading.whole and packed.whole
             with _guarded(reading, "the repository", seconds=seconds):
                 _read_repository(clone, reading, find, end=end)
             status = "whole" if reading.whole else "partial"
-            line = {"status": status, "refs": refs, **reading.report(name), **extra}
+            line = {"status": status, "refs": refs, **reading.report(shown), **extra}
     return {**line, "unread": list(reading.unread)}
 
 
@@ -433,8 +508,17 @@ def target(named: str) -> tuple[str, Path | None]:
 
 def default_out() -> Path:
     """Where the lines are kept: beside the check's own log, never in a checkout."""
-    folder = os.environ.get(STATE_DIR_ENV) or STATE_DIR
-    return Path(folder).expanduser() / "history.jsonl"
+    return _state_dir() / "history.jsonl"
+
+
+def _rules(detectors: Iterable) -> str:
+    """A digest of what a sweep reads with: this version, the settings, the detectors."""
+    try:
+        release = version("pubcheck")
+    except PackageNotFoundError:
+        release = ""
+    conf = json.dumps(settings(), sort_keys=True, default=str)
+    return text_hash(release, conf, *(d.__name__ for d in detectors))
 
 
 def _kept_lines(out: Path) -> dict[str, dict]:
@@ -449,12 +533,15 @@ def _kept_lines(out: Path) -> dict[str, dict]:
     return kept
 
 
-def _still_good(line: Mapping, refs: str, *, names: str, package: bool, after: float):
+def _still_good(
+    line: Mapping, refs: str, *, names: str, rules: str, package: bool, after: float
+) -> bool:
     """Whether a kept line answers what is asked now."""
     return (
         line.get("status") == "whole"
         and line.get("refs") == refs
         and line.get("names") == names
+        and line.get("rules") == rules
         and (not package or "package" in line)
         and line.get("swept_at", 0) > after
     )
@@ -493,12 +580,14 @@ def sweep_history(
     lines = _kept_lines(out)
     vocab, all_names = vocabulary(budget=Budget(ASK_SECONDS))
     names = "checked" if all_names else "partly" if vocab else "not checked"
+    rules = _rules(options.get("detectors", HISTORY_DETECTORS))
     for repo, reference in dict(targets).items():
         before = lines.get(repo.lower(), {})
         good = partial(
             _still_good,
             before,
             names=names,
+            rules=rules,
             package=package,
             after=time.time() - fresh_seconds,
         )
@@ -516,7 +605,8 @@ def sweep_history(
                 **options,
             )
         if line is not before:
-            line = {"repo": repo, "names": names, "swept_at": int(time.time()), **line}
+            now = int(time.time())
+            line = {"repo": repo, "names": names, "rules": rules, "swept_at": now, **line}
             with out.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(line) + "\n")
         yield line

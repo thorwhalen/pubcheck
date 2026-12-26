@@ -61,7 +61,7 @@ It gathers every issue and PR the owners' accounts created or updated in the win
 
 ## History: sweep what a repository already holds
 
-The other commands look at texts, or at what a change adds. `history` reads what is public already: the current files, every commit message, tag message and added line of all branches, tags and pull requests, and with `--package` the newest source package on PyPI, which often ships files nobody thinks of as published.
+The other commands look at texts, or at what a change adds. `history` reads what is public already: the current files, every commit message, tag message, note and added line of all branches, tags and pull requests, and with `--package` the newest source package on PyPI, which often ships files nobody thinks of as published.
 
 ```bash
 public-text-guard history octo/app octo/site --package
@@ -73,17 +73,18 @@ It prints one JSON line per repository, and never the text it found:
 
 ```json
 {"repo": "octo/app", "status": "whole", "names": "checked", "unread": [], "counts": {"credential": 1},
- "found": {"credential": {"config.py": {"commits": 2, "first": "1a2b3c4d", "current": false, "what": ["github_token"]}}}}
+ "found": {"credential": {"config.py": {"github_token": {"commits": 2, "first": "1a2b3c4d", "current": false}}}}}
 ```
 
-- For each category and path: how many commits publish it there, the first of them, whether the default branch still holds it, and the name of the credential's pattern. A person or an organisation of the registry is given by an id, and a path that itself holds something found is withheld. To see the words, on your own machine: `git show 1a2b3c4d:config.py | public-text-guard check --repo octo/app --terms`.
+- A finding is a category, a path and what was found there: the pattern of a credential, `person:` or `org:` and an id for a name of the registry, `text:` and an id for a phrase or a path. With it: how many commits publish it, the first of them, and whether the default branch's file, read whole as it is now, still shows it.
+- The ids are made with a key that stays on this machine. They are the same from one run to the next, so two reports can be compared, and they tell nobody else what they stand for. A path that holds what was found is replaced by an id too. To see the text itself, open the file on your own machine: `git show 1a2b3c4d:config.py`.
 - `status` is `whole`, `partial` or `failed` (`unread` says why), `private` or `fork` (left out; a fork you name is read). `names` says whether the registry's names were looked for: a machine without `acquaint` says `not checked`, and `"counts": {}` there says nothing about names.
 - A miss stays public and a false alarm costs a look, so every detector runs and nothing is masked: expect findings in test data and generated files, and sort them by category and path.
-- One repository may take 600 seconds (`--seconds`), its clone and its package included. The current files come first and the history from the newest commit back, so what a `partial` line lacks is the oldest part. Count one to two minutes for 50 MB of history; a branch of built documentation is often most of it.
+- One repository may take 600 seconds (`--seconds`), its clone and its package included. The package comes first, then the current files, then the history from the newest commit back, so when time ran out it is the oldest part that is missing. Count two to three minutes for 80 MB of history; a branch of built documentation is often most of it.
 - Each repository is cloned to a temporary folder, one at a time. For one you have on disk, name the checkout (`./app`, with its leading `.`, `/` or `~`): the clone takes its objects from there and is quick, and what you never pushed is not read.
-- The lines are kept in `~/.local/state/public-text-guard/history.jsonl` (mode 0600; `--out FILE` for another place, outside any checkout). Run the same command again after an interruption: a repository read whole in the last day and unchanged since is not read again, unless you say `--again`.
+- The lines are kept in `~/.local/state/public-text-guard/history.jsonl` (mode 0600; `--out FILE` for another place, outside any checkout). Run the same command again after an interruption: a repository read whole in the last day is not read again while its branches and tags, the settings and the version of pubcheck are the same. Say `--again` to read it all the same, after new names in the registry or a release with no commit.
 
-It does not read issues and pull request texts (`sweep` does), the wiki, release files, older packages, or the names and addresses of commit authors; a binary file is checked by its name only. It changes nothing: a credential that was public has to be replaced, whatever becomes of the history. In Python: `pubcheck.history.sweep_history(["octo/app"], package=True)`.
+What it does not read: issues and pull request texts (`sweep` does), the wiki, release files, older packages, Git LFS content, the names and addresses of commit authors, and GitHub's trial merges of open pull requests. A binary file is checked by its name only. The history is read by the lines each commit adds, so a sentence whose lines came in separate commits is seen only while the current files hold it. It changes nothing: a credential that was public has to be replaced, whatever becomes of the history. In Python: `pubcheck.history.sweep_history(["octo/app"], package=True)`.
 
 ## Diff: check what a pull request adds
 

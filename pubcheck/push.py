@@ -34,6 +34,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from pubcheck.base import Budget
 from pubcheck.detectors import PROFILE_WINDOW, credential, person_profile, registry
@@ -55,6 +56,7 @@ PIECE = 50_000
 #: Characters given to one check: a check per text would make a large push slow.
 BATCH_CHARS = 400_000
 MESSAGE = "(commit message)"
+MISSING = "some files were not read: git does not have them here"
 _NONE = re.compile(r"^0+$")
 _LINE = re.compile(r"\r\n|\r|\n")
 GITHUB = {"github.com", "www.github.com", "ssh.github.com"}
@@ -143,11 +145,39 @@ def pushed_tips(refs: Iterable[str]) -> tuple[list[str], list[str]]:
     return tips, known
 
 
-class Git:
-    """git in one checkout, until a moment: then what runs is stopped, ``TimeoutError``."""
+@lru_cache(maxsize=1)
+def _places_in_environment() -> tuple[str, ...]:
+    """The variables that tell git which repository to use, wherever it runs."""
+    asked = ["git", "rev-parse", "--local-env-vars"]
+    names = subprocess.run(asked, capture_output=True, text=True).stdout.split()
+    return tuple(name for name in names if not name.startswith("GIT_CONFIG"))
 
-    def __init__(self, repo_dir, end: float, *, seconds: float = PUSH_SECONDS):
+
+class Git:
+    """git in one checkout, until a moment: then what runs is stopped, ``TimeoutError``.
+
+    ``alone``: in ``repo_dir`` whatever repository the environment names, as it does in a
+    hook or an alias of git's.
+    """
+
+    def __init__(
+        self,
+        repo_dir,
+        end: float,
+        *,
+        seconds: float = PUSH_SECONDS,
+        alone: bool = False,
+    ):
         self.repo_dir, self.end, self.seconds = repo_dir, end, seconds
+        # ask nobody: git push itself has just asked what there was to ask
+        quiet = {
+            "GIT_TERMINAL_PROMPT": "0",
+            "SSH_ASKPASS": "false",
+            "SSH_ASKPASS_REQUIRE": "force",
+        }
+        self.env = {**os.environ, **quiet}
+        for name in _places_in_environment() if alone else ():
+            self.env.pop(name, None)
 
     def __call__(
         self, *args, given: str = "", seconds: float | None = None
@@ -156,19 +186,13 @@ class Git:
         left = self.end - time.monotonic()
         if left <= 0:
             raise TimeoutError
-        # ask nobody: git push itself has just asked what there was to ask
-        quiet = {
-            "GIT_TERMINAL_PROMPT": "0",
-            "SSH_ASKPASS": "false",
-            "SSH_ASKPASS_REQUIRE": "force",
-        }
         done = subprocess.run(
             ["git", "-c", "core.quotepath=off", *args],
             input=given.encode(),
             capture_output=True,
             cwd=self.repo_dir,
             timeout=min(left, self.seconds if seconds is None else seconds),
-            env={**os.environ, **quiet},
+            env=self.env,
         )
         return done.stdout if done.returncode == 0 else None
 
@@ -185,6 +209,7 @@ class Git:
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             cwd=self.repo_dir,
+            env=self.env,
         )
         alarm = threading.Timer(max(self.end - time.monotonic(), 0), process.kill)
         alarm.start()
@@ -304,29 +329,75 @@ def _already_there(
     return names + git.text("for-each-ref", form, f"refs/remotes/{remote}").split()
 
 
+def spelled_out(path: str) -> str:
+    """The words of a path, as a name in it would be written in a text.
+
+    >>> spelled_out("notes/ada_lovelace-AdaLovelace.txt")
+    'notes ada lovelace Ada Lovelace txt'
+    """
+    return re.sub(r"[\W_]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", path)).strip()
+
+
+def file_text(path: str, lines: str) -> str:
+    """What is checked of a file: its name, the words in it, and ``lines``."""
+    return f"{path}\n{spelled_out(path)}\n{lines}"
+
+
+def tree_texts(
+    tree: str, place: str, *, git: Git, read: Callable, gap: Callable
+) -> Iterator[tuple[str, str]]:
+    """``(place and path, text)`` of each file of ``tree``; ``gap`` is told what is not there."""
+    listed = git("ls-tree", "-r", "-z", tree)
+    if listed is None:
+        gap("the files of a commit or a tag could not be listed")
+        return
+    for entry in filter(None, listed.split(b"\0")):
+        about, _, path = entry.partition(b"\t")
+        _, kind, name = about.decode().split()
+        if kind != "blob":  # a submodule's commit
+            continue
+        found, content = read(name)
+        if found != "blob":
+            gap(MISSING)
+        path = path.decode("utf-8", "replace")
+        yield f"{place} {path}", file_text(path, as_text(content) or "")
+
+
 def published_texts(
     tips: list[str],
     known: Iterable[str],
     *,
     git: Git,
     note: Callable = lambda text: None,
+    gap: Callable | None = None,
     renames: bool = True,
 ) -> Iterator[tuple[str, str]]:
     """``(place, text)`` for all that ``tips`` add to the ``known`` commits: messages, and for
     each file a commit touches, its name and the lines it had in no parent. With ``renames``
     a file that only moved adds nothing; without, all its lines are added at the new place.
+    ``gap`` is told of what should have been read and was not (default: ``note``).
     """
+    gap = gap or note
     with git.objects() as read:
         commits, loose, seen = [], [], set()
         for tip in tips:
             name = tip
             while (found := read(name))[0] == "tag" and name not in seen:
                 seen.add(name)
-                yield f"{tip[:8]} (tag message)", found[1].decode("utf-8", "replace")
+                message = found[1].partition(b"\n\n")[2]  # after who made it, and when
+                yield f"{tip[:8]} (tag message)", message.decode("utf-8", "replace")
                 name = found[1].split(b"\n", 1)[0].removeprefix(b"object ").decode()
-            (commits if found[0] == "commit" else loose).append((name, found[1]))
-        for name, content in loose:  # a tag on a file, not on a commit
-            yield f"{name[:8]} (tagged file)", as_text(content) or ""
+            if found[0] in ("missing", "tree", "blob"):
+                loose.append((name, *found))
+            elif found[0] == "commit":
+                commits.append((name, found[1]))
+        for name, kind, content in loose:  # a tag on files, not on a commit
+            if kind == "tree":
+                yield from tree_texts(name, name[:8], git=git, read=read, gap=gap)
+            elif kind == "missing" or (text := as_text(content)) is None:
+                gap(MISSING) if kind == "missing" else note("a tagged file is binary")
+            else:
+                yield f"{name[:8]} (tagged file)", text
         if not commits:
             return
         # the target may have commits this checkout never fetched
@@ -356,17 +427,18 @@ def published_texts(
         pictures = 0
         for commit, path, before, now in _changes(changes):
             place = f"{commit[:8]} {path}"
-            text = as_text(read(now)[1])
+            kind, content = read(now)
+            if kind != "blob":
+                gap(MISSING)
+            text = as_text(content)
             if text is None:
                 pictures += 1
-                yield place, path
+                yield place, file_text(path, "")
                 continue
             olds = (as_text(read(old)[1]) for old in before if not _NONE.match(old))
             had = {line for old in olds if old for line in _LINE.split(old)}
-            yield (
-                place,
-                "\n".join([path, *(x for x in _LINE.split(text) if x not in had)]),
-            )
+            added = "\n".join(x for x in _LINE.split(text) if x not in had)
+            yield place, file_text(path, added)
         if pictures:
             note(f"{pictures} binary file(s) checked by name only")
 

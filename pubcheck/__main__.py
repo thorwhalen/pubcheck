@@ -361,6 +361,9 @@ def _history(args) -> int:
     if not (args.repos or args.owner):
         print("history: name a repository, or an --owner", file=sys.stderr)
         return 2
+    if args.seconds is not None and args.seconds <= 0:
+        print("history: --seconds must be more than 0", file=sys.stderr)
+        return 2
     lines = []
     try:
         for line in sweep_history(
@@ -368,7 +371,7 @@ def _history(args) -> int:
             owners=args.owner,
             out=args.out,
             package=args.package,
-            seconds=args.seconds or SWEEP_SECONDS,
+            seconds=SWEEP_SECONDS if args.seconds is None else args.seconds,
             fresh_seconds=0 if args.again else FRESH_SECONDS,
         ):
             print(json.dumps(line), flush=True)
