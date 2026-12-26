@@ -73,13 +73,12 @@ def _git(repo_dir, *args: str) -> str:
     done = subprocess.run(
         ["git", "-c", "core.quotepath=off", *args],
         capture_output=True,
-        text=True,
-        errors="replace",
         check=True,
         cwd=repo_dir,
         env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"},  # a file name is not a pattern
     )
-    return done.stdout
+    # not in text mode, which would make a line end of a lone carriage return
+    return done.stdout.decode("utf-8", "replace")
 
 
 def added_lines(base: str = "origin/main", *, repo_dir=None, head: str = "HEAD"):
@@ -111,13 +110,13 @@ def added_lines(base: str = "origin/main", *, repo_dir=None, head: str = "HEAD")
             path,
         )
         lines, in_hunk = [], False
-        for line in diff.splitlines():
+        for line in diff.split("\n"):  # git ends its lines with this and nothing else
             if line.startswith("diff --git "):
                 in_hunk = False
             elif line.startswith("@@"):
                 in_hunk = True
             elif in_hunk and line.startswith("+"):
-                lines.append(line[1:])
+                lines += line[1:].removesuffix("\r").split("\r")
             elif not in_hunk and line.startswith("Binary files "):
                 lines = [BINARY]
         added[path] = lines  # a file with no added lines is still a published name
