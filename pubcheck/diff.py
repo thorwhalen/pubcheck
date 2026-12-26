@@ -71,13 +71,16 @@ def format_finding(finding: DiffFinding) -> str:
 
 #: The same text whatever the settings of the machine: from the top of the checkout, a name
 #: for each file, no other program, and a submodule as the line git writes for it.
-_DIFF = ("diff", "--no-relative", "--no-renames", "--no-ext-diff", "--no-textconv")
-_DIFF += ("--no-color", "--submodule=short", "--diff-filter=d")
+_DIFF = (
+    *("diff", "--diff-filter=d", "--no-relative", "--no-renames", "--no-color"),
+    *("--no-ext-diff", "--no-textconv", "--submodule=short", "--ignore-submodules=none"),
+)
 
 
 def _git(repo_dir, *args: str) -> bytes:
     done = subprocess.run(
-        ["git", "-c", "core.quotepath=off", *args],
+        # names as they are committed, not quoted nor recomposed (macOS)
+        ["git", "-c", "core.quotepath=off", "-c", "core.precomposeunicode=false", *args],
         capture_output=True,
         check=True,
         cwd=repo_dir,
@@ -116,10 +119,11 @@ def added_lines(base: str = "origin/main", *, repo_dir=None, head: str = "HEAD")
                 lines += line[1:].removesuffix("\r").split("\r")
             elif not in_hunk and line.startswith("Binary files "):
                 lines = [BINARY]
-        if not lines and count != b"0":
+        if not diff or (not lines and count not in (b"0", b"-")):  # "-": binary
             raise RuntimeError("the lines of a changed file could not be read")
         # a file with no added lines is still a published name
-        added[name.decode("utf-8", "backslashreplace")] = lines
+        shown = name.decode("utf-8", "backslashreplace")
+        added[shown] = added.get(shown, []) + lines
     return added
 
 

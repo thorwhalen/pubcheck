@@ -265,7 +265,8 @@ def _commit_named(root, name: bytes, text: bytes):
     run = dict(cwd=root, check=True, capture_output=True)
     made = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=text, **run)
     entry = b"100644," + made.stdout.strip() + b"," + name
-    subprocess.run(["git", "update-index", "--add", "--cacheinfo", entry], **run)
+    git = ["git", "-c", "core.precomposeunicode=false"]
+    subprocess.run([*git, "update-index", "--add", "--cacheinfo", entry], **run)
     _git(root, "commit", "-q", "-m", "change")
 
 
@@ -292,6 +293,7 @@ def test_a_submodule_and_a_link_that_replaces_a_file(repo):
     ).stdout.strip()
     _git(repo, "update-index", "--add", "--cacheinfo", f"160000,{sha},module")
     _git(repo, "config", "diff.submodule", "log")
+    _git(repo, "config", "diff.ignoreSubmodules", "all")
     (repo / "keep.txt").unlink()
     (repo / "keep.txt").symlink_to("elsewhere")
     _git(repo, "add", "keep.txt")
@@ -300,3 +302,24 @@ def test_a_submodule_and_a_link_that_replaces_a_file(repo):
         "module": [f"Subproject commit {sha}"],
         "keep.txt": ["elsewhere"],
     }
+
+
+@pytest.mark.parametrize("how", ["mode only", "empty"])
+def test_a_binary_file_that_adds_nothing(repo, how):
+    (repo / ".gitattributes").write_text("*.bin binary\n")
+    if how == "mode only":
+        (repo / "x.bin").write_bytes(b"\0\1")
+        commit(repo, {})
+        _git(repo, "branch", "-f", "main", "HEAD")
+        _git(repo, "update-index", "--chmod=+x", "x.bin")
+        _git(repo, "commit", "-q", "-m", "change")
+    else:
+        commit(repo, {"x.bin": ""})
+    assert df.added_lines("main", repo_dir=repo)["x.bin"] == []
+
+
+def test_an_accent_written_as_two_characters(repo):
+    _git(repo, "config", "core.precomposeunicode", "true")
+    name = "cafe\u0301.txt"
+    _commit_named(repo, name.encode(), b"BAD\n")
+    assert df.added_lines("main", repo_dir=repo) == {name: ["BAD"]}
