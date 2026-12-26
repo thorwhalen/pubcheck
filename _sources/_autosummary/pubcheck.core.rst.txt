@@ -16,6 +16,7 @@ pubcheck.core
    
       check
       destination
+      detector_context
    
    .. rubric:: Classes
 

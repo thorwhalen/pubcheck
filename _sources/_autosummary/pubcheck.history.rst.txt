@@ -1,0 +1,39 @@
+pubcheck.history
+================
+
+.. automodule:: pubcheck.history
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SWEEP_SECONDS
+      ASK_SECONDS
+      FRESH_SECONDS
+      OWNER_CAP
+      NOT_LOCATED
+      TRIAL_MERGES
+      MESSAGES
+      LONG_NAME
+      PLAIN
+      OPAQUE
+      PIECES
+      PATH_DETECTORS
+      Found
+      HISTORY_DETECTORS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_out
+      exit_code
+      extra_patterns
+      github_url
+      machine_key
+      owned_repositories
+      sweep_history
+      sweep_repository
+      target
+   

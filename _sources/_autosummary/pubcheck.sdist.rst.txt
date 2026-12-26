@@ -1,0 +1,23 @@
+pubcheck.sdist
+==============
+
+.. automodule:: pubcheck.sdist
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PROJECT_NAME
+      MAX_BYTES
+      STALL_SECONDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      fetch
+      newest_source_package
+      packaged_files
+      project_name
+   

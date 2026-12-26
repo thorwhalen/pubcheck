@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="pink" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>pubcheck.history - pubcheck</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="pubcheck.hold" href="pubcheck.hold.html" /><link rel="prev" title="pubcheck.diff" href="pubcheck.diff.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="pubcheck.history"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="pubcheck.history.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>pubcheck</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/thorwhalen/pubcheck" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="pubcheck.html">pubcheck</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.base.html">pubcheck.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.core.html">pubcheck.core</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.correspond.html">pubcheck.correspond</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.detectors.html">pubcheck.detectors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.diff.html">pubcheck.diff</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">pubcheck.history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.hold.html">pubcheck.hold</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.desk.html">pubcheck.hold.desk</a></li>
+<li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.render.html">pubcheck.hold.render</a></li>
+<li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.store.html">pubcheck.hold.store</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.named.html">pubcheck.named</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.push.html">pubcheck.push</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.rewrite.html">pubcheck.rewrite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.sdist.html">pubcheck.sdist</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.sources.html">pubcheck.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.sweep.html">pubcheck.sweep</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#pubcheck.history.ASK_SECONDS"><code class="docutils literal notranslate"><span class="pre">ASK_SECONDS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.FRESH_SECONDS"><code class="docutils literal notranslate"><span class="pre">FRESH_SECONDS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.Found"><code class="docutils literal notranslate"><span class="pre">Found</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.HISTORY_DETECTORS"><code class="docutils literal notranslate"><span class="pre">HISTORY_DETECTORS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.LONG_NAME"><code class="docutils literal notranslate"><span class="pre">LONG_NAME</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.MESSAGES"><code class="docutils literal notranslate"><span class="pre">MESSAGES</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.NOT_LOCATED"><code class="docutils literal notranslate"><span class="pre">NOT_LOCATED</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.OPAQUE"><code class="docutils literal notranslate"><span class="pre">OPAQUE</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.OWNER_CAP"><code class="docutils literal notranslate"><span class="pre">OWNER_CAP</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.PATH_DETECTORS"><code class="docutils literal notranslate"><span class="pre">PATH_DETECTORS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.PIECES"><code class="docutils literal notranslate"><span class="pre">PIECES</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.PLAIN"><code class="docutils literal notranslate"><span class="pre">PLAIN</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.SWEEP_SECONDS"><code class="docutils literal notranslate"><span class="pre">SWEEP_SECONDS</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.TRIAL_MERGES"><code class="docutils literal notranslate"><span class="pre">TRIAL_MERGES</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.default_out"><code class="docutils literal notranslate"><span class="pre">default_out()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.exit_code"><code class="docutils literal notranslate"><span class="pre">exit_code()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.extra_patterns"><code class="docutils literal notranslate"><span class="pre">extra_patterns()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.github_url"><code class="docutils literal notranslate"><span class="pre">github_url()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.machine_key"><code class="docutils literal notranslate"><span class="pre">machine_key()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.owned_repositories"><code class="docutils literal notranslate"><span class="pre">owned_repositories()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.sweep_history"><code class="docutils literal notranslate"><span class="pre">sweep_history()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.sweep_repository"><code class="docutils literal notranslate"><span class="pre">sweep_repository()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.history.target"><code class="docutils literal notranslate"><span class="pre">target()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">pubcheck</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="pubcheck.html"><span itemprop="name">pubcheck</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">pubcheck.history</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-pubcheck.history">
+<span id="pubcheck-history"></span><h1>pubcheck.history<a class="headerlink" href="#module-pubcheck.history" title="Link to this heading">#</a></h1>
+<p>Sweep what a repository already holds: its files, its whole history, its source package.</p>
+<p><a class="reference internal" href="pubcheck.html#pubcheck.check" title="pubcheck.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">pubcheck.check()</span></code></a> judges a text before it goes out and <a class="reference internal" href="pubcheck.push.html#module-pubcheck.push" title="pubcheck.push"><code class="xref py py-mod docutils literal notranslate"><span class="pre">pubcheck.push</span></code></a> what a push
+adds. This looks at what is public already: for each repository every commit message, tag
+message and added line that GitHub serves (all branches, tags and notes with their
+names, the commits of all pull requests), the current files, and with <code class="docutils literal notranslate"><span class="pre">package</span></code> the newest source package on PyPI.</p>
+<p><a class="reference internal" href="#pubcheck.history.sweep_history" title="pubcheck.history.sweep_history"><code class="xref py py-func docutils literal notranslate"><span class="pre">sweep_history()</span></code></a> gives one JSON-ready line per repository, and never the text it found:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="s2">"repo"</span><span class="p">:</span> <span class="s2">"octo/app"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"whole"</span><span class="p">,</span> <span class="s2">"names"</span><span class="p">:</span> <span class="s2">"checked"</span><span class="p">,</span> <span class="s2">"unread"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="2"> <span class="s2">"counts"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"credential"</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span>
+</span><span data-line="3"> <span class="s2">"found"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"credential"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"config.py"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"github_token"</span><span class="p">:</span>
+</span><span data-line="4">     <span class="p">{</span><span class="s2">"commits"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"first"</span><span class="p">:</span> <span class="s2">"1a2b3c4d"</span><span class="p">,</span> <span class="s2">"current"</span><span class="p">:</span> <span class="n">false</span><span class="p">}}}}}</span>
+</span></pre></div>
+</div>
+<p>A finding is a category, a path and what was found there: a credential’s pattern, <code class="docutils literal notranslate"><span class="pre">person:</span></code>
+or <code class="docutils literal notranslate"><span class="pre">org:</span></code> and an id for a name of the registry, <code class="docutils literal notranslate"><span class="pre">text:</span></code> and an id for a phrase or a path. An
+id is made with a key kept on this machine: it is the same from one run to the next, so that
+two reports can be compared, and tells nobody else what it stands for. A path that holds what
+was found, or a part of a name found in its file, is replaced by an id too.</p>
+<p><code class="docutils literal notranslate"><span class="pre">commits</span></code> is how many commits (or tags) publish the finding, <code class="docutils literal notranslate"><span class="pre">first</span></code> the oldest of them;
+0 and <code class="docutils literal notranslate"><span class="pre">null</span></code> for what shows only in a file as a whole, whose lines came one by one.
+<code class="docutils literal notranslate"><span class="pre">current</span></code> says whether the default branch’s file, read whole as it is now, shows it (<code class="docutils literal notranslate"><span class="pre">null</span></code>:
+not known, or a message). <code class="docutils literal notranslate"><span class="pre">counts</span></code> is the number of findings of each category.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status</span></code> is <code class="docutils literal notranslate"><span class="pre">whole</span></code>; <code class="docutils literal notranslate"><span class="pre">partial</span></code> (out of time or an error: <code class="docutils literal notranslate"><span class="pre">unread</span></code> says so, or the
+package’s own <code class="docutils literal notranslate"><span class="pre">unread</span></code>); <code class="docutils literal notranslate"><span class="pre">failed</span></code>
+(nothing could be read); <code class="docutils literal notranslate"><span class="pre">private</span></code> or <code class="docutils literal notranslate"><span class="pre">fork</span></code> (left out). <code class="docutils literal notranslate"><span class="pre">names</span></code> says whether the
+registry’s names were looked for: <code class="docutils literal notranslate"><span class="pre">checked</span></code>, <code class="docutils literal notranslate"><span class="pre">partly</span></code> or <code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">checked</span></code>. <code class="docutils literal notranslate"><span class="pre">refs</span></code> and
+<code class="docutils literal notranslate"><span class="pre">rules</span></code> are digests of what was there to read and of what it was read with, and <code class="docutils literal notranslate"><span class="pre">swept_at</span></code>
+the time (Unix).</p>
+<p><strong>What a miss and a false alarm cost.</strong> A miss stays public, a false alarm costs a look. So
+every detector runs, nothing is masked, and the reader sorts by category and path. One thing is
+not seen: a text whose lines came in separate commits and which is no longer in the current
+files, since each commit is read by the lines it adds.</p>
+<p>Each repository is cloned to a temporary folder, one at a time; a checkout named instead of
+<code class="docutils literal notranslate"><span class="pre">OWNER/REPO</span></code> only lends objects to that clone, so that what it holds and never pushed is not
+taken for published. Lines are kept in a private file, and a run that is started again gives a
+kept line for a repository read whole that has not changed since.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.SWEEP_SECONDS" title="pubcheck.history.SWEEP_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SWEEP_SECONDS</span></code></a></p></td>
+<td><p>Seconds one repository may take, its clone and its package included.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.ASK_SECONDS" title="pubcheck.history.ASK_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ASK_SECONDS</span></code></a></p></td>
+<td><p>Seconds to ask GitHub about one repository, and to ask the registry for its names.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.FRESH_SECONDS" title="pubcheck.history.FRESH_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FRESH_SECONDS</span></code></a></p></td>
+<td><p>the registry grows.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.OWNER_CAP" title="pubcheck.history.OWNER_CAP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OWNER_CAP</span></code></a></p></td>
+<td><p>The most repositories <code class="docutils literal notranslate"><span class="pre">gh</span></code> lists of one owner.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.NOT_LOCATED" title="pubcheck.history.NOT_LOCATED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_LOCATED</span></code></a></p></td>
+<td><p>Where something is when time ran out before the place was known.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.TRIAL_MERGES" title="pubcheck.history.TRIAL_MERGES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRIAL_MERGES</span></code></a></p></td>
+<td><p>served, but nobody's text.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.MESSAGES" title="pubcheck.history.MESSAGES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MESSAGES</span></code></a></p></td>
+<td><p>messages, and the names of the refs themselves.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.LONG_NAME" title="pubcheck.history.LONG_NAME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LONG_NAME</span></code></a></p></td>
+<td><p>A name of so many letters is looked for inside the words of a path too.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.PLAIN" title="pubcheck.history.PLAIN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLAIN</span></code></a></p></td>
+<td><p>Letters that do not come apart into a plain one and its accent.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.OPAQUE" title="pubcheck.history.OPAQUE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPAQUE</span></code></a></p></td>
+<td><p>more likely a key, whatever its form, than a name.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.PIECES" title="pubcheck.history.PIECES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PIECES</span></code></a></p></td>
+<td><p>Pieces between underscores that are looked at together.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.PATH_DETECTORS" title="pubcheck.history.PATH_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PATH_DETECTORS</span></code></a></p></td>
+<td><p>the others look for sentences.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.Found" title="pubcheck.history.Found"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Found</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">term</span></code> is the text found, and never leaves here.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.HISTORY_DETECTORS" title="pubcheck.history.HISTORY_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HISTORY_DETECTORS</span></code></a></p></td>
+<td><p>all that an attended check does, and any machine's paths.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.default_out" title="pubcheck.history.default_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_out</span></code></a>()</p></td>
+<td><p>Where the lines are kept: beside the check's own log, never in a checkout.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.exit_code" title="pubcheck.history.exit_code"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exit_code</span></code></a>(lines)</p></td>
+<td><p>0 nothing found, 1 something found, 2 a repository was not read whole.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.extra_patterns" title="pubcheck.history.extra_patterns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">extra_patterns</span></code></a>(text, ctx)</p></td>
+<td><p>The patterns of <a class="reference internal" href="pubcheck.sweep.html#pubcheck.sweep.EXTRA_PATTERNS" title="pubcheck.sweep.EXTRA_PATTERNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">pubcheck.sweep.EXTRA_PATTERNS</span></code></a>: any machine's home folder.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.github_url" title="pubcheck.history.github_url"><code class="xref py py-obj docutils literal notranslate"><span class="pre">github_url</span></code></a>(repo)</p></td>
+<td><p>Where <code class="docutils literal notranslate"><span class="pre">repo</span></code> is cloned from.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.machine_key" title="pubcheck.history.machine_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">machine_key</span></code></a>()</p></td>
+<td><p>The key of this machine's ids, made at the first use.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.owned_repositories" title="pubcheck.history.owned_repositories"><code class="xref py py-obj docutils literal notranslate"><span class="pre">owned_repositories</span></code></a>(owner, *[, gh])</p></td>
+<td><p>The public repositories of <code class="docutils literal notranslate"><span class="pre">owner</span></code>, each with whether it is a fork.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.sweep_history" title="pubcheck.history.sweep_history"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_history</span></code></a>([repos, owners, out, package, ...])</p></td>
+<td><p>The line of each of <code class="docutils literal notranslate"><span class="pre">repos</span></code> and of the public repositories of <code class="docutils literal notranslate"><span class="pre">owners</span></code>, as soon as it is known.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.history.sweep_repository" title="pubcheck.history.sweep_repository"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_repository</span></code></a>(repo, *[, reference, ...])</p></td>
+<td><p>The line of one repository (see the module), whatever its visibility; never raises for what goes wrong on the way.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.history.target" title="pubcheck.history.target"><code class="xref py py-obj docutils literal notranslate"><span class="pre">target</span></code></a>(named)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(OWNER/REPO,</span> <span class="pre">its</span> <span class="pre">checkout</span> <span class="pre">or</span> <span class="pre">None)</span></code> of what a caller names: a repository, or the path of a checkout, written with a leading <code class="docutils literal notranslate"><span class="pre">.</span></code>, <code class="docutils literal notranslate"><span class="pre">/</span></code> or <code class="docutils literal notranslate"><span class="pre">~</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.ASK_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">ASK_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20.0</span></span><a class="headerlink" href="#pubcheck.history.ASK_SECONDS" title="Link to this definition">#</a></dt>
+<dd><p>Seconds to ask GitHub about one repository, and to ask the registry for its names.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.FRESH_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">FRESH_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">86400.0</span></span><a class="headerlink" href="#pubcheck.history.FRESH_SECONDS" title="Link to this definition">#</a></dt>
+<dd><p>the registry grows.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A kept line of an unchanged repository is given again for this long</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.Found">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">Found</span></span><a class="headerlink" href="#pubcheck.history.Found" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">term</span></code> is the text found, and never leaves here.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Findings as <code class="docutils literal notranslate"><span class="pre">(category,</span> <span class="pre">what,</span> <span class="pre">term)</span></code></p>
+</dd>
+</dl>
+<p>alias of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#set" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.HISTORY_DETECTORS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">HISTORY_DETECTORS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">registry&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">owner_relation&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">private_ref&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">private_doc_ref&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">person_profile&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">session_link&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">credential&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">scanner_credential&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">extra_patterns&gt;)</span></span><a class="headerlink" href="#pubcheck.history.HISTORY_DETECTORS" title="Link to this definition">#</a></dt>
+<dd><p>all that an attended check does, and any machine’s paths.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What a sweep looks for</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.LONG_NAME">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">LONG_NAME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8</span></span><a class="headerlink" href="#pubcheck.history.LONG_NAME" title="Link to this definition">#</a></dt>
+<dd><p>A name of so many letters is looked for inside the words of a path too.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.MESSAGES">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">MESSAGES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('(commit</span> <span class="pre">message)',</span> <span class="pre">'(tag</span> <span class="pre">message)')</span></span><a class="headerlink" href="#pubcheck.history.MESSAGES" title="Link to this definition">#</a></dt>
+<dd><p>messages, and the names of the refs themselves.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Places that are in no file</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.NOT_LOCATED">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">NOT_LOCATED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'(not</span> <span class="pre">located)'</span></span><a class="headerlink" href="#pubcheck.history.NOT_LOCATED" title="Link to this definition">#</a></dt>
+<dd><p>Where something is when time ran out before the place was known.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.OPAQUE">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">OPAQUE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('(?=[A-Za-z]*[0-9])(?=[0-9]*[A-Za-z])[A-Za-z0-9]{16,}')</span></span><a class="headerlink" href="#pubcheck.history.OPAQUE" title="Link to this definition">#</a></dt>
+<dd><p>more likely a key, whatever its form, than a name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A long run of letters and digits</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.OWNER_CAP">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">OWNER_CAP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4000</span></span><a class="headerlink" href="#pubcheck.history.OWNER_CAP" title="Link to this definition">#</a></dt>
+<dd><p>The most repositories <code class="docutils literal notranslate"><span class="pre">gh</span></code> lists of one owner.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.PATH_DETECTORS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">PATH_DETECTORS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">registry&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">private_ref&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">credential&gt;)</span></span><a class="headerlink" href="#pubcheck.history.PATH_DETECTORS" title="Link to this definition">#</a></dt>
+<dd><p>the others look for sentences.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What the words of a path are searched for</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.PIECES">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">PIECES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">12</span></span><a class="headerlink" href="#pubcheck.history.PIECES" title="Link to this definition">#</a></dt>
+<dd><p>Pieces between underscores that are looked at together.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.PLAIN">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">PLAIN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{198:</span> <span class="pre">'Ae',</span> <span class="pre">208:</span> <span class="pre">'D',</span> <span class="pre">216:</span> <span class="pre">'Oe',</span> <span class="pre">222:</span> <span class="pre">'Th',</span> <span class="pre">230:</span> <span class="pre">'ae',</span> <span class="pre">240:</span> <span class="pre">'d',</span> <span class="pre">248:</span> <span class="pre">'oe',</span> <span class="pre">254:</span> <span class="pre">'th',</span> <span class="pre">272:</span> <span class="pre">'D',</span> <span class="pre">273:</span> <span class="pre">'d',</span> <span class="pre">305:</span> <span class="pre">'i',</span> <span class="pre">321:</span> <span class="pre">'L',</span> <span class="pre">322:</span> <span class="pre">'l',</span> <span class="pre">338:</span> <span class="pre">'Oe',</span> <span class="pre">339:</span> <span class="pre">'oe'}</span></span><a class="headerlink" href="#pubcheck.history.PLAIN" title="Link to this definition">#</a></dt>
+<dd><p>Letters that do not come apart into a plain one and its accent.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.SWEEP_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">SWEEP_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600.0</span></span><a class="headerlink" href="#pubcheck.history.SWEEP_SECONDS" title="Link to this definition">#</a></dt>
+<dd><p>Seconds one repository may take, its clone and its package included.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.history.TRIAL_MERGES">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">TRIAL_MERGES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\srefs/pull/\\d+/merge$')</span></span><a class="headerlink" href="#pubcheck.history.TRIAL_MERGES" title="Link to this definition">#</a></dt>
+<dd><p>served, but nobody’s text.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>GitHub’s own trial merges of open pull requests</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.default_out">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">default_out</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#default_out"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.default_out" title="Link to this definition">#</a></dt>
+<dd><p>Where the lines are kept: beside the check’s own log, never in a checkout.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.exit_code">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">exit_code</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#exit_code"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.exit_code" title="Link to this definition">#</a></dt>
+<dd><p>0 nothing found, 1 something found, 2 a repository was not read whole.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">exit_code</span><span class="p">([]),</span> <span class="n">exit_code</span><span class="p">([{</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"whole"</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"credential"</span><span class="p">:</span> <span class="mi">1</span><span class="p">}}])</span>
+</span><span data-line="2"><span class="go">(0, 1)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">exit_code</span><span class="p">([{</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"partial"</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="p">{}},</span> <span class="p">{</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"private"</span><span class="p">}])</span>
+</span><span data-line="4"><span class="go">2</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.extra_patterns">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">extra_patterns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#extra_patterns"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.extra_patterns" title="Link to this definition">#</a></dt>
+<dd><p>The patterns of <a class="reference internal" href="pubcheck.sweep.html#pubcheck.sweep.EXTRA_PATTERNS" title="pubcheck.sweep.EXTRA_PATTERNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">pubcheck.sweep.EXTRA_PATTERNS</span></code></a>: any machine’s home folder.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.github_url">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">github_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#github_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.github_url" title="Link to this definition">#</a></dt>
+<dd><p>Where <code class="docutils literal notranslate"><span class="pre">repo</span></code> is cloned from.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.machine_key">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">machine_key</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#machine_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.machine_key" title="Link to this definition">#</a></dt>
+<dd><p>The key of this machine’s ids, made at the first use.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.owned_repositories">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">owned_repositories</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">owner</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_json&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#owned_repositories"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.owned_repositories" title="Link to this definition">#</a></dt>
+<dd><p>The public repositories of <code class="docutils literal notranslate"><span class="pre">owner</span></code>, each with whether it is a fork.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.sweep_history">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">sweep_history</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">package</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fresh_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">86400.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_json&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#sweep_history"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.sweep_history" title="Link to this definition">#</a></dt>
+<dd><p>The line of each of <code class="docutils literal notranslate"><span class="pre">repos</span></code> and of the public repositories of <code class="docutils literal notranslate"><span class="pre">owners</span></code>, as soon as
+it is known.</p>
+<p><code class="docutils literal notranslate"><span class="pre">out</span></code> is the file the lines are kept in (<a class="reference internal" href="#pubcheck.history.default_out" title="pubcheck.history.default_out"><code class="xref py py-func docutils literal notranslate"><span class="pre">default_out()</span></code></a>), made readable by its
+owner only; a repository read whole less than <code class="docutils literal notranslate"><span class="pre">fresh_seconds</span></code> ago and unchanged since is
+not read again. A private repository, and an owner’s fork (the history of another
+project), is left out with a line that says so; a fork named in <code class="docutils literal notranslate"><span class="pre">repos</span></code> is read.
+<code class="docutils literal notranslate"><span class="pre">options</span></code> go to <a class="reference internal" href="#pubcheck.history.sweep_repository" title="pubcheck.history.sweep_repository"><code class="xref py py-func docutils literal notranslate"><span class="pre">sweep_repository()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.sweep_repository">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">sweep_repository</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">600.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">package</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vocab</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detectors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(&lt;function</span> <span class="pre">registry&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">owner_relation&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">private_ref&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">private_doc_ref&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">person_profile&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">session_link&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">credential&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">scanner_credential&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">extra_patterns&gt;)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">github_url&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">fetch&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kept</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#sweep_repository"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.sweep_repository" title="Link to this definition">#</a></dt>
+<dd><p>The line of one repository (see the module), whatever its visibility; never raises for
+what goes wrong on the way.</p>
+<p><code class="docutils literal notranslate"><span class="pre">reference</span></code> is a checkout to take objects from, <code class="docutils literal notranslate"><span class="pre">vocab</span></code> the registry’s rows, and
+<code class="docutils literal notranslate"><span class="pre">kept</span></code> gives the line kept for a repository whose refs have a digest, if any.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.history.target">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.history.</span></span><span class="sig-name descname"><span class="pre">target</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">named</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/history.html#target"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.history.target" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(OWNER/REPO,</span> <span class="pre">its</span> <span class="pre">checkout</span> <span class="pre">or</span> <span class="pre">None)</span></code> of what a caller names: a repository, or the
+path of a checkout, written with a leading <code class="docutils literal notranslate"><span class="pre">.</span></code>, <code class="docutils literal notranslate"><span class="pre">/</span></code> or <code class="docutils literal notranslate"><span class="pre">~</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">target</span><span class="p">(</span><span class="s2">"octo/app"</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('octo/app', None)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">target</span><span class="p">(</span><span class="s2">"octo"</span><span class="p">)</span>
+</span><span data-line="4"><span class="gt">Traceback (most recent call last):</span>
+</span><span data-line="5"><span class="w">    </span><span class="o">...</span>
+</span><span data-line="6"><span class="gr">ValueError</span>: <span class="n">not OWNER/REPO, nor the path of a checkout of a GitHub repository: octo</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="pubcheck.diff.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">pubcheck.diff</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="pubcheck.hold.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">pubcheck.hold</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/thorwhalen/pubcheck" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=cee5022b"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

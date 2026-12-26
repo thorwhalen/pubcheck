@@ -14,22 +14,27 @@ pubcheck.push
       PUSH_SECONDS
       PUSH_CHARS
       BATCH_CHARS
+      GIT
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      as_text
       check_push
       github_repo
+      judged
       main
       own_names
       pieces
       published_texts
       pushed_tips
+      tree_texts
    
    .. rubric:: Classes
 
    .. autosummary::
    
+      Git
       PushReport
    

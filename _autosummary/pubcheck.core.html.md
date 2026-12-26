@@ -62,9 +62,10 @@ operator’s own private work (`house_owners`, passed with the call, names whose
 
 ### Functions
 
-| [`check`](#pubcheck.core.check)(text, \*[, repo, title, more, ...])      | Check `text` (and `title`) for publication to `repo`; never raises.                  |
-|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`destination`](#pubcheck.core.destination)(repo, cache, \*, budget[, config]) | Where the private context goes: the repo's private companion, else `private_issues`. |
+| [`check`](#pubcheck.core.check)(text, \*[, repo, title, more, ...])      | Check `text` (and `title`) for publication to `repo`; never raises.                                                                                  |
+|-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`destination`](#pubcheck.core.destination)(repo, cache, \*, budget[, config]) | Where the private context goes: the repo's private companion, else `private_issues`.                                                                 |
+| [`detector_context`](#pubcheck.core.detector_context)(repo, \*, conf, cache, vocab) | What the detectors know of a post to the public repository `repo`: from the settings `conf`, the visibility `cache` and the registry's rows `vocab`. |
 
 ### Classes
 
@@ -149,3 +150,17 @@ Where the private context goes: the repo’s private companion, else `private_is
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.core.detector_context(repo, `*`, conf, cache, vocab)
+
+What the detectors know of a post to the public repository `repo`: from the settings
+`conf`, the visibility `cache` and the registry’s rows `vocab`.
+
+```pycon
+>>> ctx = detector_context("o/r", conf=settings(), cache={"o/x": True}, vocab=[])
+>>> ctx["private_slugs"], ctx["audience"], ctx["terms"]
+(['o/x'], 'public', [])
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

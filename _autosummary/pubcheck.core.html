@@ -71,6 +71,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.correspond.html">pubcheck.correspond</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.detectors.html">pubcheck.detectors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.diff.html">pubcheck.diff</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.history.html">pubcheck.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.hold.html">pubcheck.hold</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.desk.html">pubcheck.hold.desk</a></li>
 <li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.render.html">pubcheck.hold.render</a></li>
@@ -80,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.named.html">pubcheck.named</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.push.html">pubcheck.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.rewrite.html">pubcheck.rewrite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.sdist.html">pubcheck.sdist</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sources.html">pubcheck.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sweep.html">pubcheck.sweep</a></li>
 </ul>
@@ -109,6 +111,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#pubcheck.core.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.core.destination"><code class="docutils literal notranslate"><span class="pre">destination()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.core.detector_context"><code class="docutils literal notranslate"><span class="pre">detector_context()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -216,6 +219,9 @@ operator’s own private work (<code class="docutils literal notranslate"><span 
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.core.destination" title="pubcheck.core.destination"><code class="xref py py-obj docutils literal notranslate"><span class="pre">destination</span></code></a>(repo, cache, *, budget[, config])</p></td>
 <td><p>Where the private context goes: the repo's private companion, else <code class="docutils literal notranslate"><span class="pre">private_issues</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.core.detector_context" title="pubcheck.core.detector_context"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detector_context</span></code></a>(repo, *, conf, cache, vocab)</p></td>
+<td><p>What the detectors know of a post to the public repository <code class="docutils literal notranslate"><span class="pre">repo</span></code>: from the settings <code class="docutils literal notranslate"><span class="pre">conf</span></code>, the visibility <code class="docutils literal notranslate"><span class="pre">cache</span></code> and the registry's rows <code class="docutils literal notranslate"><span class="pre">vocab</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -334,6 +340,23 @@ unavailable.</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.core.detector_context">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.core.</span></span><span class="sig-name descname"><span class="pre">detector_context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vocab</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/core.html#detector_context"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.core.detector_context" title="Link to this definition">#</a></dt>
+<dd><p>What the detectors know of a post to the public repository <code class="docutils literal notranslate"><span class="pre">repo</span></code>: from the settings
+<code class="docutils literal notranslate"><span class="pre">conf</span></code>, the visibility <code class="docutils literal notranslate"><span class="pre">cache</span></code> and the registry’s rows <code class="docutils literal notranslate"><span class="pre">vocab</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">ctx</span> <span class="o">=</span> <span class="n">detector_context</span><span class="p">(</span><span class="s2">"o/r"</span><span class="p">,</span> <span class="n">conf</span><span class="o">=</span><span class="n">settings</span><span class="p">(),</span> <span class="n">cache</span><span class="o">=</span><span class="p">{</span><span class="s2">"o/x"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span> <span class="n">vocab</span><span class="o">=</span><span class="p">[])</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">ctx</span><span class="p">[</span><span class="s2">"private_slugs"</span><span class="p">],</span> <span class="n">ctx</span><span class="p">[</span><span class="s2">"audience"</span><span class="p">],</span> <span class="n">ctx</span><span class="p">[</span><span class="s2">"terms"</span><span class="p">]</span>
+</span><span data-line="3"><span class="go">(['o/x'], 'public', [])</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -376,7 +399,7 @@ unavailable.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=5d650c58"></script>
+      <script src="../_static/documentation_options.js?v=cee5022b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

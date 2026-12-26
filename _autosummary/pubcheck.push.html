@@ -71,6 +71,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.correspond.html">pubcheck.correspond</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.detectors.html">pubcheck.detectors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.diff.html">pubcheck.diff</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.history.html">pubcheck.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.hold.html">pubcheck.hold</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.desk.html">pubcheck.hold.desk</a></li>
 <li class="toctree-l4"><a class="reference internal" href="pubcheck.hold.render.html">pubcheck.hold.render</a></li>
@@ -80,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.named.html">pubcheck.named</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">pubcheck.push</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.rewrite.html">pubcheck.rewrite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pubcheck.sdist.html">pubcheck.sdist</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sources.html">pubcheck.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pubcheck.sweep.html">pubcheck.sweep</a></li>
 </ul>
@@ -100,6 +102,12 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#pubcheck.push.BATCH_CHARS"><code class="docutils literal notranslate"><span class="pre">BATCH_CHARS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.FOUND"><code class="docutils literal notranslate"><span class="pre">FOUND</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.push.GIT"><code class="docutils literal notranslate"><span class="pre">GIT</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.push.Git"><code class="docutils literal notranslate"><span class="pre">Git</span></code></a><ul>
+<li><a class="reference internal" href="#pubcheck.push.Git.objects"><code class="docutils literal notranslate"><span class="pre">Git.objects()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.push.Git.text"><code class="docutils literal notranslate"><span class="pre">Git.text()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#pubcheck.push.OVERRIDE_ENV"><code class="docutils literal notranslate"><span class="pre">OVERRIDE_ENV</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.PUSH_CHARS"><code class="docutils literal notranslate"><span class="pre">PUSH_CHARS</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.PUSH_DETECTORS"><code class="docutils literal notranslate"><span class="pre">PUSH_DETECTORS</span></code></a></li>
@@ -108,13 +116,16 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#pubcheck.push.PushReport.note"><code class="docutils literal notranslate"><span class="pre">PushReport.note()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#pubcheck.push.as_text"><code class="docutils literal notranslate"><span class="pre">as_text()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.check_push"><code class="docutils literal notranslate"><span class="pre">check_push()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.github_repo"><code class="docutils literal notranslate"><span class="pre">github_repo()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.push.judged"><code class="docutils literal notranslate"><span class="pre">judged()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.own_names"><code class="docutils literal notranslate"><span class="pre">own_names()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.pieces"><code class="docutils literal notranslate"><span class="pre">pieces()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.published_texts"><code class="docutils literal notranslate"><span class="pre">published_texts()</span></code></a></li>
 <li><a class="reference internal" href="#pubcheck.push.pushed_tips"><code class="docutils literal notranslate"><span class="pre">pushed_tips()</span></code></a></li>
+<li><a class="reference internal" href="#pubcheck.push.tree_texts"><code class="docutils literal notranslate"><span class="pre">tree_texts()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -199,6 +210,9 @@ A finding made before something went wrong still counts.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.BATCH_CHARS" title="pubcheck.push.BATCH_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BATCH_CHARS</span></code></a></p></td>
 <td><p>a check per text would make a large push slow.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.GIT" title="pubcheck.push.GIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GIT</span></code></a></p></td>
+<td><p>git, reading each object as it was published, whatever a <code class="docutils literal notranslate"><span class="pre">refs/replace</span></code> puts in its place.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -206,11 +220,17 @@ A finding made before something went wrong still counts.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.check_push" title="pubcheck.push.check_push"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_push</span></code></a>(refs, *, remote, url[, repo_dir, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.as_text" title="pubcheck.push.as_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">as_text</span></code></a>(content)</p></td>
+<td><p>A file's content as text, whatever git calls it; <code class="docutils literal notranslate"><span class="pre">None</span></code> for a picture, an archive.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.check_push" title="pubcheck.push.check_push"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_push</span></code></a>(refs, *, remote, url[, repo_dir, ...])</p></td>
 <td><p>Check what a push of <code class="docutils literal notranslate"><span class="pre">refs</span></code> to <code class="docutils literal notranslate"><span class="pre">url</span></code> publishes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.github_repo" title="pubcheck.push.github_repo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">github_repo</span></code></a>(url, *[, ssh_hostname, note])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.github_repo" title="pubcheck.push.github_repo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">github_repo</span></code></a>(url, *[, ssh_hostname, note])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">owner/repo</span></code> when <code class="docutils literal notranslate"><span class="pre">url</span></code> pushes to GitHub, by any of its addresses or an ssh alias; <code class="docutils literal notranslate"><span class="pre">gist.github.com/ID</span></code> for a gist.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.judged" title="pubcheck.push.judged"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judged</span></code></a>(texts, ask, *, end)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(place,</span> <span class="pre">found)</span></code> for each of <code class="docutils literal notranslate"><span class="pre">texts</span></code>, <code class="docutils literal notranslate"><span class="pre">(place,</span> <span class="pre">text)</span></code>, where <code class="docutils literal notranslate"><span class="pre">ask</span></code> finds something.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.main" title="pubcheck.push.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a>(remote, url, *[, refs, out])</p></td>
 <td><p>The hook: <a class="reference internal" href="#pubcheck.push.FOUND" title="pubcheck.push.FOUND"><code class="xref py py-data docutils literal notranslate"><span class="pre">FOUND</span></code></a> on a finding, else 0.</p></td>
@@ -221,11 +241,14 @@ A finding made before something went wrong still counts.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.pieces" title="pubcheck.push.pieces"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pieces</span></code></a>(text, *[, size, overlap])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> in pieces of <code class="docutils literal notranslate"><span class="pre">size</span></code> characters that overlap, so nothing is cut in two unseen.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.published_texts" title="pubcheck.push.published_texts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">published_texts</span></code></a>(tips, known, *, git[, note])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.published_texts" title="pubcheck.push.published_texts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">published_texts</span></code></a>(tips, known, *, git[, note, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(place,</span> <span class="pre">text)</span></code> for all that <code class="docutils literal notranslate"><span class="pre">tips</span></code> add to the <code class="docutils literal notranslate"><span class="pre">known</span></code> commits: messages, and for each file a commit touches, its name and the lines it had in no parent.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.pushed_tips" title="pubcheck.push.pushed_tips"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pushed_tips</span></code></a>(refs)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(pushed,</span> <span class="pre">already</span> <span class="pre">there)</span></code> object names of git's <code class="docutils literal notranslate"><span class="pre">pre-push</span></code> lines.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.tree_texts" title="pubcheck.push.tree_texts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree_texts</span></code></a>(tree, place, *, git, read, gap)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(place</span> <span class="pre">and</span> <span class="pre">path,</span> <span class="pre">text)</span></code> of each file of <code class="docutils literal notranslate"><span class="pre">tree</span></code>; <code class="docutils literal notranslate"><span class="pre">gap</span></code> is told what is not there.</p></td>
 </tr>
 </tbody>
 </table>
@@ -234,7 +257,10 @@ A finding made before something went wrong still counts.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.PushReport" title="pubcheck.push.PushReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PushReport</span></code></a>([findings, unread, confirmed_public])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#pubcheck.push.Git" title="pubcheck.push.Git"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Git</span></code></a>(repo_dir, end, *[, seconds, alone])</p></td>
+<td><p>git in one checkout, until a moment: then what runs is stopped, <code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#pubcheck.push.PushReport" title="pubcheck.push.PushReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PushReport</span></code></a>([findings, unread, confirmed_public])</p></td>
 <td><p>What a push check found: <code class="docutils literal notranslate"><span class="pre">findings</span></code> as <code class="docutils literal notranslate"><span class="pre">(place,</span> <span class="pre">categories)</span></code>, and what it did not read.</p></td>
 </tr>
 </tbody>
@@ -260,6 +286,45 @@ A finding made before something went wrong still counts.</p>
 <dd class="field-odd"><p>The exit code of a finding</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="pubcheck.push.GIT">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">GIT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('git',</span> <span class="pre">'--no-replace-objects')</span></span><a class="headerlink" href="#pubcheck.push.GIT" title="Link to this definition">#</a></dt>
+<dd><p>git, reading each object as it was published, whatever a <code class="docutils literal notranslate"><span class="pre">refs/replace</span></code> puts in its place.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="pubcheck.push.Git">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">Git</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#Git"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.Git" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>git in one checkout, until a moment: then what runs is stopped, <code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">alone</span></code>: in <code class="docutils literal notranslate"><span class="pre">repo_dir</span></code> whatever repository the environment names, as it does in a
+hook or an alias of git’s.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="pubcheck.push.Git.objects">
+<span class="sig-name descname"><span class="pre">objects</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#Git.objects"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.Git.objects" title="Link to this definition">#</a></dt>
+<dd><p>A function that gives <code class="docutils literal notranslate"><span class="pre">(type,</span> <span class="pre">content)</span></code> of an object, from one running git.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pubcheck.push.Git.text">
+<span class="sig-name descname"><span class="pre">text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#Git.text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.Git.text" title="Link to this definition">#</a></dt>
+<dd><p>What git prints, as text; empty when it fails.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -307,6 +372,21 @@ A finding made before something went wrong still counts.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.push.as_text">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">as_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">content</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#as_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.as_text" title="Link to this definition">#</a></dt>
+<dd><p>A file’s content as text, whatever git calls it; <code class="docutils literal notranslate"><span class="pre">None</span></code> for a picture, an archive.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">as_text</span><span class="p">(</span><span class="sa">b</span><span class="s2">"a</span><span class="se">\0</span><span class="s2">b token"</span><span class="p">),</span> <span class="n">as_text</span><span class="p">(</span><span class="s2">"a"</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-16"</span><span class="p">)),</span> <span class="n">as_text</span><span class="p">(</span><span class="nb">bytes</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">32</span><span class="p">))</span> <span class="o">*</span> <span class="mi">9</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('a\x00b token', 'a', None)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.push.check_push">
 <span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">check_push</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">40000000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detectors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(&lt;function</span> <span class="pre">registry&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">person_profile&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">credential&gt;)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">visibility</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#check_push"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.check_push" title="Link to this definition">#</a></dt>
 <dd><p>Check what a push of <code class="docutils literal notranslate"><span class="pre">refs</span></code> to <code class="docutils literal notranslate"><span class="pre">url</span></code> publishes. <code class="docutils literal notranslate"><span class="pre">visibility</span></code>: known answers.</p>
@@ -336,6 +416,26 @@ A finding made before something went wrong still counts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.push.judged">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">judged</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">texts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ask</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#judged"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.judged" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(place,</span> <span class="pre">found)</span></code> for each of <code class="docutils literal notranslate"><span class="pre">texts</span></code>, <code class="docutils literal notranslate"><span class="pre">(place,</span> <span class="pre">text)</span></code>, where <code class="docutils literal notranslate"><span class="pre">ask</span></code> finds something.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ask</span></code> is asked once for a batch of texts, then text by text to say where, until the
+moment <code class="docutils literal notranslate"><span class="pre">end</span></code>: then a batch known to hold something comes back once, its place <code class="docutils literal notranslate"><span class="pre">None</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code> is raised. When reading <code class="docutils literal notranslate"><span class="pre">texts</span></code> fails, what was read is judged first.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">said</span> <span class="o">=</span> <span class="n">judged</span><span class="p">([(</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"BAD"</span><span class="p">)],</span> <span class="k">lambda</span> <span class="n">ts</span><span class="p">:</span> <span class="p">{</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">ts</span> <span class="k">if</span> <span class="n">t</span> <span class="o">==</span> <span class="s2">"BAD"</span><span class="p">},</span>
+</span><span data-line="2"><span class="gp">... </span>    <span class="n">end</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="mi">9</span><span class="p">)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="nb">list</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">[('b', {'BAD'})]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#set" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -375,9 +475,11 @@ A finding made before something went wrong still counts.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pubcheck.push.published_texts">
-<span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">published_texts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tips</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">git</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#published_texts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.published_texts" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">published_texts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tips</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">git</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">renames</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#published_texts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.published_texts" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(place,</span> <span class="pre">text)</span></code> for all that <code class="docutils literal notranslate"><span class="pre">tips</span></code> add to the <code class="docutils literal notranslate"><span class="pre">known</span></code> commits: messages, and for
-each file a commit touches, its name and the lines it had in no parent.</p>
+each file a commit touches, its name and the lines it had in no parent. With <code class="docutils literal notranslate"><span class="pre">renames</span></code>
+a file that only moved adds nothing; without, all its lines are added at the new place.
+<code class="docutils literal notranslate"><span class="pre">gap</span></code> is told of what should have been read and was not (default: <code class="docutils literal notranslate"><span class="pre">note</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
@@ -392,6 +494,17 @@ each file a commit touches, its name and the lines it had in no parent.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pubcheck.push.tree_texts">
+<span class="sig-prename descclassname"><span class="pre">pubcheck.push.</span></span><span class="sig-name descname"><span class="pre">tree_texts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tree</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">place</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">git</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gap</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pubcheck/push.html#tree_texts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pubcheck.push.tree_texts" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(place</span> <span class="pre">and</span> <span class="pre">path,</span> <span class="pre">text)</span></code> of each file of <code class="docutils literal notranslate"><span class="pre">tree</span></code>; <code class="docutils literal notranslate"><span class="pre">gap</span></code> is told what is not there.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -438,7 +551,7 @@ each file a commit touches, its name and the lines it had in no parent.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=5d650c58"></script>
+      <script src="../_static/documentation_options.js?v=cee5022b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

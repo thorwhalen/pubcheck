@@ -137,9 +137,11 @@ the key, and the text stays in the local store (`local_only` in the answer).
 | [`correspond`](pubcheck.correspond.html.md#module-pubcheck.correspond) | correspond's `before_send` check: the publication check for every write correspond makes.              |
 | [`detectors`](pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
 | [`diff`](pubcheck.diff.html.md#module-pubcheck.diff)             | Check what a change adds: the added lines of each file, plus a PR body, one text at a time.            |
+| [`history`](pubcheck.history.html.md#module-pubcheck.history)       | Sweep what a repository already holds: its files, its whole history, its source package.               |
 | [`hold`](pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
 | [`named`](pubcheck.named.html.md#module-pubcheck.named)           | Which repositories a text names, the surest to be one first.                                           |
 | [`push`](pubcheck.push.html.md#module-pubcheck.push)             | Check what a `git push` publishes, from git's own `pre-push` hook.                                     |
 | [`rewrite`](pubcheck.rewrite.html.md#module-pubcheck.rewrite)       | Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.          |
+| [`sdist`](pubcheck.sdist.html.md#module-pubcheck.sdist)           | The newest source package of a project on PyPI, read in memory: each file's path and content.          |
 | [`sources`](pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
 | [`sweep`](pubcheck.sweep.html.md#module-pubcheck.sweep)           | Audit what was already published: gather an account's public texts, scan them with pubcheck.           |

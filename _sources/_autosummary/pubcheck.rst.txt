@@ -30,9 +30,11 @@
    correspond
    detectors
    diff
+   history
    hold
    named
    push
    rewrite
+   sdist
    sources
    sweep

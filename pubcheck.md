@@ -1,4 +1,4 @@
-> built 2026-12-24 13:37 UTC from 6e650ba (main) · pubcheck 0.0.25. Details: build_info.json
+> built 2026-12-26 10:12 UTC from 99ee3ca (main) · pubcheck 0.0.27. Details: build_info.json
 
 # index.html.md
 
@@ -62,6 +62,33 @@ public-text-guard sweep --owner octo --since 2026-11-21 --until 2026-11-25 --aut
 ```
 
 It gathers every issue and PR the owners’ accounts created or updated in the window (`gh search`, split by day and throttled, one GraphQL query per item for the body, comments, reviews, review comments and PR commit messages), keeps the author’s texts created in the window in public repos, and scans each with `check`. Every response is cached under `--out/cache`, so a run stopped by a rate limit resumes. `hits.jsonl` holds categories, credential rule names, the URL and a hash of the text, never the text or a matched term. It also flags any user’s home path (`/Users/<anyone>`, `/home/<anyone>`, `/root/...`), and hides commit SHAs and `pass: tests`-style prose from the credential shape. It needs the `gh` CLI, logged in. Rewording flagged texts in place is not part of it: a real credential is a rotation, never an edit. `--out` holds copies of public texts; keep it out of version control.
+
+## History: sweep what a repository already holds
+
+The other commands look at texts, or at what a change adds. `history` reads what is public already: the current files, every commit message, tag message, note and added line of all branches, tags and pull requests, the names of the branches and tags, and with `--package` the newest source package on PyPI, which often ships files nobody thinks of as published.
+
+```bash
+public-text-guard history octo/app octo/site --package
+public-text-guard history --owner octo        # every public repository of the account, forks aside
+# exit 0 nothing found, 1 something found, 2 a repository was not read whole
+```
+
+It prints one JSON line per repository, and never the text it found:
+
+```json
+{"repo": "octo/app", "status": "whole", "names": "checked", "unread": [], "counts": {"credential": 1},
+ "found": {"credential": {"config.py": {"github_token": {"commits": 2, "first": "1a2b3c4d", "current": false}}}}}
+```
+
+- A finding is a category, a path and what was found there: the pattern of a credential, `person:` or `org:` and an id for a name of the registry, `text:` and an id for a phrase or a path. With it: how many commits publish it, the first of them, and whether the default branch’s file, read whole as it is now, still shows it.
+- The ids are made with a key that stays on this machine. They are the same from one run to the next, so two reports can be compared, and they tell nobody else what they stand for. A path that holds what was found, or a part of a name found in its file, is replaced by an id too, and so is one with a long run of letters and digits, which may be a key. Two limits: a name that only the path holds is seen when its words are apart, or when it has eight letters or more; a short password that is also the name of a file is not recognised there. To see the text itself, open the file on your own machine: `git show 1a2b3c4d:config.py`, or `git show --stat 1a2b3c4d` for the files of a commit when the path is withheld.
+- `status` is `whole`, `partial` or `failed` (`unread` says why, the package’s own for the package), `private` or `fork` (left out; a fork you name is read). `names` says whether the registry’s names were looked for: a machine without `acquaint` says `not checked`, and `"counts": {}` there says nothing about names.
+- A miss stays public and a false alarm costs a look, so every detector runs and nothing is masked: expect findings in test data and generated files, and sort them by category and path.
+- One repository may take 600 seconds (`--seconds`), its clone and its package included. The package comes first, then the current files, then the history from the newest commit back, so when time ran out it is the oldest part that is missing. Count two to three minutes for 80 MB of history; a branch of built documentation is often most of it.
+- Each repository is cloned to a temporary folder, one at a time. For one you have on disk, name the checkout (`./app`, with its leading `.`, `/` or `~`): the clone takes its objects from there and is quick, and what you never pushed is not read.
+- The lines are kept in `~/.local/state/public-text-guard/history.jsonl` (mode 0600; `--out FILE` for another place, outside any checkout). Run the same command again after an interruption: a repository read whole in the last day is not read again while its branches and tags, the settings and the version of pubcheck are the same. Say `--again` to read it all the same, after new names in the registry or a release with no commit.
+
+What it does not read: issues and pull request texts (`sweep` does), the wiki, release files, older packages, Git LFS content, the names and addresses of commit authors, and GitHub’s trial merges of open pull requests. A binary file is checked by its name only. The history is read by the lines each commit adds, so a sentence whose lines came in separate commits is seen only while the current files hold it. It changes nothing: a credential that was public has to be replaced, whatever becomes of the history. In Python: `pubcheck.history.sweep_history(["octo/app"], package=True)`.
 
 ## Diff: check what a pull request adds
 
@@ -129,7 +156,7 @@ Visibility comes from a cache shared with other tools (`~/.cache/priv/repo_visib
 
 ## System requirements
 
-`gh` (authenticated) for visibility lookups and desk items; `acquaint` for the registry. Without `gh`, visibility is unknown and so public; without `acquaint`, an unattended check is unavailable.
+`gh` (authenticated) for visibility lookups and desk items; `git` for `diff`, `pre-push` and `history`; `acquaint` for the registry. Without `gh`, visibility is unknown and so public; without `acquaint`, an unattended check is unavailable.
 
 
 # api.html.md
@@ -281,10 +308,12 @@ the key, and the text stays in the local store (`local_only` in the answer).
 | [`correspond`](_autosummary/pubcheck.correspond.html.md#module-pubcheck.correspond) | correspond's `before_send` check: the publication check for every write correspond makes.              |
 | [`detectors`](_autosummary/pubcheck.detectors.html.md#module-pubcheck.detectors)   | The detectors: what in a text a public reader may not see.                                             |
 | [`diff`](_autosummary/pubcheck.diff.html.md#module-pubcheck.diff)             | Check what a change adds: the added lines of each file, plus a PR body, one text at a time.            |
+| [`history`](_autosummary/pubcheck.history.html.md#module-pubcheck.history)       | Sweep what a repository already holds: its files, its whole history, its source package.               |
 | [`hold`](_autosummary/pubcheck.hold.html.md#module-pubcheck.hold)             | A held post becomes a desk item: an issue in a private repo, labelled for the desk.                    |
 | [`named`](_autosummary/pubcheck.named.html.md#module-pubcheck.named)           | Which repositories a text names, the surest to be one first.                                           |
 | [`push`](_autosummary/pubcheck.push.html.md#module-pubcheck.push)             | Check what a `git push` publishes, from git's own `pre-push` hook.                                     |
 | [`rewrite`](_autosummary/pubcheck.rewrite.html.md#module-pubcheck.rewrite)       | Reword already-published texts a sweep flagged: plan by explicit rules, apply only when told.          |
+| [`sdist`](_autosummary/pubcheck.sdist.html.md#module-pubcheck.sdist)           | The newest source package of a project on PyPI, read in memory: each file's path and content.          |
 | [`sources`](_autosummary/pubcheck.sources.html.md#module-pubcheck.sources)       | What the check looks up: a repo's visibility, the acquaint registry, private companions.               |
 | [`sweep`](_autosummary/pubcheck.sweep.html.md#module-pubcheck.sweep)           | Audit what was already published: gather an account's public texts, scan them with pubcheck.           |
 
@@ -601,9 +630,10 @@ operator’s own private work (`house_owners`, passed with the call, names whose
 
 ### Functions
 
-| [`check`](_autosummary/pubcheck.core.html.md#pubcheck.core.check)(text, \*[, repo, title, more, ...])      | Check `text` (and `title`) for publication to `repo`; never raises.                  |
-|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`destination`](_autosummary/pubcheck.core.html.md#pubcheck.core.destination)(repo, cache, \*, budget[, config]) | Where the private context goes: the repo's private companion, else `private_issues`. |
+| [`check`](_autosummary/pubcheck.core.html.md#pubcheck.core.check)(text, \*[, repo, title, more, ...])      | Check `text` (and `title`) for publication to `repo`; never raises.                                                                                  |
+|-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`destination`](_autosummary/pubcheck.core.html.md#pubcheck.core.destination)(repo, cache, \*, budget[, config]) | Where the private context goes: the repo's private companion, else `private_issues`.                                                                 |
+| [`detector_context`](_autosummary/pubcheck.core.html.md#pubcheck.core.detector_context)(repo, \*, conf, cache, vocab) | What the detectors know of a post to the public repository `repo`: from the settings `conf`, the visibility `cache` and the registry's rows `vocab`. |
 
 ### Classes
 
@@ -688,6 +718,20 @@ Where the private context goes: the repo’s private companion, else `private_is
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.core.detector_context(repo, `*`, conf, cache, vocab)
+
+What the detectors know of a post to the public repository `repo`: from the settings
+`conf`, the visibility `cache` and the registry’s rows `vocab`.
+
+```pycon
+>>> ctx = detector_context("o/r", conf=settings(), cache={"o/x": True}, vocab=[])
+>>> ctx["private_slugs"], ctx["audience"], ctx["terms"]
+(['o/x'], 'public', [])
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/pubcheck.correspond.html.md
@@ -1428,6 +1472,256 @@ that N chunks make one lookup, not N. A target that cannot be named stays as giv
 (`public` None); an unknown visibility is public, as in [`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check).
 
 
+# _autosummary/pubcheck.history.html.md
+
+# pubcheck.history
+
+Sweep what a repository already holds: its files, its whole history, its source package.
+
+[`pubcheck.check()`](_autosummary/pubcheck.html.md#pubcheck.check) judges a text before it goes out and [`pubcheck.push`](_autosummary/pubcheck.push.html.md#module-pubcheck.push) what a push
+adds. This looks at what is public already: for each repository every commit message, tag
+message and added line that GitHub serves (all branches, tags and notes with their
+names, the commits of all pull requests), the current files, and with `package` the newest source package on PyPI.
+
+[`sweep_history()`](_autosummary/pubcheck.history.html.md#pubcheck.history.sweep_history) gives one JSON-ready line per repository, and never the text it found:
+
+```default
+{"repo": "octo/app", "status": "whole", "names": "checked", "unread": [],
+ "counts": {"credential": 1},
+ "found": {"credential": {"config.py": {"github_token":
+     {"commits": 2, "first": "1a2b3c4d", "current": false}}}}}
+```
+
+A finding is a category, a path and what was found there: a credential’s pattern, `person:`
+or `org:` and an id for a name of the registry, `text:` and an id for a phrase or a path. An
+id is made with a key kept on this machine: it is the same from one run to the next, so that
+two reports can be compared, and tells nobody else what it stands for. A path that holds what
+was found, or a part of a name found in its file, is replaced by an id too.
+
+`commits` is how many commits (or tags) publish the finding, `first` the oldest of them;
+0 and `null` for what shows only in a file as a whole, whose lines came one by one.
+`current` says whether the default branch’s file, read whole as it is now, shows it (`null`:
+not known, or a message). `counts` is the number of findings of each category.
+
+`status` is `whole`; `partial` (out of time or an error: `unread` says so, or the
+package’s own `unread`); `failed`
+(nothing could be read); `private` or `fork` (left out). `names` says whether the
+registry’s names were looked for: `checked`, `partly` or `not checked`. `refs` and
+`rules` are digests of what was there to read and of what it was read with, and `swept_at`
+the time (Unix).
+
+**What a miss and a false alarm cost.** A miss stays public, a false alarm costs a look. So
+every detector runs, nothing is masked, and the reader sorts by category and path. One thing is
+not seen: a text whose lines came in separate commits and which is no longer in the current
+files, since each commit is read by the lines it adds.
+
+Each repository is cloned to a temporary folder, one at a time; a checkout named instead of
+`OWNER/REPO` only lends objects to that clone, so that what it holds and never pushed is not
+taken for published. Lines are kept in a private file, and a run that is started again gives a
+kept line for a repository read whole that has not changed since.
+
+### Module Attributes
+
+| [`SWEEP_SECONDS`](_autosummary/pubcheck.history.html.md#pubcheck.history.SWEEP_SECONDS)     | Seconds one repository may take, its clone and its package included.               |
+|--------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`ASK_SECONDS`](_autosummary/pubcheck.history.html.md#pubcheck.history.ASK_SECONDS)       | Seconds to ask GitHub about one repository, and to ask the registry for its names. |
+| [`FRESH_SECONDS`](_autosummary/pubcheck.history.html.md#pubcheck.history.FRESH_SECONDS)     | the registry grows.                                                                |
+| [`OWNER_CAP`](_autosummary/pubcheck.history.html.md#pubcheck.history.OWNER_CAP)         | The most repositories `gh` lists of one owner.                                     |
+| [`NOT_LOCATED`](_autosummary/pubcheck.history.html.md#pubcheck.history.NOT_LOCATED)       | Where something is when time ran out before the place was known.                   |
+| [`TRIAL_MERGES`](_autosummary/pubcheck.history.html.md#pubcheck.history.TRIAL_MERGES)      | served, but nobody's text.                                                         |
+| [`MESSAGES`](_autosummary/pubcheck.history.html.md#pubcheck.history.MESSAGES)          | messages, and the names of the refs themselves.                                    |
+| [`LONG_NAME`](_autosummary/pubcheck.history.html.md#pubcheck.history.LONG_NAME)         | A name of so many letters is looked for inside the words of a path too.            |
+| [`PLAIN`](_autosummary/pubcheck.history.html.md#pubcheck.history.PLAIN)             | Letters that do not come apart into a plain one and its accent.                    |
+| [`OPAQUE`](_autosummary/pubcheck.history.html.md#pubcheck.history.OPAQUE)            | more likely a key, whatever its form, than a name.                                 |
+| [`PIECES`](_autosummary/pubcheck.history.html.md#pubcheck.history.PIECES)            | Pieces between underscores that are looked at together.                            |
+| [`PATH_DETECTORS`](_autosummary/pubcheck.history.html.md#pubcheck.history.PATH_DETECTORS)    | the others look for sentences.                                                     |
+| [`Found`](_autosummary/pubcheck.history.html.md#pubcheck.history.Found)             | `term` is the text found, and never leaves here.                                   |
+| [`HISTORY_DETECTORS`](_autosummary/pubcheck.history.html.md#pubcheck.history.HISTORY_DETECTORS) | all that an attended check does, and any machine's paths.                          |
+
+### Functions
+
+| [`default_out`](_autosummary/pubcheck.history.html.md#pubcheck.history.default_out)()                                     | Where the lines are kept: beside the check's own log, never in a checkout.                                                                               |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`exit_code`](_autosummary/pubcheck.history.html.md#pubcheck.history.exit_code)(lines)                                  | 0 nothing found, 1 something found, 2 a repository was not read whole.                                                                                   |
+| [`extra_patterns`](_autosummary/pubcheck.history.html.md#pubcheck.history.extra_patterns)(text, ctx)                         | The patterns of [`pubcheck.sweep.EXTRA_PATTERNS`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.EXTRA_PATTERNS): any machine's home folder. |
+| [`github_url`](_autosummary/pubcheck.history.html.md#pubcheck.history.github_url)(repo)                                  | Where `repo` is cloned from.                                                                                                                             |
+| [`machine_key`](_autosummary/pubcheck.history.html.md#pubcheck.history.machine_key)()                                     | The key of this machine's ids, made at the first use.                                                                                                    |
+| [`owned_repositories`](_autosummary/pubcheck.history.html.md#pubcheck.history.owned_repositories)(owner, \*[, gh])               | The public repositories of `owner`, each with whether it is a fork.                                                                                      |
+| [`sweep_history`](_autosummary/pubcheck.history.html.md#pubcheck.history.sweep_history)([repos, owners, out, package, ...]) | The line of each of `repos` and of the public repositories of `owners`, as soon as it is known.                                                          |
+| [`sweep_repository`](_autosummary/pubcheck.history.html.md#pubcheck.history.sweep_repository)(repo, \*[, reference, ...])      | The line of one repository (see the module), whatever its visibility; never raises for what goes wrong on the way.                                       |
+| [`target`](_autosummary/pubcheck.history.html.md#pubcheck.history.target)(named)                                     | `(OWNER/REPO, its checkout or None)` of what a caller names: a repository, or the path of a checkout, written with a leading `.`, `/` or `~`.            |
+
+### pubcheck.history.ASK_SECONDS *= 20.0*
+
+Seconds to ask GitHub about one repository, and to ask the registry for its names.
+
+### pubcheck.history.FRESH_SECONDS *= 86400.0*
+
+the registry grows.
+
+* **Type:**
+  A kept line of an unchanged repository is given again for this long
+
+### pubcheck.history.Found
+
+`term` is the text found, and never leaves here.
+
+* **Type:**
+  Findings as `(category, what, term)`
+
+alias of [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### pubcheck.history.HISTORY_DETECTORS *= (<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function person_profile>, <function session_link>, <function credential>, <function scanner_credential>, <function extra_patterns>)*
+
+all that an attended check does, and any machine’s paths.
+
+* **Type:**
+  What a sweep looks for
+
+### pubcheck.history.LONG_NAME *= 8*
+
+A name of so many letters is looked for inside the words of a path too.
+
+### pubcheck.history.MESSAGES *= ('(commit message)', '(tag message)')*
+
+messages, and the names of the refs themselves.
+
+* **Type:**
+  Places that are in no file
+
+### pubcheck.history.NOT_LOCATED *= '(not located)'*
+
+Where something is when time ran out before the place was known.
+
+### pubcheck.history.OPAQUE *= re.compile('(?=[A-Za-z]\*[0-9])(?=[0-9]\*[A-Za-z])[A-Za-z0-9]{16,}')*
+
+more likely a key, whatever its form, than a name.
+
+* **Type:**
+  A long run of letters and digits
+
+### pubcheck.history.OWNER_CAP *= 4000*
+
+The most repositories `gh` lists of one owner.
+
+### pubcheck.history.PATH_DETECTORS *= (<function registry>, <function private_ref>, <function credential>)*
+
+the others look for sentences.
+
+* **Type:**
+  What the words of a path are searched for
+
+### pubcheck.history.PIECES *= 12*
+
+Pieces between underscores that are looked at together.
+
+### pubcheck.history.PLAIN *= {198: 'Ae', 208: 'D', 216: 'Oe', 222: 'Th', 230: 'ae', 240: 'd', 248: 'oe', 254: 'th', 272: 'D', 273: 'd', 305: 'i', 321: 'L', 322: 'l', 338: 'Oe', 339: 'oe'}*
+
+Letters that do not come apart into a plain one and its accent.
+
+### pubcheck.history.SWEEP_SECONDS *= 600.0*
+
+Seconds one repository may take, its clone and its package included.
+
+### pubcheck.history.TRIAL_MERGES *= re.compile('\\\\srefs/pull/\\\\d+/merge$')*
+
+served, but nobody’s text.
+
+* **Type:**
+  GitHub’s own trial merges of open pull requests
+
+### pubcheck.history.default_out()
+
+Where the lines are kept: beside the check’s own log, never in a checkout.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### pubcheck.history.exit_code(lines)
+
+0 nothing found, 1 something found, 2 a repository was not read whole.
+
+```pycon
+>>> exit_code([]), exit_code([{"status": "whole", "counts": {"credential": 1}}])
+(0, 1)
+>>> exit_code([{"status": "partial", "counts": {}}, {"status": "private"}])
+2
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### pubcheck.history.extra_patterns(text, ctx)
+
+The patterns of [`pubcheck.sweep.EXTRA_PATTERNS`](_autosummary/pubcheck.sweep.html.md#pubcheck.sweep.EXTRA_PATTERNS): any machine’s home folder.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### pubcheck.history.github_url(repo)
+
+Where `repo` is cloned from.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### pubcheck.history.machine_key()
+
+The key of this machine’s ids, made at the first use.
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### pubcheck.history.owned_repositories(owner, \*, gh=<function gh_json>)
+
+The public repositories of `owner`, each with whether it is a fork.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+### pubcheck.history.sweep_history(repos=(), \*, owners=(), out=None, package=False, fresh_seconds=86400.0, gh=<function gh_json>, \*\*options)
+
+The line of each of `repos` and of the public repositories of `owners`, as soon as
+it is known.
+
+`out` is the file the lines are kept in ([`default_out()`](_autosummary/pubcheck.history.html.md#pubcheck.history.default_out)), made readable by its
+owner only; a repository read whole less than `fresh_seconds` ago and unchanged since is
+not read again. A private repository, and an owner’s fork (the history of another
+project), is left out with a line that says so; a fork named in `repos` is read.
+`options` go to [`sweep_repository()`](_autosummary/pubcheck.history.html.md#pubcheck.history.sweep_repository).
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### pubcheck.history.sweep_repository(repo, \*, reference=None, seconds=600.0, package=False, vocab=(), detectors=(<function registry>, <function owner_relation>, <function private_ref>, <function private_doc_ref>, <function person_profile>, <function session_link>, <function credential>, <function scanner_credential>, <function extra_patterns>), url_of=<function github_url>, fetch=<function fetch>, kept=<function <lambda>>)
+
+The line of one repository (see the module), whatever its visibility; never raises for
+what goes wrong on the way.
+
+`reference` is a checkout to take objects from, `vocab` the registry’s rows, and
+`kept` gives the line kept for a repository whose refs have a digest, if any.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### pubcheck.history.target(named)
+
+`(OWNER/REPO, its checkout or None)` of what a caller names: a repository, or the
+path of a checkout, written with a leading `.`, `/` or `~`.
+
+```pycon
+>>> target("octo/app")
+('octo/app', None)
+>>> target("octo")
+Traceback (most recent call last):
+    ...
+ValueError: not OWNER/REPO, nor the path of a checkout of a GitHub repository: octo
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+
 # _autosummary/pubcheck.hold.html.md
 
 # pubcheck.hold
@@ -1922,29 +2216,34 @@ A finding made before something went wrong still counts.
 
 ### Module Attributes
 
-| [`PUSH_DETECTORS`](_autosummary/pubcheck.push.html.md#pubcheck.push.PUSH_DETECTORS)   | What stops a push.                                                       |
-|-------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`FOUND`](_autosummary/pubcheck.push.html.md#pubcheck.push.FOUND)            | no shell, shim or Python error uses it.                                  |
-| [`OVERRIDE_ENV`](_autosummary/pubcheck.push.html.md#pubcheck.push.OVERRIDE_ENV)     | Set to any value for one push, to publish despite the findings.          |
-| [`PUSH_SECONDS`](_autosummary/pubcheck.push.html.md#pubcheck.push.PUSH_SECONDS)     | Seconds the whole check may take, and of those, each question to GitHub. |
-| [`PUSH_CHARS`](_autosummary/pubcheck.push.html.md#pubcheck.push.PUSH_CHARS)       | The most characters read of a whole push.                                |
-| [`BATCH_CHARS`](_autosummary/pubcheck.push.html.md#pubcheck.push.BATCH_CHARS)      | a check per text would make a large push slow.                           |
+| [`PUSH_DETECTORS`](_autosummary/pubcheck.push.html.md#pubcheck.push.PUSH_DETECTORS)   | What stops a push.                                                                         |
+|-------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| [`FOUND`](_autosummary/pubcheck.push.html.md#pubcheck.push.FOUND)            | no shell, shim or Python error uses it.                                                    |
+| [`OVERRIDE_ENV`](_autosummary/pubcheck.push.html.md#pubcheck.push.OVERRIDE_ENV)     | Set to any value for one push, to publish despite the findings.                            |
+| [`PUSH_SECONDS`](_autosummary/pubcheck.push.html.md#pubcheck.push.PUSH_SECONDS)     | Seconds the whole check may take, and of those, each question to GitHub.                   |
+| [`PUSH_CHARS`](_autosummary/pubcheck.push.html.md#pubcheck.push.PUSH_CHARS)       | The most characters read of a whole push.                                                  |
+| [`BATCH_CHARS`](_autosummary/pubcheck.push.html.md#pubcheck.push.BATCH_CHARS)      | a check per text would make a large push slow.                                             |
+| [`GIT`](_autosummary/pubcheck.push.html.md#pubcheck.push.GIT)              | git, reading each object as it was published, whatever a `refs/replace` puts in its place. |
 
 ### Functions
 
-| [`check_push`](_autosummary/pubcheck.push.html.md#pubcheck.push.check_push)(refs, \*, remote, url[, repo_dir, ...])   | Check what a push of `refs` to `url` publishes.                                                                                                           |
-|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`github_repo`](_autosummary/pubcheck.push.html.md#pubcheck.push.github_repo)(url, \*[, ssh_hostname, note])           | `owner/repo` when `url` pushes to GitHub, by any of its addresses or an ssh alias; `gist.github.com/ID` for a gist.                                       |
-| [`main`](_autosummary/pubcheck.push.html.md#pubcheck.push.main)(remote, url, \*[, refs, out])                   | The hook: [`FOUND`](_autosummary/pubcheck.push.html.md#pubcheck.push.FOUND) on a finding, else 0.                                                                    |
-| [`own_names`](_autosummary/pubcheck.push.html.md#pubcheck.push.own_names)(repo, \*, git)                             | The writer's own names, no news to anybody: the repository's owner, git's `user.name`.                                                                    |
-| [`pieces`](_autosummary/pubcheck.push.html.md#pubcheck.push.pieces)(text, \*[, size, overlap])                    | `text` in pieces of `size` characters that overlap, so nothing is cut in two unseen.                                                                      |
-| [`published_texts`](_autosummary/pubcheck.push.html.md#pubcheck.push.published_texts)(tips, known, \*, git[, note])        | `(place, text)` for all that `tips` add to the `known` commits: messages, and for each file a commit touches, its name and the lines it had in no parent. |
-| [`pushed_tips`](_autosummary/pubcheck.push.html.md#pubcheck.push.pushed_tips)(refs)                                    | `(pushed, already there)` object names of git's `pre-push` lines.                                                                                         |
+| [`as_text`](_autosummary/pubcheck.push.html.md#pubcheck.push.as_text)(content)                                   | A file's content as text, whatever git calls it; `None` for a picture, an archive.                                                                        |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`check_push`](_autosummary/pubcheck.push.html.md#pubcheck.push.check_push)(refs, \*, remote, url[, repo_dir, ...]) | Check what a push of `refs` to `url` publishes.                                                                                                           |
+| [`github_repo`](_autosummary/pubcheck.push.html.md#pubcheck.push.github_repo)(url, \*[, ssh_hostname, note])         | `owner/repo` when `url` pushes to GitHub, by any of its addresses or an ssh alias; `gist.github.com/ID` for a gist.                                       |
+| [`judged`](_autosummary/pubcheck.push.html.md#pubcheck.push.judged)(texts, ask, \*, end)                        | `(place, found)` for each of `texts`, `(place, text)`, where `ask` finds something.                                                                       |
+| [`main`](_autosummary/pubcheck.push.html.md#pubcheck.push.main)(remote, url, \*[, refs, out])                 | The hook: [`FOUND`](_autosummary/pubcheck.push.html.md#pubcheck.push.FOUND) on a finding, else 0.                                                                    |
+| [`own_names`](_autosummary/pubcheck.push.html.md#pubcheck.push.own_names)(repo, \*, git)                           | The writer's own names, no news to anybody: the repository's owner, git's `user.name`.                                                                    |
+| [`pieces`](_autosummary/pubcheck.push.html.md#pubcheck.push.pieces)(text, \*[, size, overlap])                  | `text` in pieces of `size` characters that overlap, so nothing is cut in two unseen.                                                                      |
+| [`published_texts`](_autosummary/pubcheck.push.html.md#pubcheck.push.published_texts)(tips, known, \*, git[, note, ...]) | `(place, text)` for all that `tips` add to the `known` commits: messages, and for each file a commit touches, its name and the lines it had in no parent. |
+| [`pushed_tips`](_autosummary/pubcheck.push.html.md#pubcheck.push.pushed_tips)(refs)                                  | `(pushed, already there)` object names of git's `pre-push` lines.                                                                                         |
+| [`tree_texts`](_autosummary/pubcheck.push.html.md#pubcheck.push.tree_texts)(tree, place, \*, git, read, gap)        | `(place and path, text)` of each file of `tree`; `gap` is told what is not there.                                                                         |
 
 ### Classes
 
-| [`PushReport`](_autosummary/pubcheck.push.html.md#pubcheck.push.PushReport)([findings, unread, confirmed_public])   | What a push check found: `findings` as `(place, categories)`, and what it did not read.   |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`Git`](_autosummary/pubcheck.push.html.md#pubcheck.push.Git)(repo_dir, end, \*[, seconds, alone])         | git in one checkout, until a moment: then what runs is stopped, `TimeoutError`.         |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`PushReport`](_autosummary/pubcheck.push.html.md#pubcheck.push.PushReport)([findings, unread, confirmed_public]) | What a push check found: `findings` as `(place, categories)`, and what it did not read. |
 
 ### pubcheck.push.BATCH_CHARS *= 400000*
 
@@ -1959,6 +2258,33 @@ no shell, shim or Python error uses it.
 
 * **Type:**
   The exit code of a finding
+
+### pubcheck.push.GIT *= ('git', '--no-replace-objects')*
+
+git, reading each object as it was published, whatever a `refs/replace` puts in its place.
+
+### *class* pubcheck.push.Git(repo_dir, end, `*`, seconds=30.0, alone=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+git in one checkout, until a moment: then what runs is stopped, `TimeoutError`.
+
+`alone`: in `repo_dir` whatever repository the environment names, as it does in a
+hook or an alias of git’s.
+
+#### objects()
+
+A function that gives `(type, content)` of an object, from one running git.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)]
+
+#### text(\*args, \*\*kwargs)
+
+What git prints, as text; empty when it fails.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### pubcheck.push.OVERRIDE_ENV *= 'PUBCHECK_PUSH_OK'*
 
@@ -1989,6 +2315,18 @@ Say once that something was not checked.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### pubcheck.push.as_text(content)
+
+A file’s content as text, whatever git calls it; `None` for a picture, an archive.
+
+```pycon
+>>> as_text(b"a\0b token"), as_text("a".encode("utf-16")), as_text(bytes(range(32)) * 9)
+('a\x00b token', 'a', None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### pubcheck.push.check_push(refs, \*, remote, url, repo_dir=None, seconds=30.0, max_chars=40000000, detectors=(<function registry>, <function person_profile>, <function credential>), check=None, visibility=None)
 
 Check what a push of `refs` to `url` publishes. `visibility`: known answers.
@@ -2017,6 +2355,24 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### pubcheck.push.judged(texts, ask, `*`, end)
+
+`(place, found)` for each of `texts`, `(place, text)`, where `ask` finds something.
+
+`ask` is asked once for a batch of texts, then text by text to say where, until the
+moment `end`: then a batch known to hold something comes back once, its place `None`,
+and `TimeoutError` is raised. When reading `texts` fails, what was read is judged first.
+
+```pycon
+>>> said = judged([("a", "x"), ("b", "BAD")], lambda ts: {t for t in ts if t == "BAD"},
+...     end=time.monotonic() + 9)
+>>> list(said)
+[('b', {'BAD'})]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)]]
+
 ### pubcheck.push.main(remote, url, `*`, refs=None, out=None, \*\*kwargs)
 
 The hook: [`FOUND`](_autosummary/pubcheck.push.html.md#pubcheck.push.FOUND) on a finding, else 0. Says why on `out` (stderr).
@@ -2038,10 +2394,12 @@ The writer’s own names, no news to anybody: the repository’s owner, git’s 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### pubcheck.push.published_texts(tips, known, \*, git, note=<function <lambda>>)
+### pubcheck.push.published_texts(tips, known, \*, git, note=<function <lambda>>, gap=None, renames=True)
 
 `(place, text)` for all that `tips` add to the `known` commits: messages, and for
-each file a commit touches, its name and the lines it had in no parent.
+each file a commit touches, its name and the lines it had in no parent. With `renames`
+a file that only moved adds nothing; without, all its lines are added at the new place.
+`gap` is told of what should have been read and was not (default: `note`).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -2052,6 +2410,13 @@ each file a commit touches, its name and the lines it had in no parent.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### pubcheck.push.tree_texts(tree, place, `*`, git, read, gap)
+
+`(place and path, text)` of each file of `tree`; `gap` is told what is not there.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
 # _autosummary/pubcheck.rewrite.html.md
@@ -2131,6 +2496,80 @@ Apply every rule, in order.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/pubcheck.sdist.html.md
+
+# pubcheck.sdist
+
+The newest source package of a project on PyPI, read in memory: each file’s path and content.
+
+A source package often ships files that nobody thinks of as published (notes, test data, a
+local configuration), so [`pubcheck.history`](_autosummary/pubcheck.history.html.md#module-pubcheck.history) reads it beside the repository. Nothing is
+installed, unpacked on disk or run. Both addresses are asked through `fetch`, a function
+`(url) -> bytes`.
+
+### Module Attributes
+
+| [`PROJECT_NAME`](_autosummary/pubcheck.sdist.html.md#pubcheck.sdist.PROJECT_NAME)   | What PyPI accepts as a name.                                  |
+|-----------------------------------------------------------------|---------------------------------------------------------------|
+| [`MAX_BYTES`](_autosummary/pubcheck.sdist.html.md#pubcheck.sdist.MAX_BYTES)      | The most bytes read of a package, and of one file in it.      |
+| [`STALL_SECONDS`](_autosummary/pubcheck.sdist.html.md#pubcheck.sdist.STALL_SECONDS)  | Seconds without an answer after which a download is given up. |
+
+### Functions
+
+| [`fetch`](_autosummary/pubcheck.sdist.html.md#pubcheck.sdist.fetch)(url, \*, end)                    | What `url` holds; `TimeoutError` when it is not all there by the moment `end`.                                                                     |
+|-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`newest_source_package`](_autosummary/pubcheck.sdist.html.md#pubcheck.sdist.newest_source_package)(name, \*, fetch) | `(version, address)` of the newest release's source package, the address `None` when that release has none; `None` when PyPI does not know `name`. |
+| [`packaged_files`](_autosummary/pubcheck.sdist.html.md#pubcheck.sdist.packaged_files)(content)                | `(path, content)` of each file of a source package, without its top folder.                                                                        |
+| [`project_name`](_autosummary/pubcheck.sdist.html.md#pubcheck.sdist.project_name)(files)                    | The name a repository gives its package; `files` reads one of its files, `""` if absent.                                                           |
+
+### pubcheck.sdist.MAX_BYTES *= 200000000*
+
+The most bytes read of a package, and of one file in it.
+
+### pubcheck.sdist.PROJECT_NAME *= re.compile('[A-Z0-9]([A-Z0-9._-]\*[A-Z0-9])?', re.IGNORECASE|re.ASCII)*
+
+What PyPI accepts as a name.
+
+### pubcheck.sdist.STALL_SECONDS *= 20.0*
+
+Seconds without an answer after which a download is given up.
+
+### pubcheck.sdist.fetch(url, `*`, end)
+
+What `url` holds; `TimeoutError` when it is not all there by the moment `end`.
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### pubcheck.sdist.newest_source_package(name, `*`, fetch)
+
+`(version, address)` of the newest release’s source package, the address `None` when
+that release has none; `None` when PyPI does not know `name`.
+
+### pubcheck.sdist.packaged_files(content)
+
+`(path, content)` of each file of a source package, without its top folder.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)]]
+
+### pubcheck.sdist.project_name(files)
+
+The name a repository gives its package; `files` reads one of its files, `""` if absent.
+
+```pycon
+>>> project_name({"pyproject.toml": "[project]\nname = 'octo-app'"}.get)
+'octo-app'
+>>> project_name({"setup.cfg": "[metadata]\nname = octo"}.get)
+'octo'
+>>> project_name({}.get) is None
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/pubcheck.sources.html.md
@@ -2521,7 +2960,7 @@ The author’s texts of one item created in `[since, until)` (commit messages: a
 
 # About this build
 
-This documentation was built on **2026-12-24 13:37 UTC** from commit 6e650ba on branch main, for **pubcheck 0.0.25** (from pyproject.toml).
+This documentation was built on **2026-12-26 10:12 UTC** from commit 99ee3ca on branch main, for **pubcheck 0.0.27** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2530,9 +2969,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6e650bab8a7c693a56ed9ccb5a6297da77587871 |
+| Commit              | 99ee3caa786e6a6dda42c8dc143963986e911fd0 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.27                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/thorwhalen/pubcheck   |
 
@@ -2541,9 +2980,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/pubcheck                                                           |
-| Run          | 51595974771                                                                   |
+| Run          | 51932692114                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6e650bab8a7c693a56ed9ccb5a6297da77587871 (in the history of the built commit) |
+| Event commit | 2931d1463f16cad786566edb1d98b0e465972a29 (in the history of the built commit) |
 
 ## Tools
 
@@ -2568,13 +3007,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.25, the same as the documented version.
+Latest release: 0.0.27, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/pubcheck && cd pubcheck
-git checkout 6e650bab8a7c693a56ed9ccb5a6297da77587871
+git checkout 99ee3caa786e6a6dda42c8dc143963986e911fd0
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
